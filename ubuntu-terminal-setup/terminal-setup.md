@@ -6,6 +6,15 @@
 
 ## 업데이트 이력
 
+### 2026-11-30 업데이트
+
+| 구분 | 단계 | 내용 | 수정 대상 |
+|---|---|---|---|
+| 추가 | 38단계 | `VERDI_SCALE`(Verdi 화면 배율, 기본 1.5)를 `verdi`·`gui`·`wave`에 적용, `gui`(simv Verdi 대화형, UVM 기록 옵션은 `GUI_OPTS`로 분리), `wave [fsdb]`(nWave 파형 창만) | `~/.bashrc` |
+| 추가 | 38단계 | `clog [ID ...] [파일 ...]`: UVM 로그에서 `[ID]` 줄만 뽑아 ID 별 색칠, `UVM_ERROR`/`UVM_FATAL` 빨강, 파일 여러 개 · 파이프 입력 지원 | `~/.bashrc` |
+| 변경 | 38단계 | `sim` 커버리지 폴더 `coverage.vdb` → `simv.vdb`, `clean`이 `gui` 실행 잔여 파일(`inter.fsdb*`, `.vcs_checkpoint_shared_memory.*` 등)도 삭제 | `~/.bashrc` |
+| 추가 | 38단계 | `set -o ignoreeof`: `Ctrl+D`로 셸(tmux 창)이 닫히지 않게 | `~/.bashrc` |
+
 ### 2026-11-22 업데이트
 
 | 구분 | 단계 | 내용 | 수정 대상 |
@@ -2725,6 +2734,116 @@ cd /tmp && clean                          # → clean: filelist.f 가 없는 폴
 vcskill -l                                # → [서버] 실행 중인 시뮬레이션/Verdi 없음
 ```
 
+## 38단계. center 서버 Verdi 보강 + UVM 로그 색 보기: `gui` / `wave` / `clog` / `VERDI_SCALE`
+
+37단계 위에 Verdi 화면 배율, 대화형 디버그(`gui`), 파형 창만 띄우기(`wave`), UVM 로그 ID 별 색칠(`clog`)을 더한다 (2026-11-23 ~ 11-30).
+
+| 명령 | 하는 일 |
+|---|---|
+| `verdi` | (변경) `VERDI_SCALE` 배율(기본 1.5)로 Verdi 실행. 서버가 csh 라 `srun setenv QT_SCALE_FACTOR … "&&" verdi` 로 넘김 |
+| `gui` | `./simv -gui=verdi` 대화형 디버그 (UVM 트랜잭션·로그 기록 `GUI_OPTS`), 백그라운드 |
+| `wave [fsdb]` | 파형 창(nWave)만 띄우기. 파일 안 주면 `novas.fsdb`, `signal.rc` 있으면 신호 목록 자동 |
+| `clog [ID ...] [파일 ...]` | UVM 로그에서 `[ID]` 줄만 뽑고 ID 마다 다른 색. `UVM_ERROR`/`UVM_FATAL` 은 빨강 |
+| `Ctrl+D` | 셸이 안 닫힘 (tmux 창이 실수로 닫히는 것 방지). 종료는 `exit` |
+
+사전 확인:
+- 37단계 적용 (`type -t sim srun`)
+- `grep -n "VERDI_SCALE\|^clog()\|^wave()\|ignoreeof" ~/.bashrc` → 나오면 적용된 것
+
+### 38-1. `~/.bashrc`: Verdi 관련 교체 (`VERDI_OPTS` ~ `alias verdi`)
+백업(`cp ~/.bashrc ~/.bashrc.bak_verdi`) 후. 37-2 의 `VERDI_OPTS="…"` 줄, `alias run=…`, `alias verdi=…` 줄(예전 `alias gui=…`가 있으면 그것도)을 지우고 그 자리에:
+```bash
+# VERDI_OPTS : verdi 명령용 (파형 파일 열기)
+VERDI_OPTS="-dbdir simv.daidir -ssf novas.fsdb -sswr signal.rc"
+# GUI_OPTS : gui 명령용 (simv 를 Verdi 대화형 모드로 실행할 때 UVM 기록 옵션)
+GUI_OPTS="+UVM_VERDI_TRACE=UVM_AWARE+HIER +UVM_TR_RECORD +UVM_LOG_RECORD"
+# VERDI_SCALE : Verdi 화면 배율 (글자·파형 전체, 1.3 / 1.5 / 2 ...)
+#   Verdi 는 서버(csh) 에서 실행되므로 srun 안에서 setenv 로 넘김
+VERDI_SCALE=1.5
+
+alias run='srun vcs $VCS_OPTS -f filelist.f -o simv'
+alias verdi='srun setenv QT_SCALE_FACTOR $VERDI_SCALE "&&" verdi $VERDI_OPTS'
+# </dev/null : 백그라운드(&)에서 srun(ssh) 이 터미널을 잡으려다 "Stopped" 로 멈추는 것 방지
+alias gui='srun setenv QT_SCALE_FACTOR $VERDI_SCALE "&&" ./simv -gui=verdi $GUI_OPTS -l run.log </dev/null &'
+
+# wave [fsdb파일] : 파형 창(nWave)만 띄우기 (소스/계층 창 없음). 파일 안 주면 novas.fsdb
+#   signal.rc 가 있으면 신호 목록도 자동으로 불러옴 (-sswr)
+#   </dev/null & : 백그라운드 실행 (gui 와 같은 이유)
+unalias wave 2>/dev/null
+wave() {
+    local f="${1:-novas.fsdb}"
+    local rc=""
+    [ -f signal.rc ] && rc="-sswr signal.rc"
+    srun setenv QT_SCALE_FACTOR $VERDI_SCALE "&&" nWave -nologo -ssf "$f" $rc </dev/null &
+}
+```
+> - 예전에는 `VERDI_OPTS` 에 UVM 기록 옵션(`+UVM_VERDI_TRACE…`)이 들어 있었는데, 그건 `simv` 옵션이라 `verdi` 명령에서는 안 맞음 → `GUI_OPTS` 로 분리
+> - `gui` / `wave` 뒤의 `</dev/null &` : 백그라운드에서 `srun`(ssh)이 터미널을 잡으려다 `Stopped` 로 멈추는 것 방지
+
+### 38-2. `~/.bashrc`: `clog` 추가 (38-1 블록 바로 아래)
+```bash
+# clog [ID ...] [파일 ...] : 로그에서 해당 ID 줄만 뽑고, ID 단어만 서로 다른 색으로 칠함 (적은 순서대로 색 배정)
+#   clog DRV MON_RX                → sim.log 에서 [DRV] 초록, [MON_RX] 청록
+#   clog DRV MON_RX fast.log       → fast.log 에서 (.log 로 끝나거나 실제 있는 파일이면 파일로 봄, 순서 상관없음)
+#   clog SCB_TOL *.log             → 여러 파일 한 번에 (줄 앞에 파일 이름이 붙음)
+#   clog fast.log                  → ID 를 안 주면 알려진 ID 전부
+#   LOG=other.log clog SCB_CMD     → 예전 방식도 그대로 됨
+#   ... | clog                     → 인자 없으면 파이프 입력에서 알려진 ID 전부 색칠
+#   UVM_ERROR / UVM_FATAL 은 항상 빨강
+unalias clog 2>/dev/null
+clog() {
+    local colors=(32 36 33 35 34 31 92 96 96)   # 초록 청록 노랑 보라 파랑 빨강 밝은초록 밝은청록
+    local sedargs=() pat="" i=0 a id from_stdin="" ids=() files=()
+    for a in "$@"; do                            # 인자를 파일 / ID 로 나눔
+        if [[ "$a" == *.log || -f "$a" ]]; then files+=("$a"); else ids+=("$a"); fi
+    done
+    if [ ${#ids[@]} -eq 0 ]; then
+        ids=(SEQ DRV MON_RX MON_TX MON_CMD SCB_CMD SCB_LOOP SCB_TOL)
+        [ ${#files[@]} -eq 0 ] && from_stdin=1
+    fi
+    [ ${#files[@]} -eq 0 ] && files=("${LOG:-sim.log}")
+    for id in "${ids[@]}"; do
+        sedargs+=(-e "s/\\[$id\\]/\\x1b[1;${colors[i % ${#colors[@]}]}m&\\x1b[0m/g")
+        pat+="${pat:+|}$id"
+        i=$((i + 1))
+    done
+    sedargs+=(-e 's/UVM_ERROR\|UVM_FATAL/\x1b[1;31m&\x1b[0m/g')
+    if [ -n "$from_stdin" ]; then
+        sed "${sedargs[@]}"
+    else
+        grep -E "\[($pat)\]" "${files[@]}" | grep -v "=====" | sed "${sedargs[@]}"
+    fi
+}
+```
+> - 인자 중 `.log` 로 끝나거나 실제 있는 파일 → 파일, 나머지 → ID (순서 상관없음). 파일 여러 개면 줄 앞에 파일 이름이 붙음
+> - 기본 ID 목록(`SEQ DRV MON_RX …`)은 UVM TB 의 `uvm_info` ID 에 맞춰 고쳐 쓰면 됨
+
+### 38-3. 37-2 의 `sim` / `clean` 두 곳 수정
+- `sim()` : `SIM_OPTS+=" -cm_dir coverage.vdb"` → `SIM_OPTS+=" -cm_dir simv.vdb"` (컴파일 `-cm` 이 만드는 커버리지 DB `simv.vdb` 와 같은 폴더로)
+- `clean()` : `rm -rf` 줄 끝에 `gui` 대화형 실행이 남기는 파일 추가
+```bash
+    rm -rf simv* csrc *.key *.h *.log *.fsdb novas* *.conf *.LOG coverage.* vdCovLog verdiLog *.xml \
+        inter.fsdb* .inter.fsdb* .fsm.sch.verilog.xml .vcs_checkpoint_shared_memory.*
+```
+
+### 38-4. `~/.bashrc` 맨 아래: `Ctrl+D` 로 셸 종료 막기
+```bash
+# Ctrl+D 로 셸이 종료되지 않게 (tmux 윈도우가 닫히는 것 방지). 종료는 exit 입력
+set -o ignoreeof
+```
+
+적용: `source ~/.bashrc`
+
+검증:
+```bash
+bash -ic 'type -t clog wave; alias verdi gui' 2>&1 | head -4
+# → function / function / alias verdi='srun setenv QT_SCALE_FACTOR …' / alias gui='srun setenv …'
+printf '@ 1 us: [DRV] a\nUVM_ERROR @ 2 us: [SCB_CMD] b\n' > /tmp/t.log && clog DRV SCB_CMD /tmp/t.log
+# → [DRV] 초록, [SCB_CMD] 청록, UVM_ERROR 빨강 (두 줄 모두 출력)
+echo '[SEQ] hi' | clog                       # → [SEQ] 색칠 (파이프 입력)
+bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
+```
+
 ---
 
 ## 최종 검증 체크리스트
@@ -2774,6 +2893,7 @@ vcskill -l                                # → [서버] 실행 중인 시뮬레
 - [ ] `.sv`에서 `uvm_comp` 입력 → 목록 오른쪽에 한글 설명 (`uvm_pkg`가 이미 있는 파일에서도), `UVM_NO` 입력 → `UVM_NOCOPY` 등 필드 플래그 + 설명, `import uvm_pkg::*;` 있는 파일은 `:w` 해도 `>>` 표시 없음
 - [ ] tmux `Ctrl+Shift+→` → 지금 pane이 오른쪽 pane과 자리를 바꿈
 - [ ] 새 터미널에서 `mountpoint ~/center` 성공, `~/center/<폴더>`에서 `run` → `sim -n 테스트 -ll` → `verdi` 동작, `vcskill -l`로 서버 프로세스 확인
+- [ ] `~/center/<시뮬 폴더>`에서 `verdi` / `wave` 창이 1.5배 크기로 뜨고, `clog DRV MON_RX` → 두 ID 줄만 서로 다른 색, `Ctrl+D`로 셸이 안 닫힘
 
 ## 사용자에게 전달할 사용법 요약
 
@@ -2817,6 +2937,8 @@ vcskill -l                                # → [서버] 실행 중인 시뮬레
 | 서버(center) 같은 폴더에서 명령 실행 (`~/center` 안에서) | `srun <명령>` (`smake` = `srun make`) |
 | VCS 컴파일 / 시뮬 / Verdi / 결과물 삭제 | `run` / `sim [-n 테스트] [-l n\|l\|m\|h\|f\|d] [-s 시드]` / `verdi` / `clean` |
 | 서버 시뮬·Verdi 확인 / 종료 | `vcskill -l` / `vcskill` (`-y` 확인 없이) |
+| Verdi 대화형 디버그 / 파형 창만 | `gui` / `wave [fsdb]` (화면 배율 `VERDI_SCALE=1.5`) |
+| UVM 로그에서 ID 줄만 색칠해서 보기 | `clog DRV MON_RX` / `clog SCB_CMD run1.log` / `clog SCB_TOL *.log` / `... \| clog` |
 
 - vim 이동 키는 **일반(Normal) 모드**에서만 동작 → 입력 모드면 `Esc` 먼저
 - Claude Code도 tmux 창 안에서 실행해야 같은 키로 이동 가능
@@ -2863,3 +2985,4 @@ vcskill -l                                # → [서버] 실행 중인 시뮬레
 - 35단계 UVM: `~/.vimrc`의 `UvmComplete` 함수·`augroup ale_uvm` 블록 삭제, `setlocal completefunc=UvmComplete` 줄과 `s:VerilogAutoComplete()`의 `uvm` 분기(`if … C-x C-u … else`) 삭제 → `call feedkeys("\<C-n>", 'n')`만 남김, `s:VerilogCloseDone()`의 `uvm` 블록(`if l:word =~# '^uvm' && complete_info(...)` ~ `endif`) 삭제, `rm ~/.vim/dict/uvm.dict` (또는 `~/.vimrc.bak_uvmdict` 복원)
 - `Ctrl+Shift+화살표`: `~/.tmux.conf`의 "pane 자리 바꾸기" 5줄 삭제 후 `tmux unbind -n C-S-Left \; unbind -n C-S-Right \; unbind -n C-S-Up \; unbind -n C-S-Down`
 - center VCS: `~/.bashrc`의 `alias smake` ~ `~/center` sshfs 블록 삭제, `fusermount -u ~/center`, `rm ~/.local/bin/srun ~/.local/bin/vcskill`
+- 38단계 Verdi 보강 · clog: `~/.bashrc`의 `GUI_OPTS`·`VERDI_SCALE`, `alias gui`, `wave()`, `clog()`, `set -o ignoreeof` 삭제, `alias verdi`를 `srun verdi $VERDI_OPTS`로 (또는 `~/.bashrc.bak_verdi` 복원)
