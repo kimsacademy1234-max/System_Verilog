@@ -27,9 +27,10 @@
 3. [검증 (Verification)](#3-검증-verification)
 4. [통신 인터페이스 (UART · SPI · I2C)](#4-통신-인터페이스-uart--spi--i2c)
 5. [SystemVerilog OOP (class · handle · 메모리)](#5-systemverilog-oop-class--handle--메모리)
-6. [문제 해결 경험](#6-문제-해결-경험)
-7. [진행 중 토론](#진행-중-토론)
-8. [토론 대기 질문](#토론-대기-질문)
+6. [컴퓨터 구조 · SW 툴체인](#6-컴퓨터-구조--sw-툴체인)
+7. [문제 해결 경험](#7-문제-해결-경험)
+8. [진행 중 토론](#진행-중-토론)
+9. [토론 대기 질문](#토론-대기-질문)
 
 ---
 
@@ -1297,10 +1298,113 @@ CLK 핀      ____|‾‾‾‾‾‾‾‾‾
 
 ---
 
-## 6. 문제 해결 경험
+## 6. 컴퓨터 구조 · SW 툴체인
+
+### Q6-1. 컴파일러는 무슨 일을 하고, 내부에서 어떤 단계를 거치는지
+
+> **한 줄 답** : 고급 언어(C)를 특정 ISA의 **어셈블리**로 번역하는 프로그램, 내부는 **front-end(언어 분석) → middle-end(IR 최적화) → back-end(ISA용 코드 생성)** 3단 구조
+
+**면접 답변**
+- 컴파일러 = C 같은 고급 언어를 대상 ISA(RISC-V, x86 …)의 어셈블리로 바꾸는 번역기, 의미는 그대로 두고 더 빠르거나 작은 코드로 최적화
+- Front-end : 소스를 토큰으로 끊고(lexical analysis), 문법 구조를 트리(AST)로 만들고(syntax analysis), 타입 · 선언을 검사(semantic analysis)
+- Middle-end : ISA와 무관한 중간 표현(IR)으로 바꾼 뒤 상수 계산, 안 쓰는 코드 제거 같은 최적화 수행
+- Back-end : IR을 대상 ISA 명령어로 고르고(instruction selection), 변수를 실제 레지스터에 배정하고(register allocation), pipeline stall이 줄도록 순서를 조정(instruction scheduling)해서 어셈블리 출력
+- 이후 어셈블러가 기계어(`.o`)로, 링커가 실행 파일(`.elf`)로 만듦 → 컴파일러 자체의 출력은 어셈블리
+
+**설명**
+
+- **전체 툴체인에서의 위치** (`gcc` 명령 하나가 내부에서 각 도구를 차례로 호출 = compiler driver)
+
+  | 순서 | 도구 | 입력 → 출력 |
+  |---|---|---|
+  | 0 | 전처리기 (preprocessor) | `.c` → 전처리된 `.i` (`#include` 파일 삽입, `#define` 매크로 치환, 주석 제거) |
+  | 1 | **컴파일러** | `.i` → 어셈블리 `.s` |
+  | 2 | 어셈블러 (assembler) | `.s` → 기계어 오브젝트 `.o` |
+  | 3 | 링커 (linker) | 여러 `.o` + 라이브러리 → 실행 파일 `.elf` (주소 배치) |
+
+- **컴파일러 내부 단계** — 예 : `int a = b + c * 2;`
+
+  | 구분 | 단계 | 하는 일 | 예시 결과 |
+  |---|---|---|---|
+  | Front-end | ① Lexical analysis (어휘 분석, lexer) | 문자열 → **토큰(token)** 단위로 끊기, 공백 · 주석 제거 | `int` / `a` / `=` / `b` / `+` / `c` / `*` / `2` / `;` |
+  | | ② Syntax analysis (구문 분석, parser) | 문법 규칙대로 토큰을 **AST(Abstract Syntax Tree)**로 조립, 연산자 우선순위 반영 | `a = (b + (c * 2))` → `*`가 트리 아래쪽 = 먼저 계산 |
+  | | ③ Semantic analysis (의미 분석) | 선언 여부 · 타입 검사, 필요한 형 변환 삽입, symbol table 관리 | `b`, `c`가 선언된 `int`인지 확인 |
+  | Middle-end | ④ IR 생성 | AST → ISA와 무관한 **중간 표현(IR)**, 보통 연산 하나씩 쪼갠 형태 | `t1 = c * 2` / `t2 = b + t1` / `a = t2` |
+  | | ⑤ 최적화 (optimization) | 의미를 유지하면서 더 빠르고 작게 | `c * 2` → `c << 1` (strength reduction) |
+  | Back-end | ⑥ Instruction selection | IR 연산 → 대상 ISA 명령어 | `slli`, `add` |
+  | | ⑦ Register allocation | 개수 제한 없는 임시 변수 → **실제 레지스터 32개**에 배정 (ABI 규칙 따름), 모자라면 stack 메모리로 **spill** | `t1` → `a2` 등 |
+  | | ⑧ Instruction scheduling | Pipeline hazard(stall)가 줄도록 명령어 순서 조정 | load 직후 그 값을 쓰는 명령어 사이에 독립 명령어 배치 |
+  | | ⑨ Code emission | 어셈블리 텍스트 출력 | `.s` 파일 |
+
+  - 출력 예 (b = `a1`, c = `a2`, 결과 a = `a0`로 가정) : `slli a2, a2, 1` → `add a0, a1, a2`
+  - ⚠️ 실제 출력은 컴파일러 · 버전 · 최적화 옵션(`-O0`, `-O2` …)에 따라 다름
+
+- **단계별로 잡는 에러**
+
+  | 코드 | 잡히는 단계 | 이유 |
+  |---|---|---|
+  | `int a = b + ;` | ② syntax | `+` 뒤에 피연산자가 없어 문법 위반 |
+  | `int a = x + 1;` (`x` 미선언) | ③ semantic | 문법은 맞지만 `x`의 정의가 없음 |
+  | 정의 없는 함수 호출 | 링커 | 컴파일은 통과, 링크 때 심볼을 못 찾음 (`undefined reference`) |
+
+- **대표 최적화** (모두 프로그램의 결과는 바꾸지 않는 범위에서만 적용)
+
+  | 이름 | 내용 | 예 |
+  |---|---|---|
+  | Constant folding | 컴파일 때 상수 계산 | `x = 3 * 4` → `x = 12` |
+  | Dead code elimination | 결과를 안 쓰는 코드 제거 | 쓰이지 않는 변수 계산 삭제 |
+  | Common subexpression elimination | 같은 식을 한 번만 계산 | `a*b + a*b` → `t = a*b; t + t` |
+  | Strength reduction | 비싼 연산 → 싼 연산 | `x * 2` → `x << 1` |
+  | Loop-invariant code motion | 반복마다 같은 계산을 루프 밖으로 | 루프 안 `n * 4` → 루프 전 1회 |
+  | Inlining | 작은 함수 호출을 본문으로 치환 | call · return 오버헤드 제거 |
+
+- **왜 3단으로 나누는지**
+  - Front-end = **언어**마다 다름, Back-end = **ISA**마다 다름, 가운데 IR은 공통
+  - 언어 M개 × ISA N개를 각각 만들면 M×N개 → IR을 공유하면 front-end M개 + back-end N개
+  - 예 : GCC, LLVM(Clang)이 같은 C 코드를 x86 · ARM · RISC-V용으로 모두 컴파일할 수 있는 이유
+  - RISC-V 커스텀 명령어를 컴파일러에 추가할 때 고치는 곳 = 주로 back-end
+
+- **논리 합성(logic synthesis)과 비교** — 디지털 설계 관점의 비유
+
+  | SW 컴파일러 | 논리 합성 (Vivado, Design Compiler 등) |
+  |---|---|
+  | Front-end (parse · 검사) | HDL parse · elaboration |
+  | 공정과 무관한 IR + 최적화 | Technology-independent 논리 (generic gate) + 논리 최적화 |
+  | Instruction selection (ISA 명령어 고르기) | Technology mapping (LUT · FF · standard cell 고르기) |
+  | 결과 = **시간 순서로 실행할 명령어 목록** | 결과 = **동시에 동작하는 회로 구조(netlist)** |
+  | 목표 = 실행 시간 · 코드 크기 | 목표 = timing constraint(클럭 주기) · 면적 · 전력 |
+
+  - ⚠️ 단계 대응은 이해를 돕기 위한 비유, 툴마다 내부 단계 구성은 다름
+
+**꼬리 질문**
+- **Q.** 컴파일러와 어셈블러의 차이
+  - **A.** 컴파일러 = 고급 언어 → 어셈블리 (구조 분석 · 최적화 · 레지스터 할당이 필요한 번역), 어셈블러 = 어셈블리 → 기계어 (명령어를 ISA 규칙대로 비트로 인코딩하는 거의 1:1 변환)
+- **Q.** 변수가 레지스터 개수보다 많으면
+  - **A.** Register allocation 단계에서 일부 변수를 stack 메모리로 **spill** → 필요할 때 load / store가 추가되어 느려짐. 레지스터가 많은 ISA일수록 spill이 줄어듦
+- **Q.** 컴파일러가 pipeline 성능에 기여하는 방법
+  - **A.** Instruction scheduling → load 결과를 바로 다음 명령어가 쓰면 forwarding으로도 못 피하는 stall(load-use hazard)이 생기므로, 그 사이에 독립 명령어를 끼워 넣어 stall을 숨김. VLIW는 이 병렬 스케줄링 전체를 컴파일러가 맡음
+- **Q.** 같은 C 코드를 x86 · RISC-V 둘 다로 컴파일할 수 있는 이유
+  - **A.** Front-end · IR · 대부분의 최적화는 ISA와 무관하고, back-end만 ISA별로 따로 있기 때문
+- **Q.** 컴파일러(compiler)와 인터프리터(interpreter)의 차이
+  - **A.** 컴파일러 = 실행 전에 전체를 기계어로 번역해 두고 실행, 인터프리터 = 실행하면서 한 줄씩 해석. 컴파일 방식이 실행 속도에 유리
+- **Q.** SW 컴파일과 논리 합성의 가장 큰 차이
+  - **A.** 컴파일 결과는 고정된 하드웨어가 **시간 순서로 실행할 명령어**, 합성 결과는 **하드웨어 구조 자체(netlist)** → 합성은 모든 always 블록이 동시에 동작하는 회로가 되고, 최적화 목표도 timing constraint 중심
+
+**헷갈리기 쉬운 점**
+- 어셈블리 → 기계어는 컴파일러가 아니라 **어셈블러**의 일 (`gcc` 명령 하나로 끝나는 건 driver가 어셈블러 · 링커까지 호출하기 때문)
+- 컴파일러는 **실행 중에 값을 주지 않음** → 컴파일 때 어떤 레지스터를 쓸지(할당), 상수를 즉시값(immediate)으로 넣을지만 결정
+- Register allocation은 ISA마다 다름 → front-end가 아닌 **back-end** 단계
+- 미선언 변수 = syntax 에러가 아닌 **semantic** 에러, 정의 없는 함수 = 컴파일이 아닌 **링크** 에러
+- 최적화는 결과가 같을 때만 적용 → 예 : 부호 있는 정수 `x / 2`는 단순 `x >> 1`로 바꿀 수 없음 (음수에서 C의 0 방향 버림과 산술 shift의 결과가 다름, 보정 명령어 추가 필요)
+
+<sub>근거 : Aho et al. *Compilers: Principles, Techniques, and Tools* 2nd ed. Ch.1 · Patterson & Hennessy *Computer Organization and Design RISC-V Edition* §2.12, Ch.4 (pipeline hazard) · 확인 방법 : `gcc -v` (내부 호출 순서 확인), `gcc -S -O0` / `-O2` 출력 비교 · 출처 : 수업 중 의문 (`computer_architecture.md` 13절), 2026-12-06</sub>
+
+---
+
+## 7. 문제 해결 경험
 
 <!-- STAR 템플릿
-### P6-1. (프로젝트명) — (한 줄 요약)
+### P7-1. (프로젝트명) — (한 줄 요약)
 
 - **Situation** : 
 - **Task** : 
