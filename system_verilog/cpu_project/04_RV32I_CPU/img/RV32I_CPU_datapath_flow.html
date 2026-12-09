@@ -1338,6 +1338,7 @@ const WIRES = {
   w_mx1_to_alu:         { d: "M 840 480 H 920", arrow: true, cat: "data" },
   w_alu_to_daddr:       { d: "M 1000 420 H 1300 V 430 H 1340", arrow: true, cat: "data" },
   w_alu_to_wb0:         { d: "M 1000 420 H 1130 V 680 H 1115", arrow: true, cat: "data" },
+  w_alu_to_jalr:        { d: "M 1000 420 H 1086", arrow: true, cat: "data", onlyWhenActive: true },
   w_ram_to_wb1:         { d: "M 1340 730 H 1115", arrow: true, cat: "data" },
   w_imm_to_add1:        { d: "M 640 600 V 1040 H 660", arrow: true, cat: "data" },
   w_imm_to_wb2:         { d: "M 640 600 V 955 H 1235 V 780 H 1115", arrow: true, cat: "data" },
@@ -1961,7 +1962,7 @@ const TYPES = [
   },
   {
     id: "JALR",
-    label: "J-type (JALR)",
+    label: "JL-type (JALR)",
     color: "#4f46e5",
     opcode: "opcode: 7'b110_0111",
     example: "JALR rd, imm(rs1)   (예: JALR x6, 12(x5))",
@@ -1993,13 +1994,13 @@ const TYPES = [
       2: {
         title: "ID — 해독, Base(RS1) 읽기 & 12-bit imm 확장",
         desc: "CU가 write_en=1, alu_src=1, alu_control=ADD, wb_src=4, jal=1, jalr=1을 생성합니다. RS1과 12-bit imm을 준비합니다.",
-        wires: ["w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_alu_src", "w_ctrl_jal_top", "w_ctrl_alu_ctrl", "w_ctrl_jalr_top", "w_ctrl_wb_src"],
+        wires: ["w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_alu_src", "w_ctrl_jal_top", "w_ctrl_alu_ctrl", "w_ctrl_jalr_top", "w_ctrl_wb_src"],
         blocks: ["blk-cu", "blk-rf", "blk-imm"]
       },
       3: {
         title: "EX — ALU로 타겟 주소(rs1+imm) 계산 & PC+4 생성",
         desc: "ALU가 RD1 + imm을 계산해 alu_result를 출력합니다(하위 1-bit 마스킹: {alu_result[31:1], 1'b0}). 동시에 ADD0가 복귀 주소(PC+4)를 WB MUX(4)로 보냅니다.",
-        wires: ["w_rd1_to_alu", "w_imm_to_mx1", "w_mx1_to_alu", "w_alu_to_wb0", "w_pc_to_add0", "w_const4_to_add0", "w_add0_to_wb4"],
+        wires: ["w_rd1_to_alu", "w_imm_to_mx1", "w_mx1_to_alu", "w_alu_to_jalr", "w_pc_to_add0", "w_const4_to_add0", "w_add0_to_wb4"],
         blocks: ["blk-mx1", "blk-alu", "blk-add0"]
       },
       4: {
@@ -2019,9 +2020,11 @@ const TYPES = [
       { x: 600, y: 235, text: "we=1", bg: "#d97706" },
       { x: 815, y: 290, text: "src=1", bg: "#d97706" },
       { x: 880, y: 235, text: "jal=1", bg: "#2563eb" },
+      { x: 955, y: 270, text: "ADD", bg: "#d97706" },
       { x: 1030, y: 235, text: "jalr=1", bg: "#ea580c" },
       { x: 1095, y: 270, text: "wb=4", bg: "#4f46e5" },
       { x: 1055, y: 438, text: "→ & ~1", bg: "#4f46e5" },
+      { x: 860, y: 1018, text: "sel=1", bg: "#059669" },
     ]
   }
 ];
@@ -2277,9 +2280,16 @@ function renderState() {
     const ov = overlayEls[id];
     el.setAttribute("class", "wire-base");
     el.style.stroke = "";
+    el.style.display = "";
     ov.setAttribute("class", "wire-flow-overlay");
+    ov.style.display = "";
 
     if (isOverview) {
+      if (cfg.onlyWhenActive) {
+        el.style.display = "none";
+        ov.style.display = "none";
+        return;
+      }
       if (cfg.cat === "ctrl" && cfg.ctrlColor && (id.includes("branch") || id.includes("jal"))) {
         el.style.stroke = cfg.ctrlColor;
         el.style.strokeWidth = "1.6";
@@ -2315,6 +2325,11 @@ function renderState() {
         spawnMovingDot(cfg.d, dotColor);
       }
     } else {
+      if (cfg.onlyWhenActive) {
+        el.style.display = "none";
+        ov.style.display = "none";
+        return;
+      }
       el.classList.add("wire-dimmed");
       if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-dim)");
     }
