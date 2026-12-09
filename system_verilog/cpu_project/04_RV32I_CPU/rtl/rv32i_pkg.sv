@@ -9,8 +9,11 @@ typedef enum logic [6:0]{
 	S_type  = 7'b010_0011,
 	B_type  = 7'b110_0011,
 	I_type  = 7'b001_0011,
-	IL_type = 7'b000_0011
-
+	IL_type = 7'b000_0011,
+	UL_type = 7'b011_0111,	 // rd = imm
+	LA_type = 7'b001_0111, // rd = PC + imm
+	JALR_type = 7'b110_0111,
+	JAL_type = 7'b110_1111
 
 }opcode_type_t;
 
@@ -135,6 +138,44 @@ typedef union packed {
 	b_type_t b;
 } inst_t; 
 
+
+typedef enum logic [3:0]{
+
+		//func_7[5] / func3[2:0]
+
+	ALU_ADD   = 4'b0_000,
+	ALU_SUB   = 4'b1_000,
+	ALU_XOR   = 4'b0_100,
+	ALU_OR    = 4'b0_110,
+	ALU_AND   = 4'b0_111,
+	ALU_SLL   = 4'b0_001,
+	ALU_SRL   = 4'b0_101,
+	ALU_SRA   = 4'b1_101,
+	ALU_SLT   = 4'b0_010,
+	ALU_SLT_U = 4'b0_011
+	} alu_op_t;
+
+typedef enum logic [2:0]{
+
+	
+	ALU_BEQ   = 3'b000,
+	ALU_BNE   = 3'b001,
+	ALU_BLT   = 3'b100,
+	ALU_BGE   = 3'b101,
+	ALU_BLT_U = 3'b110,
+	ALU_BGE_U = 3'b111
+	
+
+} b_type_e; 
+
+
+
+
+
+
+
+// 파형 보기용 // ifdef로 define 했을 경우에만 이걸 볼 수 있도록 하면 될 듯
+// 실제 alu_control은 4bit로도 동작하기 때문
 typedef enum logic [6:0] {
 
 			// func_7[5] / opcode[6:4] / func3[2:0] 
@@ -164,12 +205,11 @@ typedef enum logic [6:0] {
 	BGE   = 7'b0_110_101,
 	BLT_U = 7'b0_110_110,
 	BGE_U = 7'b0_110_111,
+	STORE = 7'b0_010_000,
+	LOAD  = 7'b0_000_000
 
 
-	IDLE  = '0
-
-
-} alu_op_t;
+} alu_config_t;
 
 
 

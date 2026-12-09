@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RV32I CPU 타입별 신호 흐름 인터랙티브 블록 다이어그램</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #0b1220;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --canvas-bg: #ffffff;
+    --accent: #3b82f6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header & Controls */
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .title-badge {
+    background: #1d4ed8;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.5px;
+  }
+
+  h1 {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+
+  .anim-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    background: #334155;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ctrl-btn:hover { background: #475569; }
+  .ctrl-btn.primary { background: #2563eb; border-color: #3b82f6; }
+  .ctrl-btn.primary:hover { background: #1d4ed8; }
+  .ctrl-btn.active { background: #059669; border-color: #10b981; }
+
+  .speed-select {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .type-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .type-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1.5px solid #334155;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .type-btn .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .type-btn:hover {
+    border-color: #94a3b8;
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  .type-btn.selected {
+    color: #fff;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.18);
+  }
+
+  /* Main Workspace */
+  .main-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 390px;
+    min-height: 0;
+  }
+
+  /* Diagram Container */
+  .diagram-pane {
+    position: relative;
+    background: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .stage-bar {
+    background: #f8fafc;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    color: #0f172a;
+  }
+
+  .stage-pills {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .stage-pill {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .stage-pill:hover { border-color: #64748b; color: #0f172a; }
+  .stage-pill.current {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+  }
+  .stage-pill.reached {
+    background: #dbeafe;
+    color: #1e40af;
+    border-color: #93c5fd;
+  }
+
+  .legend-inline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11.5px;
+    color: #334155;
+    font-weight: 600;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .legend-line {
+    width: 22px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .legend-line.dashed {
+    background: repeating-linear-gradient(90deg, #f59e0b 0 5px, transparent 5px 8px);
+    height: 2.5px;
+  }
+
+  .svg-viewport {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    cursor: grab;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .svg-viewport:active { cursor: grabbing; }
+
+  #diagram-svg {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    background: #ffffff;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
+    user-select: none;
+  }
+
+  .zoom-controls {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    gap: 4px;
+    background: rgba(15, 23, 42, 0.85);
+    padding: 4px;
+    border-radius: 8px;
+    backdrop-filter: blur(4px);
+  }
+
+  .zoom-btn {
+    background: transparent;
+    color: #f8fafc;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 5px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .zoom-btn:hover { background: rgba(255,255,255,0.16); }
+
+  /* SVG Wire & Block States */
+  .wire-base {
+    fill: none;
+    stroke: #1e293b;
+    stroke-width: 1.4;
+    stroke-linejoin: miter;
+    transition: stroke 0.25s ease, opacity 0.25s ease, stroke-width 0.25s ease;
+  }
+
+  .wire-dimmed {
+    stroke: #cbd5e1 !important;
+    opacity: 0.48;
+    stroke-width: 1.15 !important;
+  }
+
+  .wire-active-data {
+    stroke-width: 3.4 !important;
+    opacity: 1 !important;
+    filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.18));
+  }
+
+  .wire-active-ctrl {
+    stroke-width: 2.6 !important;
+    opacity: 1 !important;
+    stroke-dasharray: 8 4;
+    animation: flowDash var(--anim-dur, 1.0s) linear infinite;
+  }
+
+  .wire-active-pc {
+    stroke: #059669 !important;
+    stroke-width: 3.2 !important;
+    opacity: 1 !important;
+    filter: drop-shadow(0 0 3px rgba(5, 150, 105, 0.3));
+  }
+
+  .wire-flow-overlay {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.0;
+    stroke-linecap: round;
+    stroke-dasharray: 5 18;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wire-flow-overlay.flowing {
+    opacity: 0.9;
+    animation: flowDash var(--anim-dur, 1.0s) linear infinite;
+  }
+
+  @keyframes flowDash {
+    from { stroke-dashoffset: 23; }
+    to   { stroke-dashoffset: 0; }
+  }
+
+  .block-shape {
+    fill: #ffffff;
+    stroke: #0f172a;
+    stroke-width: 1.3;
+    transition: fill 0.25s ease, stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+  }
+
+  .block-dimmed {
+    opacity: 0.45;
+  }
+
+  .block-active {
+    stroke-width: 2.6 !important;
+    filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.25));
+  }
+
+  .live-badge rect {
+    rx: 4;
+    ry: 4;
+  }
+
+  .live-badge text {
+    font-family: "Consolas", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    fill: #ffffff;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  /* Right Detail Panel */
+  .info-pane {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .type-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 13px;
+  }
+
+  .type-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .type-title {
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .opcode-pill {
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    padding: 2px 7px;
+    border-radius: 5px;
+    color: #e2e8f0;
+  }
+
+  .example-asm {
+    font-family: "Consolas", monospace;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #93c5fd;
+    background: rgba(30, 58, 138, 0.35);
+    padding: 6px 9px;
+    border-radius: 6px;
+    margin: 6px 0;
+  }
+
+  .func-desc {
+    font-size: 12.8px;
+    line-height: 1.5;
+    color: #e2e8f0;
+  }
+
+  .rtl-eq {
+    margin-top: 6px;
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    color: #6ee7b7;
+    background: rgba(6, 78, 59, 0.35);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    padding: 5px 8px;
+    border-radius: 5px;
+  }
+
+  .instr-list {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .instr-chip {
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+  }
+
+  .sec-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .sec-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* 32-bit Bit Field Visualizer */
+  .bit-format {
+    display: flex;
+    width: 100%;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid #475569;
+  }
+
+  .bit-seg {
+    padding: 5px 2px;
+    text-align: center;
+    border-right: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .bit-seg:last-child { border-right: none; }
+  .bit-seg .b-name {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bit-seg .b-range {
+    font-family: "Consolas", monospace;
+    font-size: 9px;
+    color: rgba(255,255,255,0.75);
+  }
+
+  /* Rationale Box for Instruction Layout */
+  .rationale-box {
+    margin-top: 8px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #475569;
+    border-left: 3.5px solid #38bdf8;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  .rationale-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #38bdf8;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .rationale-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .rationale-list li {
+    font-size: 11.3px;
+    line-height: 1.48;
+    color: #cbd5e1;
+    padding-left: 11px;
+    position: relative;
+  }
+
+  .rationale-list li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #38bdf8;
+    font-size: 10px;
+  }
+
+  .rationale-list li strong {
+    color: #f8fafc;
+  }
+
+  .mini-link-btn {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .mini-link-btn:hover {
+    background: rgba(56, 189, 248, 0.3);
+    color: #fff;
+  }
+
+  /* Format Comparison Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    width: min(1140px, 96vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 18px 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .modal-head h2 {
+    font-size: 16px;
+    color: #f8fafc;
+  }
+
+  .fmt-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+  }
+
+  .fmt-table th, .fmt-table td {
+    border: 1px solid #334155;
+    text-align: center;
+    font-family: "Consolas", "Malgun Gothic", monospace;
+    padding: 6px 3px;
+    font-size: 11px;
+  }
+
+  .fmt-table th {
+    background: #1e293b;
+    color: #94a3b8;
+    font-weight: 700;
+    font-size: 10px;
+  }
+
+  .fmt-table td.fmt-lbl {
+    background: #1e293b;
+    color: #f8fafc;
+    font-weight: 800;
+    width: 78px;
+  }
+
+  .fmt-cell {
+    color: #ffffff;
+    font-weight: 700;
+    border-radius: 2px;
+  }
+
+  .principle-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .principle-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-left: 4px solid #38bdf8;
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+
+  .principle-card h4 {
+    color: #f8fafc;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+  }
+
+  @media (max-width: 820px) {
+    .principle-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Control Signal Table */
+  .ctrl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .ctrl-cell {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .ctrl-cell.is-on {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+  }
+
+  .ctrl-cell .c-key {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    color: #94a3b8;
+  }
+
+  .ctrl-cell .c-val {
+    font-family: "Consolas", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+
+  .ctrl-cell.is-on .c-val { color: #fbbf24; }
+
+  /* Stage Flow Steps */
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .step-item {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 12px;
+    line-height: 1.45;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .step-item:hover { border-color: #64748b; }
+
+  .step-item.active-step {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+  }
+
+  .step-item.unused-step {
+    opacity: 0.42;
+  }
+
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+
+  .step-num {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #334155;
+    color: #e2e8f0;
+  }
+
+  .step-item.active-step .step-num {
+    background: #0284c7;
+    color: #fff;
+  }
+
+  .step-desc { color: #cbd5e1; font-size: 11.5px; }
+
+  @media (max-width: 1100px) {
+    .main-layout { grid-template-columns: 1fr; grid-template-rows: 60vh 1fr; }
+    .info-pane { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="title-wrap">
+      <span class="title-badge">RV32I Single-Cycle</span>
+      <h1>RV32I CPU 타입별 데이터패스 / 제어 신호 흐름 뷰어</h1>
+    </div>
+    <div class="anim-controls">
+      <button id="btn-play" class="ctrl-btn primary" title="단계별 신호 흐름 애니메이션 재생/일시정지">▶ 흐름 재생</button>
+      <button id="btn-prev" class="ctrl-btn" title="이전 단계">◀ 이전</button>
+      <button id="btn-next" class="ctrl-btn" title="다음 단계">다음 ▶</button>
+      <button id="btn-all-stages" class="ctrl-btn" title="현재 타입 전체 경로 한꺼번에 보기">전체 경로</button>
+      <button id="btn-tour" class="ctrl-btn" title="모든 명령어 타입 자동 순회">🔄 자동 순회</button>
+      <button id="btn-fmt-modal" class="ctrl-btn" title="R/I/S/B/U/J 32-bit 명령어 배치 비교 및 설계 근거">📐 포맷 배치 비교</button>
+      <select id="speed-select" class="speed-select" title="애니메이션 속도">
+        <option value="0.6">0.6x 느리게</option>
+        <option value="1" selected>1.0x 보통</option>
+        <option value="1.8">1.8x 빠르게</option>
+      </select>
+    </div>
+  </div>
+  <div class="type-bar" id="type-bar"></div>
+</header>
+
+<div class="main-layout">
+  <div class="diagram-pane">
+    <div class="stage-bar">
+      <div class="stage-pills" id="stage-pills">
+        <button class="stage-pill" data-stage="1">1. IF (명령어 인출)</button>
+        <button class="stage-pill" data-stage="2">2. ID (해독/레지스터)</button>
+        <button class="stage-pill" data-stage="3">3. EX (연산/주소계산)</button>
+        <button class="stage-pill" data-stage="4">4. MEM (메모리 접근)</button>
+        <button class="stage-pill" data-stage="5">5. WB / Next PC</button>
+        <button class="stage-pill current" data-stage="0">전체 단계</button>
+      </div>
+      <div class="legend-inline">
+        <span class="legend-item"><span class="legend-line" id="legend-data-line" style="background:#e53935"></span>데이터 경로</span>
+        <span class="legend-item"><span class="legend-line dashed"></span>제어 신호</span>
+        <span class="legend-item"><span class="legend-line" style="background:#059669"></span>PC 갱신 경로</span>
+      </div>
+    </div>
+
+    <div class="svg-viewport" id="svg-viewport">
+      <svg id="diagram-svg" viewBox="0 0 1540 1290" xmlns="http://www.w3.org/2000/svg">
+        <defs id="svg-defs">
+          <marker id="arr-default" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#1e293b" />
+          </marker>
+          <marker id="arr-dim" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6" markerHeight="5" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#cbd5e1" />
+          </marker>
+          <marker id="arr-pc" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#059669" />
+          </marker>
+          <marker id="arr-ctrl-amber" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#f59e0b" />
+          </marker>
+          <marker id="arr-ctrl-red" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#ef4444" />
+          </marker>
+          <marker id="arr-ctrl-blue" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#2563eb" />
+          </marker>
+          <marker id="arr-ctrl-orange" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#ea580c" />
+          </marker>
+          <!-- Active data color markers dynamically updated -->
+          <marker id="arr-data" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path id="arr-data-path" d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#e53935" />
+          </marker>
+          <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <g id="pan-zoom-group">
+          <!-- Static Frames -->
+          <g id="layer-frames">
+            <rect x="225" y="25" width="1050" height="1250" fill="#ffffff" stroke="#1f5e4b" stroke-width="1.6" />
+            <text x="1262" y="47" font-size="13" font-weight="700" text-anchor="end" fill="#1f5e4b">RV32I CPU</text>
+
+            <rect x="250" y="210" width="1005" height="1050" fill="#fcfdff" stroke="#334155" stroke-width="1.2" />
+            <text x="1240" y="1246" font-size="13" font-weight="700" text-anchor="end" fill="#334155">Datapath</text>
+          </g>
+
+          <!-- Hardware Functional Blocks -->
+          <g id="layer-blocks">
+            <!-- Control Unit -->
+            <g id="blk-cu" class="hw-block">
+              <rect class="block-shape" x="430" y="60" width="750" height="130" />
+              <text x="640" y="84" font-size="13.5" font-weight="700" text-anchor="middle" fill="#0f172a">Control Unit</text>
+              <text x="440" y="99" font-size="12" fill="#0f172a">[31:25]</text>
+              <text x="440" y="134" font-size="12" fill="#0f172a">[14:12]</text>
+              <text x="440" y="169" font-size="12" fill="#0f172a">[6:0]</text>
+              <text x="600" y="176" font-size="12" text-anchor="middle" fill="#0f172a">write_en</text>
+              <text x="815" y="176" font-size="12" text-anchor="middle" fill="#0f172a">alu_src</text>
+              <text x="955" y="176" font-size="12" text-anchor="middle" fill="#0f172a">alu_control</text>
+              <text x="1095" y="176" font-size="12" text-anchor="middle" fill="#0f172a">wb_src</text>
+              <text x="1170" y="86" font-size="12" text-anchor="end" fill="#0f172a">dwe</text>
+              <text x="1170" y="122" font-size="12" text-anchor="end" fill="#0f172a">mem_control</text>
+              <!-- CU Tags -->
+              <rect x="673" y="161" width="54" height="22" fill="#fff" stroke="#e53935" stroke-width="1.4" />
+              <text x="700" y="176" font-size="11.5" text-anchor="middle" fill="#0f172a">branch</text>
+              <rect x="865" y="161" width="30" height="22" fill="#fff" stroke="#1e3fd8" stroke-width="1.4" />
+              <text x="880" y="176" font-size="11.5" text-anchor="middle" fill="#0f172a">jal</text>
+              <rect x="1012" y="161" width="36" height="22" fill="#fff" stroke="#f4901e" stroke-width="1.4" />
+              <text x="1030" y="176" font-size="11.5" text-anchor="middle" fill="#0f172a">jalr</text>
+            </g>
+
+            <!-- ROM -->
+            <g id="blk-rom" class="hw-block">
+              <text x="115" y="200" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">ROM</text>
+              <text x="115" y="218" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">Instruction</text>
+              <text x="115" y="236" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">Memory</text>
+              <rect class="block-shape" x="40" y="270" width="150" height="530" />
+              <text x="56" y="444" font-size="13" fill="#0f172a">instr</text>
+              <text x="56" y="704" font-size="13" fill="#0f172a">instr_addr</text>
+            </g>
+
+            <!-- RAM -->
+            <g id="blk-ram" class="hw-block">
+              <text x="1420" y="190" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">RAM</text>
+              <text x="1420" y="208" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">Data</text>
+              <text x="1420" y="226" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">Memory</text>
+              <rect class="block-shape" x="1340" y="260" width="160" height="600" />
+              <text x="1352" y="304" font-size="12.5" fill="#0f172a">dwe</text>
+              <text x="1352" y="349" font-size="12.5" fill="#0f172a">mem_control</text>
+              <text x="1352" y="434" font-size="12.5" fill="#0f172a">daddr</text>
+              <text x="1352" y="644" font-size="12.5" fill="#0f172a">dwdata</text>
+              <text x="1352" y="734" font-size="12.5" fill="#0f172a">drdata</text>
+              <polygon points="1340,830 1354,840 1340,850" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+            </g>
+
+            <!-- Register File -->
+            <g id="blk-rf" class="hw-block">
+              <rect class="block-shape" x="500" y="280" width="200" height="220" />
+              <text x="600" y="302" font-size="12.5" text-anchor="middle" fill="#0f172a">we</text>
+              <text x="600" y="488" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0f172a">Register file</text>
+              <text x="510" y="334" font-size="12.5" fill="#0f172a">RA1</text>
+              <text x="510" y="379" font-size="12.5" fill="#0f172a">RA2</text>
+              <text x="510" y="424" font-size="12.5" fill="#0f172a">WA</text>
+              <text x="510" y="454" font-size="11.5" fill="#0f172a">WD</text>
+              <text x="510" y="468" font-size="11" fill="#475569">(wdata)</text>
+              <text x="692" y="334" font-size="12.5" text-anchor="end" fill="#0f172a">RD1</text>
+              <text x="692" y="449" font-size="12.5" text-anchor="end" fill="#0f172a">RD2</text>
+            </g>
+
+            <!-- imm_Extend -->
+            <g id="blk-imm" class="hw-block">
+              <rect class="block-shape" x="500" y="560" width="160" height="40" />
+              <text x="580" y="585" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">imm_Extend</text>
+            </g>
+
+            <!-- MX1: ALU Src MUX -->
+            <g id="blk-mx1" class="hw-block">
+              <polygon class="block-shape" points="790,420 840,435 840,525 790,540" />
+              <text id="mx1-p0" x="802" y="449" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text id="mx1-p1" x="802" y="514" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+            </g>
+
+            <!-- ALU + comp -->
+            <g id="blk-alu" class="hw-block">
+              <polygon class="block-shape" points="920,300 1000,348 1000,492 920,540 920,446 943.4,420 920,394" />
+              <text x="938" y="335" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">a</text>
+              <text x="938" y="499" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">b</text>
+            </g>
+            <g id="blk-cmp" class="hw-block">
+              <rect class="block-shape" x="944" y="452" width="40" height="24" />
+              <text x="964" y="468" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f172a">comp</text>
+            </g>
+
+            <!-- MX2: WB 5:1 MUX (facing left) -->
+            <g id="blk-mx2" class="hw-block">
+              <polygon class="block-shape" points="1075,672 1115,650 1115,900 1075,878" />
+              <text id="mx2-p0" x="1102" y="684" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text id="mx2-p1" x="1102" y="734" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+              <text id="mx2-p2" x="1102" y="784" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">2</text>
+              <text id="mx2-p3" x="1102" y="834" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">3</text>
+              <text id="mx2-p4" x="1102" y="874" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">4</text>
+            </g>
+
+            <!-- PC -->
+            <g id="blk-pc" class="hw-block">
+              <rect class="block-shape" x="420" y="1085" width="120" height="60" />
+              <text x="480" y="1120" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">PC</text>
+            </g>
+
+            <!-- ADD1 (PC + imm) -->
+            <g id="blk-add1" class="hw-block">
+              <polygon class="block-shape" points="660,1020 720,1036 720,1084 660,1100 660,1072 670.8,1060 660,1048" />
+              <text x="679" y="1043" font-size="10" text-anchor="middle" fill="#0f172a">imm</text>
+              <text x="701" y="1065" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">+</text>
+              <text x="679" y="1083" font-size="10" text-anchor="middle" fill="#0f172a">pc</text>
+            </g>
+
+            <!-- ADD0 (PC + 4) -->
+            <g id="blk-add0" class="hw-block">
+              <polygon class="block-shape" points="660,1130 720,1146 720,1194 660,1210 660,1182 670.8,1170 660,1158" />
+              <text x="679" y="1153" font-size="10" text-anchor="middle" fill="#0f172a">pc</text>
+              <text x="701" y="1175" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">+</text>
+              <text x="679" y="1193" font-size="10" text-anchor="middle" fill="#0f172a">4</text>
+            </g>
+
+            <!-- MX4: JALR MUX -->
+            <g id="blk-mx4" class="hw-block">
+              <polygon class="block-shape" points="760,1030 795,1042 795,1098 760,1110" />
+              <text id="mx4-p0" x="771" y="1064" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text id="mx4-p1" x="771" y="1094" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+            </g>
+
+            <!-- MX3: PC MUX -->
+            <g id="blk-mx3" class="hw-block">
+              <polygon class="block-shape" points="840,1030 880,1045 880,1185 840,1200" />
+              <text id="mx3-p1" x="852" y="1074" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+              <text id="mx3-p0" x="852" y="1174" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+            </g>
+
+            <!-- OR gate (facing left) -->
+            <g id="blk-or" class="hw-block">
+              <path class="block-shape" d="M 935,980 Q 909.7,980 889,1000 Q 909.7,1020 935,1020 Q 925,1000 935,980 Z" />
+            </g>
+
+            <!-- AND gate (facing left) -->
+            <g id="blk-and" class="hw-block">
+              <path class="block-shape" d="M 1005,1008 L 977,1008 A 22,22 0 0,0 977,1052 L 1005,1052 Z" />
+            </g>
+          </g>
+
+          <!-- Wires Layer (populated by JS for crisp base + animated overlay pairs) -->
+          <g id="layer-wires"></g>
+          <g id="layer-overlays"></g>
+          <g id="layer-pulses"></g>
+
+          <!-- Static Labels & Net Tags -->
+          <g id="layer-labels" font-family="Arial, 'Malgun Gothic', sans-serif">
+            <!-- Bus width labels -->
+            <rect x="234" y="432" width="34" height="15" fill="#fff" />
+            <text x="251" y="443" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="283" y="512" width="34" height="15" fill="#fff" />
+            <text x="300" y="523" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="326" y="87" width="38" height="15" fill="#fff" />
+            <text x="345" y="98" font-size="10.5" text-anchor="middle" fill="#334155">funct7</text>
+
+            <rect x="326" y="122" width="38" height="15" fill="#fff" />
+            <text x="345" y="133" font-size="10.5" text-anchor="middle" fill="#334155">funct3</text>
+
+            <rect x="322" y="157" width="46" height="15" fill="#fff" />
+            <text x="345" y="168" font-size="10.5" text-anchor="middle" fill="#334155">opcode</text>
+
+            <!-- RegFile bus labels -->
+            <rect x="317" y="322" width="26" height="15" fill="#fff" />
+            <text x="330" y="333" font-size="10.5" text-anchor="middle" fill="#334155">5bit</text>
+            <text x="395" y="320" font-size="11" text-anchor="middle" fill="#334155">[19:15]</text>
+            <rect x="436" y="322" width="28" height="15" fill="#fff" />
+            <text x="450" y="333" font-size="11" text-anchor="middle" fill="#0f172a">RS1</text>
+
+            <rect x="317" y="367" width="26" height="15" fill="#fff" />
+            <text x="330" y="378" font-size="10.5" text-anchor="middle" fill="#334155">5bit</text>
+            <text x="395" y="365" font-size="11" text-anchor="middle" fill="#334155">[24:20]</text>
+            <rect x="436" y="367" width="28" height="15" fill="#fff" />
+            <text x="450" y="378" font-size="11" text-anchor="middle" fill="#0f172a">RS2</text>
+
+            <rect x="317" y="412" width="26" height="15" fill="#fff" />
+            <text x="330" y="423" font-size="10.5" text-anchor="middle" fill="#334155">5bit</text>
+            <text x="395" y="410" font-size="11" text-anchor="middle" fill="#334155">[11:7]</text>
+            <rect x="438" y="412" width="24" height="15" fill="#fff" />
+            <text x="450" y="423" font-size="11" text-anchor="middle" fill="#0f172a">RD</text>
+
+            <rect x="387" y="572" width="36" height="15" fill="#fff" />
+            <text x="405" y="583" font-size="10.5" text-anchor="middle" fill="#334155">[31:0]</text>
+
+            <rect x="742" y="437" width="32" height="15" fill="#fff" />
+            <text x="758" y="448" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="689" y="572" width="32" height="15" fill="#fff" />
+            <text x="705" y="583" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+            <text x="772" y="551" font-size="12" text-anchor="middle" fill="#0f172a">imm</text>
+
+            <rect x="942" y="232" width="26" height="15" fill="#fff" />
+            <text x="955" y="243" font-size="10.5" text-anchor="middle" fill="#334155">4bit</text>
+
+            <rect x="844" y="322" width="32" height="15" fill="#fff" />
+            <text x="860" y="333" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="864" y="472" width="32" height="15" fill="#fff" />
+            <text x="880" y="483" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <text x="1045" y="408" font-size="12" text-anchor="middle" fill="#0f172a">alu_result</text>
+            <rect x="1204" y="412" width="32" height="15" fill="#fff" />
+            <text x="1220" y="423" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="1282" y="242" width="26" height="15" fill="#fff" />
+            <text x="1295" y="253" font-size="10.5" text-anchor="middle" fill="#334155">6bit</text>
+
+            <rect x="1264" y="632" width="32" height="15" fill="#fff" />
+            <text x="1280" y="643" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="1082" y="232" width="26" height="15" fill="#fff" />
+            <text x="1095" y="243" font-size="10.5" text-anchor="middle" fill="#334155">3bit</text>
+
+            <rect x="1284" y="722" width="32" height="15" fill="#fff" />
+            <text x="1300" y="733" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <!-- WB tags -->
+            <rect x="1146" y="657" width="38" height="20" fill="#fff" stroke="#e53935" stroke-width="1.3" />
+            <text x="1165" y="671" font-size="10.5" text-anchor="middle" fill="#0f172a">ALU</text>
+
+            <rect x="1172" y="707" width="56" height="20" fill="#fff" stroke="#555555" stroke-width="1.3" />
+            <text x="1200" y="721" font-size="10.5" text-anchor="middle" fill="#0f172a">IL(Load)</text>
+
+            <rect x="1128" y="757" width="34" height="20" fill="#fff" stroke="#f4901e" stroke-width="1.3" />
+            <text x="1145" y="771" font-size="10.5" text-anchor="middle" fill="#0f172a">LUI</text>
+
+            <rect x="1126" y="807" width="48" height="20" fill="#fff" stroke="#e0407b" stroke-width="1.3" />
+            <text x="1150" y="821" font-size="10.5" text-anchor="middle" fill="#0f172a">AUIPC</text>
+
+            <rect x="1140" y="848" width="60" height="20" fill="#fff" stroke="#5b3fd8" stroke-width="1.3" />
+            <text x="1170" y="862" font-size="9.5" text-anchor="middle" fill="#0f172a">JAL/JALR</text>
+
+            <rect x="544" y="697" width="32" height="15" fill="#fff" />
+            <text x="560" y="708" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+            <text x="975" y="695" font-size="12" text-anchor="middle" fill="#0f172a">WD</text>
+
+            <!-- PC area labels -->
+            <text x="622" y="1194" font-size="12" text-anchor="middle" fill="#0f172a">4</text>
+            <text x="780" y="1186" font-size="10.5" text-anchor="middle" fill="#334155">pc+4</text>
+            <text x="752" y="1132" font-size="10" text-anchor="middle" fill="#0f172a" font-weight="600">alu_result &amp; ~1</text>
+
+            <rect x="760" y="990" width="34" height="20" fill="#fff" stroke="#f4901e" stroke-width="1.3" />
+            <text x="777" y="1004" font-size="10.5" text-anchor="middle" fill="#0f172a">jalr</text>
+
+            <rect x="588" y="1232" width="64" height="16" fill="#fff" />
+            <text x="620" y="1244" font-size="11.5" text-anchor="middle" fill="#0f172a">pc_branch</text>
+
+            <rect x="224" y="692" width="32" height="15" fill="#fff" />
+            <text x="240" y="703" font-size="10.5" text-anchor="middle" fill="#334155">32bit</text>
+
+            <rect x="418" y="992" width="24" height="15" fill="#fff" />
+            <text x="430" y="1003" font-size="12" text-anchor="middle" fill="#0f172a">pc</text>
+
+            <rect x="866" y="947" width="28" height="15" fill="#fff" />
+            <text x="880" y="958" font-size="11.5" text-anchor="middle" fill="#0f172a">imm</text>
+
+            <text x="880" y="932" font-size="11.5" text-anchor="middle" fill="#0f172a">pc+imm</text>
+
+            <rect x="984" y="1212" width="32" height="15" fill="#fff" />
+            <text x="1000" y="1223" font-size="11.5" text-anchor="middle" fill="#0f172a">pc+4</text>
+
+            <!-- Branch / Jump gate tags -->
+            <rect x="957" y="980" width="30" height="20" fill="#fff" stroke="#1e3fd8" stroke-width="1.3" />
+            <text x="972" y="994" font-size="10.5" text-anchor="middle" fill="#0f172a">jal</text>
+
+            <text x="925" y="1050" font-size="10.5" text-anchor="middle" fill="#0f172a">pc_src</text>
+
+            <rect x="1036" y="1032" width="52" height="20" fill="#fff" stroke="#e53935" stroke-width="1.3" />
+            <text x="1062" y="1046" font-size="10.5" text-anchor="middle" fill="#0f172a">branch</text>
+
+            <text x="1033" y="604" font-size="12" text-anchor="start" fill="#0f172a">b_taken</text>
+          </g>
+
+          <!-- Live Control Value Badges Layer -->
+          <g id="layer-badges"></g>
+        </g>
+      </svg>
+
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoom-in" title="확대">+</button>
+        <button class="zoom-btn" id="zoom-out" title="축소">-</button>
+        <button class="zoom-btn" id="zoom-reset" title="원래 크기">맞춤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Side Info Panel -->
+  <aside class="info-pane" id="info-pane">
+    <div class="type-card" id="type-card">
+      <div class="type-card-header">
+        <span class="type-title" id="info-title">R-type</span>
+        <span class="opcode-pill" id="info-opcode">opcode: 7'b011_0011</span>
+      </div>
+      <div class="example-asm" id="info-example">ADD rd, rs1, rs2</div>
+      <div class="func-desc" id="info-desc">레지스터 기본 산술/논리/시프트 연산</div>
+      <div class="rtl-eq" id="info-rtl">rd ← rs1 op rs2  |  PC ← PC + 4</div>
+      <div class="instr-list" id="info-instrs"></div>
+    </div>
+
+    <div class="sec-box">
+      <div class="sec-title">
+        <span>32-bit 명령어 배치 (Instruction Layout)</span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <span id="info-fmt-label" style="color:#cbd5e1;font-family:Consolas,monospace;">R-Format</span>
+          <button id="btn-open-fmt-inline" class="mini-link-btn">전체 비교</button>
+        </span>
+      </div>
+      <div class="bit-format" id="bit-format"></div>
+      <div class="rationale-box">
+        <div class="rationale-title">
+          <span>💡 배치 근거 (왜 이렇게 배치했는가?)</span>
+        </div>
+        <ul class="rationale-list" id="info-rationale"></ul>
+      </div>
+    </div>
+
+    <div class="sec-box">
+      <div class="sec-title">
+        <span>Control Unit 제어 신호 (RV32I_CPU.sv)</span>
+        <span style="color:#fbbf24;font-size:10.5px;">● 활성(1/특정값)</span>
+      </div>
+      <div class="ctrl-grid" id="ctrl-grid"></div>
+    </div>
+
+    <div class="sec-box">
+      <div class="sec-title">
+        <span>단계별 신호 흐름 (클릭하여 단계 이동)</span>
+      </div>
+      <div class="step-list" id="step-list"></div>
+    </div>
+  </aside>
+  <!-- Format Comparison Modal -->
+  <div class="modal-backdrop" id="fmt-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>📐 RV32I 32-bit Instruction 전체 포맷 배치 비교 &amp; 하드웨어 설계 근거</h2>
+        <button class="ctrl-btn" id="btn-close-modal">✕ 닫기 (ESC)</button>
+      </div>
+
+      <table class="fmt-table">
+        <thead>
+          <tr>
+            <th>Format</th>
+            <th style="width:4.5%">31</th>
+            <th style="width:16%">30 : 25</th>
+            <th style="width:12%">24 : 21</th>
+            <th style="width:4.5%">20</th>
+            <th style="width:15%">19 : 15</th>
+            <th style="width:10%">14 : 12</th>
+            <th style="width:12%">11 : 8</th>
+            <th style="width:4.5%">7</th>
+            <th style="width:16%">6 : 0</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="fmt-lbl">R-type</td>
+            <td colspan="2" class="fmt-cell" style="background:#b91c1c">funct7 [31:25]</td>
+            <td colspan="2" class="fmt-cell" style="background:#2563eb">rs2 [24:20]</td>
+            <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+            <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+            <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+            <td class="fmt-cell" style="background:#dc2626">opcode</td>
+          </tr>
+          <tr>
+            <td class="fmt-lbl">I-type<br/><span style="font-size:9px;color:#94a3b8">(ALU/Load/JALR)</span></td>
+            <td class="fmt-cell" style="background:#991b1b">imm[11]</td>
+            <td class="fmt-cell" style="background:#1d4ed8">imm[10:5]</td>
+            <td class="fmt-cell" style="background:#2563eb">imm[4:1]</td>
+            <td class="fmt-cell" style="background:#3b82f6">imm[0]</td>
+            <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+            <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+            <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+            <td class="fmt-cell" style="background:#dc2626">opcode</td>
+          </tr>
+          <tr>
+            <td class="fmt-lbl">S-type<br/><span style="font-size:9px;color:#94a3b8">(Store)</span></td>
+            <td class="fmt-cell" style="background:#991b1b">imm[11]</td>
+            <td class="fmt-cell" style="background:#d97706">imm[10:5]</td>
+            <td colspan="2" class="fmt-cell" style="background:#2563eb">rs2 [24:20]</td>
+            <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+            <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+            <td class="fmt-cell" style="background:#b45309">imm[4:1]</td>
+            <td class="fmt-cell" style="background:#92400e">imm[0]</td>
+            <td class="fmt-cell" style="background:#dc2626">opcode</td>
+          </tr>
+          <tr>
+            <td class="fmt-lbl">B-type<br/><span style="font-size:9px;color:#94a3b8">(Branch)</span></td>
+            <td class="fmt-cell" style="background:#991b1b">imm[12]</td>
+            <td class="fmt-cell" style="background:#d97706">imm[10:5]</td>
+            <td colspan="2" class="fmt-cell" style="background:#2563eb">rs2 [24:20]</td>
+            <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+            <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+            <td class="fmt-cell" style="background:#b45309">imm[4:1]</td>
+            <td class="fmt-cell" style="background:#be123c">imm[11]</td>
+            <td class="fmt-cell" style="background:#dc2626">opcode</td>
+          </tr>
+          <tr>
+            <td class="fmt-lbl">U-type<br/><span style="font-size:9px;color:#94a3b8">(LUI/AUIPC)</span></td>
+            <td class="fmt-cell" style="background:#991b1b">imm[31]</td>
+            <td colspan="3" class="fmt-cell" style="background:#ea580c">imm[30:20]</td>
+            <td colspan="2" class="fmt-cell" style="background:#db2777">imm[19:12]</td>
+            <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+            <td class="fmt-cell" style="background:#dc2626">opcode</td>
+          </tr>
+          <tr>
+            <td class="fmt-lbl">J-type<br/><span style="font-size:9px;color:#94a3b8">(JAL)</span></td>
+            <td class="fmt-cell" style="background:#991b1b">imm[20]</td>
+            <td colspan="2" class="fmt-cell" style="background:#1d4ed8">imm[10:1]</td>
+            <td class="fmt-cell" style="background:#be123c">imm[11]</td>
+            <td colspan="2" class="fmt-cell" style="background:#db2777">imm[19:12]</td>
+            <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+            <td class="fmt-cell" style="background:#dc2626">opcode</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="principle-grid">
+        <div class="principle-card" style="border-left-color:#0284c7">
+          <h4>1. 레지스터 포트 위치 고정 (rs1 / rs2 / rd)</h4>
+          모든 포맷에서 <strong>rs1=[19:15], rs2=[24:20], rd=[11:7]</strong>이 절대 이동하지 않습니다. 덕분에 Control Unit 해독이 끝나기 전에 Register File의 RA1/RA2/WA에 직결해 병렬 읽기를 시작할 수 있고, 입력 MUX를 제거해 크리티컬 패스를 단축합니다.
+        </div>
+        <div class="principle-card" style="border-left-color:#dc2626">
+          <h4>2. 부호 비트(Sign Bit) 항상 instr[31] 고정</h4>
+          I/S/B/U/J 모든 포맷의 즉시값 최상위 부호 비트가 <strong>instr[31]</strong>에 고정되어 있습니다. 32-bit 부호 확장(imm_Extend) 시 상위 확장 비트들이 항상 instr[31] 1비트만 복제하면 되므로 회로 지연과 면적이 크게 줄어듭니다.
+        </div>
+        <div class="principle-card" style="border-left-color:#d97706">
+          <h4>3. S-type ↔ B-type 비트 정렬 공유</h4>
+          B-type은 2-byte 정렬로 항상 0인 imm[0]을 생략하고, <strong>imm[10:5]([30:25])와 imm[4:1]([11:8])을 S-type과 같은 열에 정렬</strong>했습니다. 오직 imm[11](bit 7)과 imm[12](bit 31)만 회전시켜 imm_Extend의 MUX 입력 수를 극소화합니다.
+        </div>
+        <div class="principle-card" style="border-left-color:#db2777">
+          <h4>4. I/U-type ↔ J-type 비트 정렬 공유</h4>
+          J-type(JAL)의 <strong>imm[19:12]는 U-type과 같은 [19:12]</strong>에, <strong>imm[10:1]은 I-type과 같은 [30:21]</strong>에 정렬되어 있습니다. 소프트웨어 어셈블러는 컴파일 시 1회만 재배치하지만, CPU 하드웨어는 매 사이클 최소한의 MUX로 즉시값을 복원할 수 있습니다.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. Exact Wire Geometry (matching img/draw_block_diagram.py pixel-for-pixel)
+// ============================================================================
+const WIRES = {
+  // --- Fetch ---
+  w_pc_to_rom:          { d: "M 540 1115 H 560 V 1000 H 275 V 700 H 190", arrow: true,  cat: "pc" },
+  w_rom_to_bus:         { d: "M 190 440 H 300", arrow: false, cat: "data" },
+  w_bus_to_cu_f7:       { d: "M 300 440 V 95 H 430", arrow: true, cat: "data" },
+  w_bus_to_cu_f3:       { d: "M 300 440 V 130 H 430", arrow: true, cat: "data" },
+  w_bus_to_cu_op:       { d: "M 300 440 V 165 H 430", arrow: true, cat: "data" },
+  w_bus_to_ra1:         { d: "M 300 440 V 330 H 500", arrow: true, cat: "data" },
+  w_bus_to_ra2:         { d: "M 300 440 V 375 H 500", arrow: true, cat: "data" },
+  w_bus_to_wa:          { d: "M 300 440 V 420 H 500", arrow: true, cat: "data" },
+  w_bus_to_imm:         { d: "M 300 440 V 580 H 500", arrow: true, cat: "data" },
+
+  // --- Control Unit outputs ---
+  w_ctrl_we:            { d: "M 600 182 V 280", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_branch_top:    { d: "M 700 184 V 222", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_alu_src:       { d: "M 815 182 V 427", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_jal_top:       { d: "M 880 184 V 222", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
+  w_ctrl_alu_ctrl:      { d: "M 955 182 V 321", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_jalr_top:      { d: "M 1030 184 V 222", arrow: true, cat: "ctrl", ctrlColor: "#ea580c" },
+  w_ctrl_wb_src:        { d: "M 1095 182 V 662", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_dwe:           { d: "M 1180 82 H 1320 V 300 H 1340", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_mem_ctrl:      { d: "M 1180 118 H 1295 V 345 H 1340", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+
+  // --- Datapath Data Wires ---
+  w_rd1_to_alu:         { d: "M 700 330 H 920", arrow: true, cat: "data" },
+  w_rd2_to_mx1:         { d: "M 700 445 H 790", arrow: true, cat: "data" },
+  w_rd2_to_ram:         { d: "M 700 445 H 720 V 640 H 1340", arrow: true, cat: "data" },
+  w_imm_to_mx1:         { d: "M 660 580 H 750 V 510 H 790", arrow: true, cat: "data" },
+  w_mx1_to_alu:         { d: "M 840 480 H 920", arrow: true, cat: "data" },
+  w_alu_to_daddr:       { d: "M 1000 420 H 1300 V 430 H 1340", arrow: true, cat: "data" },
+  w_alu_to_wb0:         { d: "M 1000 420 H 1130 V 680 H 1115", arrow: true, cat: "data" },
+  w_ram_to_wb1:         { d: "M 1340 730 H 1115", arrow: true, cat: "data" },
+  w_imm_to_add1:        { d: "M 640 600 V 1040 H 660", arrow: true, cat: "data" },
+  w_imm_to_wb2:         { d: "M 640 600 V 955 H 1235 V 780 H 1115", arrow: true, cat: "data" },
+  w_add1_to_wb3:        { d: "M 720 1060 H 740 V 940 H 1205 V 830 H 1115", arrow: true, cat: "data" },
+  w_add0_to_wb4:        { d: "M 720 1170 H 815 V 1220 H 1150 V 870 H 1115", arrow: true, cat: "data" },
+  w_wb_to_wd:           { d: "M 1075 775 H 1045 V 705 H 460 V 458 H 500", arrow: true, cat: "data" },
+
+  // --- PC / Branch / Jump Wires ---
+  w_pc_to_add1:         { d: "M 540 1115 H 600 V 1080 H 660", arrow: true, cat: "pc" },
+  w_pc_to_add0:         { d: "M 540 1115 H 600 V 1150 H 660", arrow: true, cat: "pc" },
+  w_const4_to_add0:     { d: "M 632 1190 H 660", arrow: true, cat: "pc" },
+  w_add1_to_mx4:        { d: "M 720 1060 H 760", arrow: true, cat: "pc" },
+  w_jalr_target_to_mx4: { d: "M 750 1120 V 1090 H 760", arrow: true, cat: "pc" },
+  w_ctrl_jalr_bot:      { d: "M 777 1008 V 1037", arrow: true, cat: "ctrl", ctrlColor: "#ea580c" },
+  w_mx4_to_mx3:         { d: "M 795 1070 H 840", arrow: true, cat: "pc" },
+  w_add0_to_mx3:        { d: "M 720 1170 H 840", arrow: true, cat: "pc" },
+  w_mx3_to_pc:          { d: "M 880 1115 H 910 V 1240 H 390 V 1115 H 420", arrow: true, cat: "pc" },
+  w_btaken_to_and:      { d: "M 984 464 H 1025 V 1018 H 1005", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_branch_bot:    { d: "M 1036 1042 H 1005", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_and_to_or:          { d: "M 955 1030 H 945 V 1010 H 932", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_jal_bot:       { d: "M 955 990 H 932", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
+  w_or_to_mx3:          { d: "M 889 1000 H 860 V 1038", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
+};
+
+// ============================================================================
+// 2. Instruction Type Profiles (Exact Match to rtl/RV32I_CPU.sv & rv32i_pkg.sv)
+// ============================================================================
+const TYPES = [
+  {
+    id: "ALL",
+    label: "전체 개요",
+    color: "#334155",
+    opcode: "RV32I Base (9 Opcodes / 37 Instrs)",
+    example: "RV32I Single-Cycle Processor Overview",
+    desc: "상단에서 명령어 타입을 선택하면 해당 타입에서 실제로 활성화되는 데이터·제어·PC 신호선만 색칠되고 단계별 애니메이션으로 흐름을 확인할 수 있습니다.",
+    rtl: "Fetch(IF) → Decode(ID) → Execute(EX) → Memory(MEM) → Write-Back(WB) & PC Update (1 Cycle)",
+    instrs: ["R-type (10)", "I-type (9)", "Load (5)", "Store (3)", "Branch (6)", "LUI (1)", "AUIPC (1)", "JAL (1)", "JALR (1)"],
+    fmtLabel: "32-bit Fixed Instruction",
+    bits: [
+      { name: "funct7 / imm", range: "31:25", flex: 7, bg: "#475569" },
+      { name: "rs2 / imm", range: "24:20", flex: 5, bg: "#3b82f6" },
+      { name: "rs1", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd / imm", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "opcode", range: "6:0", flex: 7, bg: "#dc2626" },
+    ],
+    rationale: [
+      "<strong>레지스터 필드 위치 고정:</strong> rs1[19:15], rs2[24:20], rd[11:7]이 모든 포맷에서 고정되어 Control Unit 디코딩 전에 Register File 읽기를 병렬 시작할 수 있습니다 (RV32I_CPU.sv 직결).",
+      "<strong>부호 비트 instr[31] 통일:</strong> I/S/B/U/J 모든 즉시값의 MSB(부호 비트)가 항상 bit[31]에 고정되어 imm_Extend 부호 확장 회로와 지연 시간을 최소화합니다.",
+      "<strong>즉시값 비트 정렬 공유:</strong> B/J-type 즉시값이 흩어져 보이는 이유는 하드웨어 MUX 입력 수를 줄이기 위해 I/S/U-type과 같은 비트 위치에 맞추어 배치했기 때문입니다."
+    ],
+    ctrl: { write_en: "-", alu_src: "-", alu_control: "-", wb_src: "-", dwe: "-", mem_control: "-", branch: "-", jal: "-", jalr: "-" },
+    muxSel: {},
+    stages: {
+      1: { title: "IF — 명령어 인출", desc: "PC가 가리키는 주소로 Instruction ROM에서 32-bit 명령어를 읽어옵니다.", wires: [], blocks: [] },
+      2: { title: "ID — 명령어 해독", desc: "Control Unit이 opcode/funct3/funct7을 해독하고 Register File 및 imm_Extend가 피연산자를 준비합니다.", wires: [], blocks: [] },
+      3: { title: "EX — 연산 / 비교 / 주소 계산", desc: "ALU가 산술·논리·시프트·주소·분기 비교를 수행하고, PC Adder가 PC+4 및 PC+imm을 계산합니다.", wires: [], blocks: [] },
+      4: { title: "MEM — 데이터 메모리 접근", desc: "Load/Store 명령어일 때 Data RAM을 읽거나(drdata) 기록합니다(dwe=1, dwdata).", wires: [], blocks: [] },
+      5: { title: "WB / Next PC — 결과 저장 & PC 갱신", desc: "WB 5:1 MUX가 결과를 선택해 rd에 쓰고, PC_MUX가 다음 PC를 레지스터에 래치합니다.", wires: [], blocks: [] },
+    },
+    badges: []
+  },
+  {
+    id: "R",
+    label: "R-type",
+    color: "#e53935",
+    opcode: "opcode: 7'b011_0011",
+    example: "ADD rd, rs1, rs2   (예: ADD x28, x31, x1)",
+    desc: "레지스터 기본 연산 — 두 소스 레지스터(rs1, rs2)의 값을 ALU에서 산술·논리·시프트·비교 연산한 결과를 목적 레지스터(rd)에 저장합니다.",
+    rtl: "rd ← rs1 (op) rs2   |   PC ← PC + 4",
+    instrs: ["ADD", "SUB", "SLL", "SLT", "SLTU", "XOR", "SRL", "SRA", "OR", "AND"],
+    fmtLabel: "R-Format",
+    bits: [
+      { name: "funct7", range: "31:25", flex: 7, bg: "#b91c1c" },
+      { name: "rs2", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0110011", range: "6:0", flex: 7, bg: "#dc2626" },
+    ],
+    rationale: [
+      "<strong>3-레지스터 기준 포맷:</strong> rs1[19:15], rs2[24:20], rd[11:7]의 기준 위치를 정의합니다. RTL(RV32I_CPU.sv)에서 Register File의 RA1/RA2/WA 포트에 MUX 없이 직접 배선됩니다.",
+      "<strong>funct3 + funct7 계층 분리:</strong> opcode[6:0]는 모두 011_0011로 공유하고, 8종 기본 연산은 funct3[14:12]로, ADD/SUB·SRL/SRA만 funct7[5](instr[30]) 1비트로 구분해 alu_control을 4비트({func7[5], func3})로 단순화했습니다.",
+      "<strong>향후 확장 여지 확보:</strong> funct7의 나머지 6비트는 RV32M(곱셈/나눗셈, funct7=000_0001) 등 표준 확장 명령어 공간으로 예약되어 있습니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "0 (RD2)", alu_control: "{f7[5],f3}", wb_src: "0 (ALU)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    muxSel: { mx1: 0, mx2: 0, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "현재 PC 값이 ROM(instr_addr)으로 전달되어 32-bit R-type 명령어(instr)를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독 & 두 레지스터 읽기",
+        desc: "Control Unit이 opcode/funct3/funct7을 해독(write_en=1, alu_src=0, wb_src=0). Register File에서 RS1(RA1), RS2(RA2)를 읽고 RD(WA)를 지정합니다.",
+        wires: ["w_bus_to_cu_f7", "w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_ra2", "w_bus_to_wa", "w_ctrl_we", "w_ctrl_alu_src", "w_ctrl_alu_ctrl", "w_ctrl_wb_src"],
+        blocks: ["blk-cu", "blk-rf"]
+      },
+      3: {
+        title: "EX — ALU 레지스터 간 연산",
+        desc: "RD1은 ALU.a로, RD2는 EXTEND_MUX(0)을 거쳐 ALU.b로 입력되어 alu_control({func7[5], func3}) 연산을 수행합니다. 동시에 PC+4가 계산됩니다.",
+        wires: ["w_rd1_to_alu", "w_rd2_to_mx1", "w_mx1_to_alu", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-mx1", "blk-alu", "blk-add0"]
+      },
+      4: {
+        title: "MEM — 미사용 (Bypass)",
+        desc: "R-type은 Data Memory에 접근하지 않습니다 (dwe=0). alu_result가 바로 WB MUX 입력 0으로 전달됩니다.",
+        wires: ["w_alu_to_wb0"],
+        blocks: []
+      },
+      5: {
+        title: "WB / Next PC — rd 저장 & PC+4 갱신",
+        desc: "WB MUX(wb_src=0)가 alu_result를 선택해 WD로 보내 Register File에 저장하고, PC_MUX(0)가 PC+4를 PC에 갱신합니다.",
+        wires: ["w_wb_to_wd", "w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 815, y: 290, text: "src=0", bg: "#d97706" },
+      { x: 955, y: 270, text: "{f7,f3}", bg: "#d97706" },
+      { x: 1095, y: 270, text: "wb=0", bg: "#d97706" },
+    ]
+  },
+  {
+    id: "I",
+    label: "I-type (ALU)",
+    color: "#2563eb",
+    opcode: "opcode: 7'b001_0011",
+    example: "ADDI rd, rs1, imm   (예: ADDI x16, x0, -1)",
+    desc: "즉시값 산술/논리/시프트 연산 — 소스 레지스터(rs1)와 12-bit 부호확장 즉시값(imm)을 ALU에서 연산해 목적 레지스터(rd)에 저장합니다.",
+    rtl: "rd ← rs1 (op) sext(imm[11:0])   |   PC ← PC + 4",
+    instrs: ["ADDI", "SLTI", "SLTIU", "XORI", "ORI", "ANDI", "SLLI", "SRLI", "SRAI"],
+    fmtLabel: "I-Format",
+    bits: [
+      { name: "imm[11:0]", range: "31:20", flex: 12, bg: "#2563eb" },
+      { name: "rs1", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0010011", range: "6:0", flex: 7, bg: "#1d4ed8" },
+    ],
+    rationale: [
+      "<strong>rs2+funct7 공간 재활용:</strong> 두 번째 레지스터(rs2)가 불필요하므로 R-type과 rs1/rd/funct3 위치를 100% 유지한 채 상위 12비트[31:20]를 통째로 부호 있는 즉시값(imm[11:0], -2048~+2047)에 할당했습니다.",
+      "<strong>Shift 명령어와 R-type 디코더 공유:</strong> SLLI/SRLI/SRAI는 shamt 5비트([24:20])만 쓰므로 남는 [31:25]의 instr[30]을 R-type의 funct7[5]와 같은 비트 위치에 두어 SRLI/SRAI 디코딩 로직을 공유합니다.",
+      "<strong>즉각적인 부호 확장:</strong> imm의 부호 비트(imm[11])가 instr[31]에 놓여 signed'(instr[31:20])만으로 별도 비트 재배치 없이 32비트로 확장됩니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "f3=101?{f7[5],f3}:{0,f3}", wb_src: "0 (ALU)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    muxSel: { mx1: 1, mx2: 0, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "현재 PC로 ROM에서 32-bit I-type 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독, RS1 읽기 & imm 부호확장",
+        desc: "Control Unit이 alu_src=1, write_en=1, wb_src=0 출력(Shift일 때만 funct7[5] 참조). RS1을 읽고 imm_Extend가 instr[31:20]을 32-bit 부호확장합니다.",
+        wires: ["w_bus_to_cu_f7", "w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_alu_src", "w_ctrl_alu_ctrl", "w_ctrl_wb_src"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — ALU (RD1 op imm_extend)",
+        desc: "RD1은 ALU.a로, 확장된 imm은 EXTEND_MUX(1)을 거쳐 ALU.b로 전달되어 즉시값 연산을 수행합니다. 동시에 PC+4가 계산됩니다.",
+        wires: ["w_rd1_to_alu", "w_imm_to_mx1", "w_mx1_to_alu", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-mx1", "blk-alu", "blk-add0"]
+      },
+      4: {
+        title: "MEM — 미사용 (Bypass)",
+        desc: "Data Memory 접근 없이 alu_result가 WB MUX 입력 0으로 전달됩니다.",
+        wires: ["w_alu_to_wb0"],
+        blocks: []
+      },
+      5: {
+        title: "WB / Next PC — rd 저장 & PC+4 갱신",
+        desc: "WB MUX(wb_src=0) 출력이 WD를 통해 rd에 저장되고, PC는 PC+4로 갱신됩니다.",
+        wires: ["w_wb_to_wd", "w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 815, y: 290, text: "src=1", bg: "#d97706" },
+      { x: 1095, y: 270, text: "wb=0", bg: "#d97706" },
+    ]
+  },
+  {
+    id: "IL",
+    label: "IL-type (Load)",
+    color: "#0d9488",
+    opcode: "opcode: 7'b000_0011",
+    example: "LW rd, imm(rs1)   (예: LW x16, 0(x26))",
+    desc: "메모리 데이터 읽기(Load) — 베이스 레지스터(rs1) + 오프셋(imm)으로 유효 주소를 계산해 RAM에서 바이트/하프워드/워드를 읽어 rd에 저장합니다.",
+    rtl: "addr = rs1 + sext(imm);  rd ← Ext(RAM[addr])   |   PC ← PC + 4",
+    instrs: ["LB (signed 1B)", "LH (signed 2B)", "LW (4B)", "LBU (zero 1B)", "LHU (zero 2B)"],
+    fmtLabel: "I-Format (Load)",
+    bits: [
+      { name: "imm[11:0] (offset)", range: "31:20", flex: 12, bg: "#0d9488" },
+      { name: "rs1 (base)", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3 (size)", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd (dest)", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0000011", range: "6:0", flex: 7, bg: "#0f766e" },
+    ],
+    rationale: [
+      "<strong>I-type과 imm_Extend 회로 완전 공유:</strong> Load는 base 주소(rs1), 오프셋(imm[11:0]), 목적 레지스터(rd)가 필요해 I-type과 피연산자 구조가 동일합니다. 실제로 RV32I_CPU.sv:386에서 IL_type, I_type, JALR_type이 하나의 case 분기를 공유합니다.",
+      "<strong>funct3로 크기·부호 체계화:</strong> 하위 2비트(funct3[1:0])는 접근 크기(00=1B, 01=2B, 10=4B), 최상위 비트(funct3[2])는 확장 방식(0=Signed, 1=Unsigned)으로 규칙적으로 배치해 DATA_MEMORY 디코딩을 단순화했습니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "1 (DMEM)", dwe: "0", mem_control: "{000,f3}", branch: "0", jal: "0", jalr: "0" },
+    muxSel: { mx1: 1, mx2: 1, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 Load 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독, Base(RS1) 읽기 & Offset 확장",
+        desc: "CU가 write_en=1, alu_src=1, alu_control=ADD, wb_src=1, mem_control={000,funct3}을 생성합니다. RS1과 imm 오프셋을 준비합니다.",
+        wires: ["w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_alu_src", "w_ctrl_alu_ctrl", "w_ctrl_wb_src", "w_ctrl_mem_ctrl"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — 유효 메모리 주소 계산 (rs1 + imm)",
+        desc: "ALU가 RD1(base)과 imm(offset)을 더해 메모리 주소(daddr)를 생성합니다. 동시에 PC+4를 계산합니다.",
+        wires: ["w_rd1_to_alu", "w_imm_to_mx1", "w_mx1_to_alu", "w_alu_to_daddr", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-mx1", "blk-alu", "blk-add0"]
+      },
+      4: {
+        title: "MEM — RAM 읽기 & 부호/제로 확장",
+        desc: "DATA_MEMORY가 daddr과 mem_control(LB/LH/LW/LBU/LHU)에 따라 Little-Endian으로 데이터를 읽고 확장해 drdata로 출력합니다.",
+        wires: ["w_ram_to_wb1"],
+        blocks: ["blk-ram"]
+      },
+      5: {
+        title: "WB / Next PC — drdata를 rd에 저장 & PC+4",
+        desc: "WB MUX(wb_src=1)가 drdata를 선택해 Register File(WD)에 저장하고 PC를 PC+4로 갱신합니다.",
+        wires: ["w_wb_to_wd", "w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 815, y: 290, text: "src=1", bg: "#d97706" },
+      { x: 955, y: 270, text: "ADD", bg: "#d97706" },
+      { x: 1095, y: 270, text: "wb=1", bg: "#d97706" },
+      { x: 1295, y: 215, text: "000+f3", bg: "#0d9488" },
+    ]
+  },
+  {
+    id: "S",
+    label: "S-type (Store)",
+    color: "#d97706",
+    opcode: "opcode: 7'b010_0011",
+    example: "SW rs2, imm(rs1)   (예: SW x29, 0(x26))",
+    desc: "메모리 데이터 쓰기(Store) — 베이스(rs1) + 오프셋(imm) 주소의 RAM에 레지스터(rs2) 값을 바이트/하프워드/워드 단위로 저장합니다 (RegFile 미갱신).",
+    rtl: "addr = rs1 + sext(imm_s);  RAM[addr] ← rs2   |   PC ← PC + 4",
+    instrs: ["SB (1B)", "SH (2B)", "SW (4B)"],
+    fmtLabel: "S-Format",
+    bits: [
+      { name: "imm[11:5]", range: "31:25", flex: 7, bg: "#d97706" },
+      { name: "rs2 (data)", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1 (base)", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3 (size)", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "imm[4:0]", range: "11:7", flex: 5, bg: "#b45309" },
+      { name: "0100011", range: "6:0", flex: 7, bg: "#92400e" },
+    ],
+    rationale: [
+      "<strong>왜 imm을 [31:25]와 [11:7]로 쪼갰는가?:</strong> Store는 base 주소(rs1)와 저장 데이터(rs2) 두 레지스터를 모두 읽어야 합니다. rs1[19:15]·rs2[24:20] 위치를 절대 옮기지 않기 위해(Register File 입력 MUX 제거), 쓰지 않는 rd 자리[11:7]에 imm[4:0]을 분할 배치했습니다.",
+      "<strong>I-type과 상위 7비트 정렬 일치:</strong> 상위 imm[11:5]가 I-type의 imm[11:5]와 정확히 같은 [31:25]에 놓이므로, imm_Extend에서 상위 비트 MUX가 필요 없고 부호 비트 instr[31] 위치도 동일하게 유지됩니다.",
+      "<strong>하드웨어 주의점:</strong> WA 포트에 instr[11:7](=imm[4:0])이 직결되어 있으므로 Control Unit이 반드시 write_en=0으로 RegFile 쓰기를 차단해야 합니다."
+    ],
+    ctrl: { write_en: "0", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "0 (X)", dwe: "1", mem_control: "{010,f3}", branch: "0", jal: "0", jalr: "0" },
+    muxSel: { mx1: 1, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 Store 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독, Base(RS1)/Data(RS2) 읽기 & S-imm 조합",
+        desc: "CU가 dwe=1, write_en=0, alu_src=1, alu_control=ADD, mem_control={010,funct3}을 출력합니다. RS1(주소 base), RS2(저장 데이터) 및 S-type imm을 준비합니다.",
+        wires: ["w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_ra2", "w_bus_to_imm", "w_ctrl_alu_src", "w_ctrl_alu_ctrl", "w_ctrl_dwe", "w_ctrl_mem_ctrl"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — 유효 주소 계산 & dwdata 전달",
+        desc: "ALU가 RD1 + imm으로 저장 주소(daddr)를 계산하고, RD2는 dwdata 경로로 RAM에 직접 전달됩니다. 동시에 PC+4를 계산합니다.",
+        wires: ["w_rd1_to_alu", "w_imm_to_mx1", "w_mx1_to_alu", "w_alu_to_daddr", "w_rd2_to_ram", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-mx1", "blk-alu", "blk-add0"]
+      },
+      4: {
+        title: "MEM — RAM 쓰기 (posedge clk)",
+        desc: "dwe=1 조건에서 DATA_MEMORY가 mem_control(SB/SH/SW)에 맞춰 daddr 위치에 dwdata를 Little-Endian으로 기록합니다.",
+        wires: ["w_ctrl_dwe", "w_ctrl_mem_ctrl", "w_alu_to_daddr", "w_rd2_to_ram"],
+        blocks: ["blk-ram"]
+      },
+      5: {
+        title: "WB 미사용 / Next PC — PC+4 갱신",
+        desc: "write_en=0이므로 Register File에는 쓰지 않으며, PC_MUX(0)가 PC+4를 PC에 갱신합니다.",
+        wires: ["w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=0", bg: "#64748b" },
+      { x: 815, y: 290, text: "src=1", bg: "#d97706" },
+      { x: 955, y: 270, text: "ADD", bg: "#d97706" },
+      { x: 1320, y: 150, text: "dwe=1", bg: "#dc2626" },
+    ]
+  },
+  {
+    id: "B_T",
+    label: "B-type (Taken)",
+    color: "#dc2626",
+    opcode: "opcode: 7'b110_0011",
+    example: "BEQ rs1, rs2, off   (조건 참: b_taken = 1)",
+    desc: "조건 분기 (성공/Taken) — 두 레지스터(rs1, rs2) 비교가 참(b_taken=1)이면 AND·OR 게이트를 통해 PC_MUX=1이 되어 PC + imm으로 분기합니다.",
+    rtl: "if (rs1 cond rs2) == TRUE  ⇒  PC ← PC + sext(imm_b)",
+    instrs: ["BEQ", "BNE", "BLT", "BGE", "BLTU", "BGEU"],
+    fmtLabel: "B-Format (13-bit signed)",
+    bits: [
+      { name: "imm[12,10:5]", range: "31:25", flex: 7, bg: "#dc2626" },
+      { name: "rs2", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "imm[4:1,11]", range: "11:7", flex: 5, bg: "#b91c1c" },
+      { name: "1100011", range: "6:0", flex: 7, bg: "#991b1b" },
+    ],
+    rationale: [
+      "<strong>왜 imm[12,10:5] / imm[4:1,11]로 뒤섞였는가?:</strong> Branch도 S-type처럼 rs1·rs2를 읽고 rd를 쓰지 않습니다. imm[10:5]([30:25])와 imm[4:1]([11:8])의 비트 위치를 <strong>S-type과 100% 동일</strong>하게 유지해 imm_Extend MUX 비용을 최소화했습니다.",
+      "<strong>imm[0]=0 생략으로 분기 범위 2배 확대:</strong> 명령어는 최소 2바이트(16-bit C확장 호환) 정렬이므로 항상 0인 imm[0]을 인코딩하지 않고, 그 빈자리(instr[7])에 imm[11]을, 부호 비트 자리(instr[31])에 imm[12]를 배치해 ±4KB(13-bit) 범위를 확보했습니다.",
+      "<strong>부호 비트 instr[31] 불변 유지:</strong> 덕분에 모든 포맷의 Sign-extension 팬아웃이 instr[31] 한 비트로 통일됩니다."
+    ],
+    ctrl: { write_en: "0", alu_src: "0 (RD2)", alu_control: "{0,f3}", wb_src: "0 (X)", dwe: "0", mem_control: "X", branch: "1", jal: "0", jalr: "0" },
+    muxSel: { mx1: 0, mx4: 0, mx3: 1 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 B-type 분기 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독, RS1/RS2 읽기 & 분기 오프셋 확장",
+        desc: "CU가 branch=1, alu_src=0, alu_control={0,funct3}, write_en=0을 생성합니다. RS1·RS2를 읽고 imm_Extend가 13-bit 분기 오프셋(LSB=0)을 부호확장합니다.",
+        wires: ["w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_ra2", "w_bus_to_imm", "w_ctrl_branch_top", "w_ctrl_alu_src", "w_ctrl_alu_ctrl"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — 비교기(comp) 판정 & 분기 타겟(PC+imm) 계산",
+        desc: "ALU 내부 comp가 RD1과 RD2를 비교해 b_taken=1을 출력합니다. 동시에 ADD1이 PC + imm_b 분기 타겟 주소를 계산합니다.",
+        wires: ["w_rd1_to_alu", "w_rd2_to_mx1", "w_mx1_to_alu", "w_imm_to_add1", "w_pc_to_add1"],
+        blocks: ["blk-mx1", "blk-alu", "blk-cmp", "blk-add1"]
+      },
+      4: {
+        title: "MEM 미사용 / 분기 제어 게이트 판정",
+        desc: "RAM은 미사용입니다. b_taken(1) & branch(1) → pc_src=1 → OR 게이트 → PC_MUX select=1이 활성화됩니다.",
+        wires: ["w_btaken_to_and", "w_ctrl_branch_bot", "w_and_to_or", "w_or_to_mx3"],
+        blocks: ["blk-and", "blk-or"]
+      },
+      5: {
+        title: "WB 미사용 / Next PC — 분기 주소(PC+imm) 점프",
+        desc: "JALR_MUX(0)를 통과한 PC+imm이 PC_MUX(1)에서 선택되어 pc_branch 경로로 PC에 갱신됩니다.",
+        wires: ["w_add1_to_mx4", "w_mx4_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx4", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 700, y: 235, text: "br=1", bg: "#dc2626" },
+      { x: 1025, y: 545, text: "b_taken=1", bg: "#dc2626" },
+      { x: 925, y: 1024, text: "pc_src=1", bg: "#dc2626" },
+      { x: 860, y: 1018, text: "sel=1", bg: "#059669" },
+    ]
+  },
+  {
+    id: "B_NT",
+    label: "B-type (Not-Taken)",
+    color: "#64748b",
+    opcode: "opcode: 7'b110_0011",
+    example: "BEQ rs1, rs2, off   (조건 거짓: b_taken = 0)",
+    desc: "조건 분기 (실패/Not-Taken) — 비교 결과가 거짓(b_taken=0)이므로 AND 출력 pc_src=0이 되어 분기하지 않고 순차적으로 PC + 4를 실행합니다.",
+    rtl: "if (rs1 cond rs2) == FALSE  ⇒  PC ← PC + 4",
+    instrs: ["BEQ", "BNE", "BLT", "BGE", "BLTU", "BGEU"],
+    fmtLabel: "B-Format (13-bit signed)",
+    bits: [
+      { name: "imm[12,10:5]", range: "31:25", flex: 7, bg: "#64748b" },
+      { name: "rs2", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "imm[4:1,11]", range: "11:7", flex: 5, bg: "#475569" },
+      { name: "1100011", range: "6:0", flex: 7, bg: "#334155" },
+    ],
+    rationale: [
+      "<strong>S-type과 비트 위치 호환:</strong> rs1/rs2 고정 및 imm[10:5]·imm[4:1]을 S-type과 동일 비트 위치에 배치하여 하드웨어 디코더/MUX를 극소화했습니다.",
+      "<strong>2-byte 정렬 활용:</strong> 항상 0인 imm[0]을 생략하고 instr[7]에 imm[11], instr[31]에 imm[12](부호 비트)를 배치해 12비트로 13-bit(±4KB) 분기 오프셋을 표현합니다.",
+      "<strong>Not-Taken 시 동작:</strong> 오프셋 계산과 무관하게 comp가 b_taken=0을 내보내므로 PC_MUX가 PC+4를 선택합니다."
+    ],
+    ctrl: { write_en: "0", alu_src: "0 (RD2)", alu_control: "{0,f3}", wb_src: "0 (X)", dwe: "0", mem_control: "X", branch: "1", jal: "0", jalr: "0" },
+    muxSel: { mx1: 0, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 B-type 분기 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독 & RS1/RS2 읽기",
+        desc: "CU가 branch=1, alu_src=0, alu_control={0,funct3}을 생성하고 Register File에서 RS1·RS2를 읽습니다.",
+        wires: ["w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_ra2", "w_ctrl_branch_top", "w_ctrl_alu_src", "w_ctrl_alu_ctrl"],
+        blocks: ["blk-cu", "blk-rf"]
+      },
+      3: {
+        title: "EX — 비교기(comp) 거짓(0) 판정 & PC+4 계산",
+        desc: "ALU.comp 비교 결과가 거짓(b_taken=0)으로 출력됩니다. ADD0가 다음 순차 주소 PC+4를 계산합니다.",
+        wires: ["w_rd1_to_alu", "w_rd2_to_mx1", "w_mx1_to_alu", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-mx1", "blk-alu", "blk-cmp", "blk-add0"]
+      },
+      4: {
+        title: "MEM 미사용 / 분기 차단 (pc_src = 0)",
+        desc: "branch=1이지만 b_taken=0이므로 AND 출력 pc_src=0, OR 출력 PC_MUX select=0이 됩니다.",
+        wires: ["w_btaken_to_and", "w_ctrl_branch_bot", "w_and_to_or", "w_or_to_mx3"],
+        blocks: ["blk-and", "blk-or"]
+      },
+      5: {
+        title: "WB 미사용 / Next PC — 순차 PC+4 진행",
+        desc: "PC_MUX(0)가 PC+4를 선택해 분기하지 않고 바로 다음 명령어로 진행합니다.",
+        wires: ["w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 700, y: 235, text: "br=1", bg: "#dc2626" },
+      { x: 1025, y: 545, text: "b_taken=0", bg: "#475569" },
+      { x: 925, y: 1024, text: "pc_src=0", bg: "#475569" },
+      { x: 860, y: 1018, text: "sel=0", bg: "#059669" },
+    ]
+  },
+  {
+    id: "LUI",
+    label: "U-type (LUI)",
+    color: "#ea580c",
+    opcode: "opcode: 7'b011_0111",
+    example: "LUI rd, imm20   (예: LUI x10, 0x80000)",
+    desc: "상위 20-bit 즉시값 로드 — ALU와 메모리를 거치지 않고 imm_Extend가 생성한 {imm[31:12], 12'b0} 값을 곧바로 rd에 저장합니다.",
+    rtl: "rd ← {instr[31:12], 12'b0}   |   PC ← PC + 4",
+    instrs: ["LUI"],
+    fmtLabel: "U-Format (Upper 20-bit)",
+    bits: [
+      { name: "imm[31:12] (20-bit upper)", range: "31:12", flex: 20, bg: "#ea580c" },
+      { name: "rd", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0110111", range: "6:0", flex: 7, bg: "#c2410c" },
+    ],
+    rationale: [
+      "<strong>20 + 12 = 32-bit 상수 완성 구조:</strong> 32-bit 고정 길이 명령어 1개에 32-bit 상수를 다 담을 수 없으므로, U-type이 상위 20비트[31:12]를 담당하고 I-type(ADDI 등)이 하위 12비트를 담당하여 단 2명령어로 임의의 32-bit 값을 생성합니다.",
+      "<strong>시프트/배선 비용 제로:</strong> instr[31:12]가 이미 결과의 상위 20비트 위치에 그대로 놓여 있으므로 imm_Extend는 하위에 12'd0만 붙이면 됩니다({instr[31:12], 12'd0}).",
+      "<strong>rd[11:7] 위치 고정:</strong> rs1/rs2/funct3를 제거해 20비트를 확보하면서도 rd 위치는 모든 포맷과 동일하게 유지했습니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "0 (X)", alu_control: "ALU_ADD (X)", wb_src: "2 (LUI imm)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    muxSel: { mx2: 2, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 LUI 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독 & 상위 20-bit 즉시값 생성",
+        desc: "CU가 write_en=1, wb_src=2를 출력합니다. WA에 rd를 지정하고 imm_Extend가 {instr[31:12], 12'd0}을 생성합니다.",
+        wires: ["w_bus_to_cu_op", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_wb_src"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — ALU 미사용 / imm 우회 & PC+4 계산",
+        desc: "ALU를 거치지 않고 imm_Extend 출력이 하단 우회 배선(imm)을 통해 WB MUX 입력 2로 전달됩니다. 동시에 PC+4가 계산됩니다.",
+        wires: ["w_imm_to_wb2", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-add0"]
+      },
+      4: {
+        title: "MEM — 미사용",
+        desc: "Data Memory에 접근하지 않습니다 (dwe=0).",
+        wires: [],
+        blocks: []
+      },
+      5: {
+        title: "WB / Next PC — imm을 rd에 저장 & PC+4 갱신",
+        desc: "WB MUX(wb_src=2)가 imm_extend를 선택해 WD로 전달하여 rd에 기록하고, PC는 PC+4로 갱신됩니다.",
+        wires: ["w_wb_to_wd", "w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 1095, y: 270, text: "wb=2 (LUI)", bg: "#ea580c" },
+    ]
+  },
+  {
+    id: "AUIPC",
+    label: "U-type (AUIPC)",
+    color: "#db2777",
+    opcode: "opcode: 7'b001_0111",
+    example: "AUIPC rd, imm20   (예: AUIPC x14, 0x00001)",
+    desc: "PC 상대 주소 생성 — 현재 PC 값에 상위 20-bit 즉시값({imm[31:12], 12'b0})을 전용 PC Adder(ADD1)로 더해 rd에 저장합니다.",
+    rtl: "rd ← PC + {instr[31:12], 12'b0}   |   PC ← PC + 4",
+    instrs: ["AUIPC"],
+    fmtLabel: "U-Format (PC-Relative)",
+    bits: [
+      { name: "imm[31:12] (20-bit upper)", range: "31:12", flex: 20, bg: "#db2777" },
+      { name: "rd", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0010111", range: "6:0", flex: 7, bg: "#be185d" },
+    ],
+    rationale: [
+      "<strong>LUI와 100% 동일 포맷으로 PC-상대 32-bit 주소 지정:</strong> AUIPC + ADDI/LW/JALR 조합으로 현재 PC 기준 ±2GB(32-bit 전체) 내 임의 주소에 접근하는 위치 독립 코드(PIC)를 2명령어로 구성합니다.",
+      "<strong>전용 PC Adder(ADD1) 재사용:</strong> Branch/JAL에서 쓰는 pc + imm_extend 가산기(PC_ALU_1)를 그대로 재사용해 WB MUX(3)로 연결하므로 추가 가산기 없이 구현됩니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "0 (X)", alu_control: "ALU_ADD (X)", wb_src: "3 (PC+Imm)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    muxSel: { mx2: 3, mx3: 0 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 AUIPC 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독 & 상위 20-bit 즉시값 생성",
+        desc: "CU가 write_en=1, wb_src=3을 출력합니다. imm_Extend가 {instr[31:12], 12'd0}을 생성하고 WA에 rd를 연결합니다.",
+        wires: ["w_bus_to_cu_op", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_wb_src"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — PC + imm 전용 가산기(ADD1) 연산",
+        desc: "ADD1이 현재 PC와 imm_extend를 더해 pc+imm을 생성하고 WB MUX 입력 3으로 보냅니다. 동시에 ADD0가 PC+4를 계산합니다.",
+        wires: ["w_imm_to_add1", "w_pc_to_add1", "w_add1_to_wb3", "w_pc_to_add0", "w_const4_to_add0"],
+        blocks: ["blk-add1", "blk-add0"]
+      },
+      4: {
+        title: "MEM — 미사용",
+        desc: "Data Memory에 접근하지 않습니다 (dwe=0).",
+        wires: [],
+        blocks: []
+      },
+      5: {
+        title: "WB / Next PC — PC+imm을 rd에 저장 & PC+4 갱신",
+        desc: "WB MUX(wb_src=3)가 pc+imm을 선택해 rd에 기록하고, PC는 PC+4로 갱신됩니다.",
+        wires: ["w_wb_to_wd", "w_add0_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 1095, y: 270, text: "wb=3 (AUIPC)", bg: "#db2777" },
+    ]
+  },
+  {
+    id: "JAL",
+    label: "J-type (JAL)",
+    color: "#7c3aed",
+    opcode: "opcode: 7'b110_1111",
+    example: "JAL rd, off   (예: JAL x1, +8)",
+    desc: "무조건 점프 & 링크(함수 호출) — 복귀 주소(PC + 4)를 rd에 저장하는 동시에 현재 PC + imm_j 주소로 무조건 점프합니다.",
+    rtl: "rd ← PC + 4   |   PC ← PC + sext(imm_j)",
+    instrs: ["JAL"],
+    fmtLabel: "J-Format (21-bit signed)",
+    bits: [
+      { name: "imm[20, 10:1, 11, 19:12]", range: "31:12", flex: 20, bg: "#7c3aed" },
+      { name: "rd (link)", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "1101111", range: "6:0", flex: 7, bg: "#5b21b6" },
+    ],
+    rationale: [
+      "<strong>왜 [20 | 10:1 | 11 | 19:12]로 가장 복잡하게 섞였는가?:</strong> 어셈블러는 한 번만 인코딩하면 되지만 하드웨어는 매 사이클 디코딩합니다. imm_Extend MUX를 최소화하기 위해 각 비트를 다른 포맷의 동일 비트 자리에 맞췄습니다.",
+      "<strong>타 포맷과의 정교한 비트 정렬:</strong> ① 부호 비트 imm[20] → instr[31] 고정, ② imm[19:12] → <strong>U-type과 같은 [19:12]</strong>, ③ imm[10:1] → <strong>I-type과 같은 [30:21]</strong>, ④ 남는 1비트 자리 instr[20]에 imm[11] 배치!",
+      "<strong>±1MB 점프 범위 확보:</strong> 항상 0인 imm[0]을 생략하여 20비트 공간으로 21-bit signed(±1MB) 장거리 함수 호출을 지원하며, rd[11:7]에 PC+4를 저장합니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "0 (X)", alu_control: "ALU_ADD (X)", wb_src: "4 (PC+4)", dwe: "0", mem_control: "X", branch: "0", jal: "1", jalr: "0" },
+    muxSel: { mx2: 4, mx4: 0, mx3: 1 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 JAL 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독 & 21-bit 점프 오프셋 확장",
+        desc: "CU가 write_en=1, wb_src=4, jal=1, jalr=0을 출력합니다. imm_Extend가 21-bit J-type 오프셋(LSB=0)을 부호확장하고 WA에 rd를 지정합니다.",
+        wires: ["w_bus_to_cu_op", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_jal_top", "w_ctrl_wb_src"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — 점프 타겟(PC+imm) & 복귀 주소(PC+4) 동시 계산",
+        desc: "ADD1이 점프 목적지(PC + imm_j)를 계산하고, ADD0가 복귀 주소(PC + 4)를 계산해 WB MUX 입력 4로 보냅니다.",
+        wires: ["w_imm_to_add1", "w_pc_to_add1", "w_pc_to_add0", "w_const4_to_add0", "w_add0_to_wb4"],
+        blocks: ["blk-add1", "blk-add0"]
+      },
+      4: {
+        title: "MEM 미사용 / 점프 제어(jal=1) 활성화",
+        desc: "RAM은 미사용입니다. jal=1이 OR 게이트를 통과해 PC_MUX select=1을 무조건 활성화합니다 (jalr=0이므로 JALR_MUX는 0 선택).",
+        wires: ["w_ctrl_jal_bot", "w_or_to_mx3"],
+        blocks: ["blk-or"]
+      },
+      5: {
+        title: "WB / Next PC — rd←PC+4 저장 & PC←PC+imm 점프",
+        desc: "WB MUX(wb_src=4)가 PC+4를 rd에 저장하고, JALR_MUX(0) → PC_MUX(1) 경로로 PC+imm이 PC에 갱신됩니다.",
+        wires: ["w_wb_to_wd", "w_add1_to_mx4", "w_mx4_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx4", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 880, y: 235, text: "jal=1", bg: "#2563eb" },
+      { x: 1095, y: 270, text: "wb=4 (PC+4)", bg: "#7c3aed" },
+      { x: 860, y: 1018, text: "sel=1", bg: "#059669" },
+    ]
+  },
+  {
+    id: "JALR",
+    label: "J-type (JALR)",
+    color: "#4f46e5",
+    opcode: "opcode: 7'b110_0111",
+    example: "JALR rd, imm(rs1)   (예: JALR x6, 12(x5))",
+    desc: "레지스터 간접 점프 & 링크(함수 복귀/포인터 호출) — 복귀 주소(PC + 4)를 rd에 저장하고 ALU가 계산한 (rs1 + imm)의 최하위 비트를 0으로 마스킹해 점프합니다.",
+    rtl: "rd ← PC + 4   |   PC ← (rs1 + sext(imm_i)) & ~1",
+    instrs: ["JALR"],
+    fmtLabel: "I-Format (Indirect Jump)",
+    bits: [
+      { name: "imm[11:0]", range: "31:20", flex: 12, bg: "#4f46e5" },
+      { name: "rs1 (base)", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "000", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd (link)", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "1100111", range: "6:0", flex: 7, bg: "#3730a3" },
+    ],
+    rationale: [
+      "<strong>왜 J-type이 아니라 I-type 포맷을 쓰는가?:</strong> JALR은 베이스 레지스터(rs1) + 12-bit 오프셋으로 주소를 계산하고 rd에 PC+4를 저장합니다. AUIPC(상위 20비트) + JALR(하위 12비트) 쌍으로 32-bit 전역 장거리 점프를 완성하기 위해 I-type과 완벽히 동일한 포맷을 채택했습니다.",
+      "<strong>imm_Extend & ALU 재사용:</strong> I-type과 같은 imm[11:0]([31:20])을 쓰므로 별도 즉시값 생성기 없이 기존 ALU(rs1 + imm)를 그대로 사용합니다.",
+      "<strong>LSB(& ~1) 마스킹:</strong> JAL/Branch와 달리 imm[0]을 생략하지 않고 12-bit 바이트 오프셋을 그대로 더한 뒤, JALR_MUX에서 최하위 비트만 0으로 클리어({alu_result[31:1], 1'b0})해 2-byte 정렬을 보장합니다."
+    ],
+    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "4 (PC+4)", dwe: "0", mem_control: "X", branch: "0", jal: "1", jalr: "1" },
+    muxSel: { mx1: 1, mx2: 4, mx4: 1, mx3: 1 },
+    stages: {
+      1: {
+        title: "IF — 명령어 인출",
+        desc: "PC 주소로 ROM에서 JALR 명령어를 인출합니다.",
+        wires: ["w_pc_to_rom", "w_rom_to_bus"],
+        blocks: ["blk-pc", "blk-rom"]
+      },
+      2: {
+        title: "ID — 해독, Base(RS1) 읽기 & 12-bit imm 확장",
+        desc: "CU가 write_en=1, alu_src=1, alu_control=ADD, wb_src=4, jal=1, jalr=1을 생성합니다. RS1과 12-bit imm을 준비합니다.",
+        wires: ["w_bus_to_cu_f3", "w_bus_to_cu_op", "w_bus_to_ra1", "w_bus_to_wa", "w_bus_to_imm", "w_ctrl_we", "w_ctrl_alu_src", "w_ctrl_jal_top", "w_ctrl_alu_ctrl", "w_ctrl_jalr_top", "w_ctrl_wb_src"],
+        blocks: ["blk-cu", "blk-rf", "blk-imm"]
+      },
+      3: {
+        title: "EX — ALU로 타겟 주소(rs1+imm) 계산 & PC+4 생성",
+        desc: "ALU가 RD1 + imm을 계산해 alu_result를 출력합니다(하위 1-bit 마스킹: {alu_result[31:1], 1'b0}). 동시에 ADD0가 복귀 주소(PC+4)를 WB MUX(4)로 보냅니다.",
+        wires: ["w_rd1_to_alu", "w_imm_to_mx1", "w_mx1_to_alu", "w_alu_to_wb0", "w_pc_to_add0", "w_const4_to_add0", "w_add0_to_wb4"],
+        blocks: ["blk-mx1", "blk-alu", "blk-add0"]
+      },
+      4: {
+        title: "MEM 미사용 / JAL & JALR 선택 제어 활성화",
+        desc: "RAM은 미사용입니다. jalr=1이 JALR_MUX를 입력 1(alu_result & ~1)로 선택하고, jal=1이 OR 게이트를 거쳐 PC_MUX select=1을 활성화합니다.",
+        wires: ["w_ctrl_jalr_bot", "w_ctrl_jal_bot", "w_or_to_mx3"],
+        blocks: ["blk-or"]
+      },
+      5: {
+        title: "WB / Next PC — rd←PC+4 저장 & 간접 주소 점프",
+        desc: "WB MUX(wb_src=4)가 PC+4를 rd에 저장하고, JALR_MUX(1) → PC_MUX(1) 경로로 (rs1+imm)&~1 주소가 PC에 갱신됩니다.",
+        wires: ["w_wb_to_wd", "w_jalr_target_to_mx4", "w_mx4_to_mx3", "w_mx3_to_pc"],
+        blocks: ["blk-mx2", "blk-rf", "blk-mx4", "blk-mx3", "blk-pc"]
+      }
+    },
+    badges: [
+      { x: 600, y: 235, text: "we=1", bg: "#d97706" },
+      { x: 815, y: 290, text: "src=1", bg: "#d97706" },
+      { x: 880, y: 235, text: "jal=1", bg: "#2563eb" },
+      { x: 1030, y: 235, text: "jalr=1", bg: "#ea580c" },
+      { x: 1095, y: 270, text: "wb=4", bg: "#4f46e5" },
+      { x: 1055, y: 438, text: "→ & ~1", bg: "#4f46e5" },
+    ]
+  }
+];
+
+// ============================================================================
+// 3. Build SVG Wires & Interactive State Engine
+// ============================================================================
+const SVG_NS = "http://www.w3.org/2000/svg";
+const layerWires = document.getElementById("layer-wires");
+const layerOverlays = document.getElementById("layer-overlays");
+const layerPulses = document.getElementById("layer-pulses");
+const layerBadges = document.getElementById("layer-badges");
+
+const wireEls = {};
+const overlayEls = {};
+
+Object.entries(WIRES).forEach(([id, cfg]) => {
+  const p = document.createElementNS(SVG_NS, "path");
+  p.setAttribute("id", id);
+  p.setAttribute("d", cfg.d);
+  p.setAttribute("class", "wire-base");
+  if (cfg.arrow) p.setAttribute("marker-end", "url(#arr-default)");
+  layerWires.appendChild(p);
+  wireEls[id] = p;
+
+  const ov = document.createElementNS(SVG_NS, "path");
+  ov.setAttribute("d", cfg.d);
+  ov.setAttribute("class", "wire-flow-overlay");
+  layerOverlays.appendChild(ov);
+  overlayEls[id] = ov;
+});
+
+// Add crisp junction dots for shared wire splits
+const JUNCTIONS = [
+  [300, 440], [300, 330], [300, 375], [300, 420], [300, 165], [300, 130],
+  [560, 1115], [600, 1115], [640, 955], [720, 445], [740, 1060], [815, 1170], [1130, 420]
+];
+JUNCTIONS.forEach(([cx, cy]) => {
+  const c = document.createElementNS(SVG_NS, "circle");
+  c.setAttribute("cx", cx);
+  c.setAttribute("cy", cy);
+  c.setAttribute("r", "2.6");
+  c.setAttribute("fill", "#334155");
+  layerWires.appendChild(c);
+});
+
+// State
+let currentType = TYPES[1]; // Start with R-type so user immediately sees colored signal flow!
+let currentStage = 0;       // 0 = all stages, 1..5 = progressive stage
+let isPlaying = true;
+let isTouring = false;
+let animTimer = null;
+let tourStageCounter = 1;
+let speed = 1.0;
+
+// Build Type Buttons
+const typeBar = document.getElementById("type-bar");
+TYPES.forEach(tp => {
+  const btn = document.createElement("button");
+  btn.className = "type-btn";
+  btn.dataset.id = tp.id;
+  btn.innerHTML = `<span class="dot" style="background:${tp.color}"></span>${tp.label}`;
+  btn.addEventListener("click", () => {
+    stopTour();
+    selectType(tp.id, true);
+  });
+  typeBar.appendChild(btn);
+});
+
+// Stage Pill Listeners
+document.querySelectorAll(".stage-pill").forEach(pill => {
+  pill.addEventListener("click", () => {
+    pauseAnim();
+    currentStage = Number(pill.dataset.stage);
+    renderState();
+  });
+});
+
+// Control Buttons
+const btnPlay = document.getElementById("btn-play");
+const btnPrev = document.getElementById("btn-prev");
+const btnNext = document.getElementById("btn-next");
+const btnAllStages = document.getElementById("btn-all-stages");
+const btnTour = document.getElementById("btn-tour");
+const speedSelect = document.getElementById("speed-select");
+
+btnPlay.addEventListener("click", () => {
+  if (isPlaying) pauseAnim();
+  else startAnim();
+});
+
+btnPrev.addEventListener("click", () => {
+  pauseAnim();
+  if (currentStage === 0 || currentStage === 1) currentStage = 5;
+  else currentStage--;
+  renderState();
+});
+
+btnNext.addEventListener("click", () => {
+  pauseAnim();
+  if (currentStage === 0 || currentStage === 5) currentStage = 1;
+  else currentStage++;
+  renderState();
+});
+
+btnAllStages.addEventListener("click", () => {
+  pauseAnim();
+  currentStage = 0;
+  renderState();
+});
+
+btnTour.addEventListener("click", () => {
+  if (isTouring) {
+    stopTour();
+  } else {
+    isTouring = true;
+    btnTour.classList.add("active");
+    btnTour.textContent = "⏹ 순회 중지";
+    if (currentType.id === "ALL") selectType("R", false);
+    tourStageCounter = 1;
+    currentStage = 1;
+    startAnim();
+  }
+});
+
+speedSelect.addEventListener("change", () => {
+  speed = parseFloat(speedSelect.value);
+  document.documentElement.style.setProperty("--anim-dur", `${(1.0 / speed).toFixed(2)}s`);
+  if (isPlaying) {
+    clearInterval(animTimer);
+    scheduleTick();
+  }
+});
+
+function stopTour() {
+  isTouring = false;
+  btnTour.classList.remove("active");
+  btnTour.textContent = "🔄 자동 순회";
+}
+
+function pauseAnim() {
+  isPlaying = false;
+  clearInterval(animTimer);
+  btnPlay.textContent = "▶ 흐름 재생";
+  btnPlay.classList.remove("active");
+  btnPlay.classList.add("primary");
+}
+
+function startAnim() {
+  if (currentType.id === "ALL") {
+    selectType("R", false);
+  }
+  isPlaying = true;
+  btnPlay.textContent = "⏸ 일시정지";
+  btnPlay.classList.remove("primary");
+  btnPlay.classList.add("active");
+  if (currentStage === 0) currentStage = 1;
+  renderState();
+  clearInterval(animTimer);
+  scheduleTick();
+}
+
+function scheduleTick() {
+  const intervalMs = Math.round(1750 / speed);
+  animTimer = setInterval(() => {
+    if (currentStage < 5) {
+      currentStage++;
+    } else if (isTouring) {
+      const idx = TYPES.findIndex(t => t.id === currentType.id);
+      const nextIdx = (idx + 1 >= TYPES.length) ? 1 : idx + 1; // skip ALL
+      currentType = TYPES[nextIdx];
+      currentStage = 1;
+      updateInfoPanel();
+    } else {
+      currentStage = 1;
+    }
+    renderState();
+  }, intervalMs);
+}
+
+function selectType(typeId, autoStartStage = false) {
+  currentType = TYPES.find(t => t.id === typeId) || TYPES[0];
+  if (typeId === "ALL") {
+    pauseAnim();
+    currentStage = 0;
+  } else if (autoStartStage) {
+    currentStage = isPlaying ? 1 : 0;
+    if (isPlaying) {
+      clearInterval(animTimer);
+      scheduleTick();
+    }
+  }
+  updateInfoPanel();
+  renderState();
+}
+
+function getCtrlMarker(color) {
+  if (color === "#ef4444") return "url(#arr-ctrl-red)";
+  if (color === "#2563eb") return "url(#arr-ctrl-blue)";
+  if (color === "#ea580c") return "url(#arr-ctrl-orange)";
+  return "url(#arr-ctrl-amber)";
+}
+
+function renderState() {
+  // 1. Update type buttons
+  document.querySelectorAll(".type-btn").forEach(btn => {
+    const sel = btn.dataset.id === currentType.id;
+    btn.classList.toggle("selected", sel);
+    if (sel) {
+      btn.style.background = currentType.color;
+      btn.style.borderColor = currentType.color;
+    } else {
+      btn.style.background = "#1e293b";
+      btn.style.borderColor = "#334155";
+    }
+  });
+
+  // Update legend data line color & dynamic SVG arrow color
+  document.getElementById("legend-data-line").style.background = currentType.color;
+  document.getElementById("arr-data-path").setAttribute("fill", currentType.color);
+
+  // 2. Update stage pills
+  document.querySelectorAll(".stage-pill").forEach(pill => {
+    const st = Number(pill.dataset.stage);
+    pill.classList.remove("current", "reached");
+    if (st === currentStage) pill.classList.add("current");
+    else if (currentStage > 0 && st > 0 && st < currentStage) pill.classList.add("reached");
+  });
+
+  // 3. Collect active wires & blocks up to currentStage (cumulative so flow builds cleanly)
+  const isOverview = currentType.id === "ALL";
+  const maxSt = currentStage === 0 ? 5 : currentStage;
+  const activeWires = new Set();
+  const currentStageWires = new Set();
+  const activeBlocks = new Set();
+
+  if (!isOverview) {
+    for (let s = 1; s <= maxSt; s++) {
+      const stObj = currentType.stages[s];
+      if (!stObj) continue;
+      stObj.wires.forEach(w => activeWires.add(w));
+      stObj.blocks.forEach(b => activeBlocks.add(b));
+      if (s === currentStage || currentStage === 0) {
+        stObj.wires.forEach(w => currentStageWires.add(w));
+      }
+    }
+  }
+
+  // 4. Style all wires
+  layerPulses.innerHTML = "";
+  Object.entries(WIRES).forEach(([id, cfg]) => {
+    const el = wireEls[id];
+    const ov = overlayEls[id];
+    el.setAttribute("class", "wire-base");
+    el.style.stroke = "";
+    ov.setAttribute("class", "wire-flow-overlay");
+
+    if (isOverview) {
+      if (cfg.cat === "ctrl" && cfg.ctrlColor && (id.includes("branch") || id.includes("jal"))) {
+        el.style.stroke = cfg.ctrlColor;
+        el.style.strokeWidth = "1.6";
+        if (cfg.arrow) el.setAttribute("marker-end", getCtrlMarker(cfg.ctrlColor));
+      } else {
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-default)");
+      }
+      return;
+    }
+
+    if (activeWires.has(id)) {
+      if (cfg.cat === "pc") {
+        el.classList.add("wire-active-pc");
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-pc)");
+      } else if (cfg.cat === "ctrl") {
+        el.classList.add("wire-active-ctrl");
+        el.style.stroke = cfg.ctrlColor || "#f59e0b";
+        if (cfg.arrow) el.setAttribute("marker-end", getCtrlMarker(cfg.ctrlColor));
+      } else {
+        el.classList.add("wire-active-data");
+        el.style.stroke = currentType.color;
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-data)");
+      }
+
+      // Flowing pulse overlay for data & PC wires in active stages
+      if (cfg.cat !== "ctrl" && (isPlaying || currentStage === 0 || currentStageWires.has(id))) {
+        ov.classList.add("flowing");
+      }
+
+      // Add moving glowing dot along newly activated stage wires
+      if (currentStageWires.has(id) && cfg.cat !== "ctrl") {
+        const dotColor = cfg.cat === "pc" ? "#10b981" : currentType.color;
+        spawnMovingDot(cfg.d, dotColor);
+      }
+    } else {
+      el.classList.add("wire-dimmed");
+      if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-dim)");
+    }
+  });
+
+  // 5. Style blocks
+  document.querySelectorAll(".hw-block").forEach(blk => {
+    const shape = blk.querySelector(".block-shape");
+    blk.classList.remove("block-dimmed");
+    shape.classList.remove("block-active");
+    shape.style.stroke = "";
+    shape.style.fill = "";
+
+    if (isOverview) return;
+
+    if (activeBlocks.has(blk.id)) {
+      shape.classList.add("block-active");
+      shape.style.stroke = currentType.color;
+      shape.style.fill = hexToTint(currentType.color, 0.08);
+    } else {
+      blk.classList.add("block-dimmed");
+    }
+  });
+
+  // 6. Highlight Selected MUX Port Numbers
+  ["mx1-p0","mx1-p1","mx2-p0","mx2-p1","mx2-p2","mx2-p3","mx2-p4","mx4-p0","mx4-p1","mx3-p0","mx3-p1"].forEach(pid => {
+    const el = document.getElementById(pid);
+    el.setAttribute("fill", "#0f172a");
+    el.setAttribute("font-size", pid.startsWith("mx2") || pid.startsWith("mx4") ? "12" : "13");
+  });
+  if (!isOverview && currentType.muxSel) {
+    Object.entries(currentType.muxSel).forEach(([mx, port]) => {
+      const el = document.getElementById(`${mx}-p${port}`);
+      if (el) {
+        el.setAttribute("fill", mx === "mx3" || mx === "mx4" ? "#059669" : currentType.color);
+        el.setAttribute("font-size", "15.5");
+      }
+    });
+  }
+
+  // 7. Render Live Control Value Badges
+  layerBadges.innerHTML = "";
+  if (!isOverview && (currentStage === 0 || currentStage >= 2)) {
+    currentType.badges.forEach(b => {
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", "live-badge");
+      const w = Math.max(44, b.text.length * 7.2 + 12);
+      const rect = document.createElementNS(SVG_NS, "rect");
+      rect.setAttribute("x", b.x - w / 2);
+      rect.setAttribute("y", b.y - 10);
+      rect.setAttribute("width", w);
+      rect.setAttribute("height", 20);
+      rect.setAttribute("fill", b.bg);
+      rect.setAttribute("stroke", "#ffffff");
+      rect.setAttribute("stroke-width", "1.2");
+
+      const txt = document.createElementNS(SVG_NS, "text");
+      txt.setAttribute("x", b.x);
+      txt.setAttribute("y", b.y);
+      txt.textContent = b.text;
+
+      g.appendChild(rect);
+      g.appendChild(txt);
+      layerBadges.appendChild(g);
+    });
+  }
+
+  // 8. Sync right-side step highlight
+  document.querySelectorAll(".step-item").forEach(item => {
+    const s = Number(item.dataset.stage);
+    item.classList.toggle("active-step", currentStage === s);
+  });
+}
+
+function spawnMovingDot(pathD, color) {
+  const dur = (1.35 / speed).toFixed(2) + "s";
+  const circle = document.createElementNS(SVG_NS, "circle");
+  circle.setAttribute("r", "5.2");
+  circle.setAttribute("fill", color);
+  circle.setAttribute("stroke", "#ffffff");
+  circle.setAttribute("stroke-width", "1.6");
+  circle.setAttribute("filter", "url(#glow)");
+
+  const anim = document.createElementNS(SVG_NS, "animateMotion");
+  anim.setAttribute("dur", dur);
+  anim.setAttribute("repeatCount", "indefinite");
+  anim.setAttribute("path", pathD);
+  circle.appendChild(anim);
+  layerPulses.appendChild(circle);
+}
+
+function hexToTint(hex, alpha) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// ============================================================================
+// 4. Right Info Panel Renderer
+// ============================================================================
+function updateInfoPanel() {
+  const tp = currentType;
+  document.getElementById("type-card").style.borderLeftColor = tp.color;
+  document.getElementById("info-title").textContent = tp.label;
+  document.getElementById("info-title").style.color = tp.color === "#334155" ? "#f8fafc" : "#ffffff";
+  document.getElementById("info-opcode").textContent = tp.opcode;
+  document.getElementById("info-example").textContent = tp.example;
+  document.getElementById("info-desc").textContent = tp.desc;
+  document.getElementById("info-rtl").textContent = tp.rtl;
+  document.getElementById("info-fmt-label").textContent = tp.fmtLabel;
+
+  // Instruction chips
+  const instrWrap = document.getElementById("info-instrs");
+  instrWrap.innerHTML = tp.instrs.map(i => `<span class="instr-chip">${i}</span>`).join("");
+
+  // 32-bit Format Bar
+  const bitBar = document.getElementById("bit-format");
+  bitBar.innerHTML = tp.bits.map(b => `
+    <div class="bit-seg" style="flex:${b.flex};background:${b.bg}">
+      <span class="b-name">${b.name}</span>
+      <span class="b-range">[${b.range}]</span>
+    </div>
+  `).join("");
+
+  // Instruction Layout Rationale
+  const ratList = document.getElementById("info-rationale");
+  ratList.innerHTML = (tp.rationale || []).map(r => `<li>${r}</li>`).join("");
+
+  // Control Unit Grid
+  const ctrlGrid = document.getElementById("ctrl-grid");
+  ctrlGrid.innerHTML = Object.entries(tp.ctrl).map(([k, v]) => {
+    const isOn = v !== "0" && v !== "-" && !v.endsWith("(X)") && v !== "X";
+    return `
+      <div class="ctrl-cell ${isOn ? "is-on" : ""}">
+        <span class="c-key">${k}</span>
+        <span class="c-val">${v}</span>
+      </div>
+    `;
+  }).join("");
+
+  // Stage Steps
+  const stepList = document.getElementById("step-list");
+  stepList.innerHTML = [1, 2, 3, 4, 5].map(s => {
+    const st = tp.stages[s];
+    const unused = tp.id !== "ALL" && st.wires.length === 0;
+    return `
+      <div class="step-item ${unused ? "unused-step" : ""}" data-stage="${s}">
+        <div class="step-head">
+          <span class="step-num">STEP ${s}</span>
+          <span>${st.title}</span>
+        </div>
+        <div class="step-desc">${st.desc}</div>
+      </div>
+    `;
+  }).join("");
+
+  stepList.querySelectorAll(".step-item").forEach(el => {
+    el.addEventListener("click", () => {
+      pauseAnim();
+      currentStage = Number(el.dataset.stage);
+      renderState();
+    });
+  });
+}
+
+// ============================================================================
+// 5. Pan & Zoom Support on SVG Canvas
+// ============================================================================
+const viewport = document.getElementById("svg-viewport");
+const panGroup = document.getElementById("pan-zoom-group");
+let scale = 1, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0;
+
+function applyTransform() {
+  panGroup.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale})`);
+}
+
+document.getElementById("zoom-in").addEventListener("click", () => {
+  scale = Math.min(2.6, scale * 1.18);
+  applyTransform();
+});
+document.getElementById("zoom-out").addEventListener("click", () => {
+  scale = Math.max(0.65, scale / 1.18);
+  applyTransform();
+});
+document.getElementById("zoom-reset").addEventListener("click", () => {
+  scale = 1; tx = 0; ty = 0;
+  applyTransform();
+});
+
+viewport.addEventListener("wheel", e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.91;
+  scale = Math.max(0.65, Math.min(2.6, scale * factor));
+  applyTransform();
+}, { passive: false });
+
+viewport.addEventListener("mousedown", e => {
+  dragging = true;
+  sx = e.clientX - tx;
+  sy = e.clientY - ty;
+});
+window.addEventListener("mousemove", e => {
+  if (!dragging) return;
+  tx = e.clientX - sx;
+  ty = e.clientY - sy;
+  applyTransform();
+});
+window.addEventListener("mouseup", () => { dragging = false; });
+
+// Keyboard shortcuts: Left/Right stage, Space play/pause, Escape close modal
+window.addEventListener("keydown", e => {
+  if (e.code === "Escape") {
+    document.getElementById("fmt-modal").classList.remove("open");
+    return;
+  }
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (isPlaying) pauseAnim(); else startAnim();
+  } else if (e.code === "ArrowRight") {
+    btnNext.click();
+  } else if (e.code === "ArrowLeft") {
+    btnPrev.click();
+  }
+});
+
+// Format Comparison Modal Controls
+const fmtModal = document.getElementById("fmt-modal");
+document.getElementById("btn-fmt-modal").addEventListener("click", () => fmtModal.classList.add("open"));
+document.getElementById("btn-open-fmt-inline").addEventListener("click", () => fmtModal.classList.add("open"));
+document.getElementById("btn-close-modal").addEventListener("click", () => fmtModal.classList.remove("open"));
+fmtModal.addEventListener("click", e => {
+  if (e.target === fmtModal) fmtModal.classList.remove("open");
+});
+
+// Initialize
+updateInfoPanel();
+startAnim();
+</script>
+</body>
+</html>

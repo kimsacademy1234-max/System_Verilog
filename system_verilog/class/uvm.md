@@ -110,17 +110,17 @@
 
 | UVM 코드 | 의미 |
 |---|---|
-| `class my_driver extends uvm_driver #(bus_item);` | `uvm_driver`가 다룰 item 타입을 `bus_item`으로 지정 → 16번 `Stack #(T)`와 같은 원리 |
+| `class my_driver extends uvm_driver #(bus_item);` | `uvm_driver`가 다룰 item 타입을 `bus_item`으로 지정 → sv.md 1118 16번 `Stack #(T)`와 같은 원리 |
 | 효과 | 같은 `uvm_driver` 틀을 **item 타입만 바꿔서 재사용**. 내부의 sequencer 연결 포트도 `bus_item` 타입으로 맞춰짐 |
 
 ### 17-2. mailbox vs TLM
 
 > 메모: "메일박스 대신 TLM을 쓴다 → share 메모리 방식"
-> → **정정** : TLM은 공유 메모리(같은 변수에 같이 읽고 쓰기)가 **아님**. **port ↔ export를 연결해 두고 함수 호출(`put` / `get` / `write`)로 transaction 핸들을 넘기는 방식**이다. 핸들(주소)을 넘기니까 보낸 쪽과 받은 쪽이 **같은 객체를 가리키게** 됨 → 그래서 "공유"처럼 보인 것 (1110의 transaction 공유 Q&A와 같은 이야기).
+> → **정정** : TLM은 공유 메모리(같은 변수에 같이 읽고 쓰기)가 **아님**. **port ↔ export를 연결해 두고 메서드 호출(blocking `put`/`get`은 `task`, `write`/`try_put`/`try_get`은 `function`)로 transaction 핸들을 넘기는 방식**이다. 핸들(주소)을 넘기니까 보낸 쪽과 받은 쪽이 **같은 객체를 가리키게** 됨 → 그래서 "공유"처럼 보인 것 (sv.md 1110 5번 transaction 공유 Q&A와 같은 이야기).
 
 | 비교 | **mailbox** (지금까지 만든 SV TB) | **TLM** (UVM) |
 |---|---|---|
-| 정체 | SV 내장 class: 내부 queue + `put`/`get` 블로킹 동기화 | Transaction Level Modeling: **port ↔ export** 연결 + **함수 호출** |
+| 정체 | SV 내장 class: 내부 queue + `put`/`get` 블로킹 동기화 | Transaction Level Modeling: **port ↔ export** 연결 + **메서드 호출** (`task`/`function`) |
 | 넘기는 것 | transaction **핸들** | transaction **핸들** (객체 복사 X) |
 | 연결 | 같은 mailbox 핸들을 양쪽 컴포넌트에 넘겨줌 | env의 `connect_phase`에서 `port.connect(export)` |
 | 1 : N | 한 번 `get` 하면 꺼내져서 **한 곳만** 받음 | **analysis port** `write()` → scoreboard·coverage 등 **여러 곳이 동시에** 받음 |
@@ -155,6 +155,7 @@
 > **UVM 원본 `uvm_analysis_port::write`** (Accellera `src/tlm1/uvm_analysis_port.svh`, 에러 처리 생략)
 > ```systemverilog
 > function void write (input T t);
+>     uvm_tlm_if_base #(T, T) tif;
 >     for (int i = 0; i < this.size(); i++) begin
 >         tif = this.get_if(i);     // connect 된 상대(scoreboard, coverage …)
 >         tif.write(t);             // ← 상대의 write() 를 직접 호출. 중간 상자 없음
@@ -209,15 +210,22 @@ class bus_item extends uvm_sequence_item;
 
     virtual function bit do_compare(uvm_object rhs, uvm_comparer comparer);
         bus_item rhs_;
-        if (!$cast(rhs_, rhs)) begin                       // downcasting + 실패 체크
-            `uvm_error("CMP", "rhs is not a bus_item")
+        bit status = 1;
+        // ⚠️ $cast(rhs_, null)은 1(성공)을 반환하고 rhs_ = null이 되므로 rhs == null을 반드시 먼저 검사!
+        if (rhs == null || !$cast(rhs_, rhs)) begin
+            `uvm_error("CMP", "rhs is null or not a bus_item")
             return 0;
         end
-        return super.do_compare(rhs, comparer)
-               && addr == rhs_.addr && data == rhs_.data;  // 필드 비교
+        status &= super.do_compare(rhs, comparer);
+        // && 대신 &= + comparer.compare_field_int()를 써야 모든 불일치 필드를 누락 없이 리포트함
+        status &= comparer.compare_field_int("addr", addr, rhs_.addr, $bits(addr));
+        status &= comparer.compare_field_int("data", data, rhs_.data, $bits(data));
+        return status;
     endfunction
 endclass
 ```
+
+> **실무 팁 (`` `uvm_field_* `` 매크로 지양)** : `` `uvm_field_int `` 등으로 `copy`/`compare`/`print`를 자동 생성할 수도 있지만, 코드 비대화·시뮬레이션 성능 저하·디버깅 어려움 때문에 현업 DV 가이드라인에서는 위처럼 `do_copy`, `do_compare`, `convert2string`을 직접 구현하는 것을 권장한다.
 
 | 호출 | 결과 (직접 확인) |
 |---|---|
@@ -270,8 +278,8 @@ endclass
 > | ① 타입 검사 + 핸들 바꿔 잡기 | `$cast(rhs_, rhs)` | `rhs` 의 **실제 객체 class** 가 `bus_item`(또는 그 자식)인가 → 맞으면 `rhs_ = rhs` |
 > | ② 값 비교 | `addr == rhs_.addr && data == rhs_.data` | 두 객체의 **필드 값**이 같은가 |
 >
-> - ① 이 실패하면 `rhs_` 가 null 이라 ② 에서 `rhs_.addr` 를 읽는 순간 **null 접근 에러** → 그래서 `if (!$cast(...)) return 0;` 로 먼저 빠져나감
-> - 정리 : `$cast` = "이 핸들, 사실 bus_item 맞지? 그럼 bus_item 핸들로 다시 잡을게" (13-1 downcasting). **같은 객체를 다른 타입 안경으로 보는 것**
+> - ① 이 실패하거나 `rhs` 자체가 `null`이면 `rhs_` 가 `null` 이라 ② 에서 `rhs_.addr` 를 읽는 순간 **null 접근 에러** (참고: `$cast(rhs_, null)`은 성공 `1`을 반환!) → 그래서 `if (rhs == null || !$cast(...)) return 0;` 로 먼저 빠져나감
+> - 정리 : `$cast` = "이 핸들, 사실 bus_item 맞지? 그럼 bus_item 핸들로 다시 잡을게" (sv.md 1119 13-1 downcasting). **같은 객체를 다른 타입 안경으로 보는 것**
 
 ---
 
@@ -280,7 +288,7 @@ endclass
 >
 > | 시점 | 일어나는 일 | bus_item 객체 | `rhs` |
 > |---|---|---|---|
-> | ① 컴파일 / 시뮬 시작 | `` `uvm_object_utils(bus_item) `` → factory 명단에 `"bus_item"` **타입 이름** 등록 (10번 Q의 `type_id` 등) | **없음** | 없음 |
+> | ① 시뮬 시작 (time-0 정적 초기화) | `` `uvm_object_utils(bus_item) `` → `initial` 실행 전 static 변수 초기화 시점에 factory 명단에 `"bus_item"` **타입 이름** 등록 (sv.md 1118 10번 Q의 `type_id` 등) | **없음** | 없음 |
 > | ② `act = bus_item::type_id::create("act");` (또는 `new`) | **객체 생성** → `act` 핸들이 가리킴 | `act` 생김 | 없음 |
 > | ③ `exp.compare(act);` | `compare(uvm_object rhs, …)` 의 인자 `rhs` 에 `act` 가 **대입** (upcasting, 자동) | — | **이때 act 를 가리킴** |
 > | ④ UVM 내부 → `do_compare(rhs, comparer)` | 같은 핸들을 그대로 넘김 | — | 계속 act |
@@ -321,7 +329,7 @@ endclass
 | multi-agent에서 필요한 기법 | 하는 일 |
 |---|---|
 | **agent별 config object** + `uvm_config_db` | 각 agent에 **어느 vif를 쓸지, active/passive인지** 전달 |
-| **virtual sequencer / virtual sequence** | 여러 agent의 sequence를 **순서·타이밍 맞춰** 실행 (예: APB로 설정 → 그다음 UART 데이터 전송) |
+| **virtual sequence** *(또는 virtual sequencer)* | 여러 agent의 sequence를 **순서·타이밍 맞춰** 실행 (예: APB로 설정 → 그다음 UART 데이터 전송). *(현대 UVM 1.2/1800.2에서는 별도 `virtual_sequencer` 컴포넌트보다 각 sub-sequencer 핸들을 가진 virtual sequence를 `vseq.start(null)`로 돌리는 패턴을 더 선호)* |
 | **scoreboard 여러 입력** | 여러 monitor의 analysis port를 scoreboard에 연결 (`uvm_tlm_analysis_fifo`, `` `uvm_analysis_imp_decl `` 로 입력 구분) |
 
 > 1118 17번(TLM)의 analysis port가 여기서 쓰인다 → monitor 여러 개가 scoreboard 하나로 transaction을 보냄.
@@ -354,8 +362,8 @@ endclass
 ### 18-2. UVM 트리 구조 ① — 컴포넌트 계층 (실행 중 객체 트리)
 
 ```
-uvm_top (run_test()가 만듦)
-└── test                         : uvm_test       ← 동작시키는 최상위
+uvm_top (time-0 정적 초기화로 uvm_root 싱글톤 생성)
+└── uvm_test_top                 : uvm_test       ← run_test()가 생성하는 최상위 테스트
     └── env                      : uvm_env
         ├── agent                : uvm_agent      ← 인터페이스 1개 담당
         │   ├── sequencer        : uvm_sequencer  ← sequence 의 item 을 driver 로 전달
@@ -366,8 +374,9 @@ uvm_top (run_test()가 만듦)
   sequence (uvm_sequence) ── 트리 밖. test 가 만들어서 sequencer 위에서 실행(start)
 ```
 
-| 설명 | |
+| 포인트 | 설명 |
 |---|---|
+| `uvm_top` 생성 시점 | `run_test()`가 아니라 **time-0 정적 변수 초기화**(`const uvm_root uvm_top = uvm_root::get();`)에서 이미 생성됨 → 그래서 `run_test()` 전에 `uvm_config_db::set(null, ...)`이 동작함. `run_test()`가 만드는 것은 **`uvm_test_top`** |
 | 부모가 자식을 만든다 | test가 env를, env가 agent·scoreboard를, agent가 sequencer·driver·monitor를 `build_phase`에서 생성 |
 | 이름이 경로가 됨 | `uvm_test_top.env.agent.driver` 처럼 트리 경로로 각 컴포넌트를 찾음 (config_db 설정, 로그 출처 표시에 사용) |
 | multi-agent | env 아래 agent가 **여러 개** 붙는 형태 (17번) |
@@ -380,11 +389,11 @@ uvm_void                                   (추상)
     ├── uvm_transaction                    (추상)
     │   └── uvm_sequence_item                      ← 내 item 은 여기서 상속
     │       └── uvm_sequence_base
-    │           └── uvm_sequence #(REQ,RSP)        ← 내 sequence 는 여기서 상속
+    │           └── uvm_sequence #(REQ,RSP) (추상) ← 내 sequence 는 여기서 상속
     └── uvm_report_object
         └── uvm_component                  (추상)  ── 구조 쪽 : 시뮬레이션 내내 존재
-            ├── uvm_test / uvm_env / uvm_agent
-            ├── uvm_driver #(REQ,RSP) / uvm_monitor / uvm_scoreboard
+            ├── uvm_test (추상) / uvm_env (추상) / uvm_agent
+            ├── uvm_driver #(REQ,RSP) / uvm_monitor (추상) / uvm_scoreboard (추상)
             └── uvm_sequencer_base → … → uvm_sequencer #(REQ,RSP)
 ```
 
@@ -395,7 +404,7 @@ uvm_void                                   (추상)
 | 무엇 | test, env, agent, sequencer, driver, monitor, scoreboard | sequence, sequence_item |
 | 수명 | 시뮬레이션 **처음부터 끝까지** 존재 (고정된 TB **구조**) | 실행 중에 **만들고 버림** (흘러가는 **데이터·자극**) |
 | phase | `build_phase`, `connect_phase`, `run_phase` … 있음 | 없음 (sequence는 `body()`가 실행 내용) |
-| 분리해서 좋은 점 | **자극(시나리오)을 바꿔도 TB 구조는 그대로** → test에서 sequence만 바꿔 끼우면 새 시나리오 | |
+| 분리해서 좋은 점 | **TB 구조는 고정**해 두고 다른 프로젝트에도 재사용 | **시나리오(sequence)만 바꿔 끼워** 다양한 테스트 실행 |
 
 ### 18-5. 동작 흐름
 
@@ -413,7 +422,7 @@ test ──start──▶ sequence ──item(randomize)──▶ sequencer ─�
 | 단계 | 하는 일 |
 |---|---|
 | test | env 생성·설정, 어떤 sequence를 어느 sequencer에서 돌릴지 정해 `start` |
-| sequence (`body()`) | item 생성 → `start_item` → **randomize** → `finish_item` 반복 |
+| sequence (`body()`) | item 생성 → `start_item` → **`if (!it.randomize()) `uvm_fatal(...)`** *(반환값 체크 필수, `assert(it.randomize())` 금지)* → `finish_item` 반복 |
 | sequencer | item을 driver에게 넘김 (driver가 `get_next_item`으로 요청) |
 | driver | item을 DUT 핀 신호로 구동 → `item_done` |
 | monitor | DUT 핀을 보고 item으로 복원 → analysis port `write()` |
@@ -428,8 +437,8 @@ import uvm_pkg::*;          // uvm_driver, uvm_test … class 들이 들어있�
 
 | 줄 | 왜 따로 필요한가 |
 |---|---|
-| `` `include "uvm_macros.svh" `` | **매크로(`` `define ``)는 package의 이름 공간에 속하지 않아서 `import`로 가져올 수 없다** (컴파일 전에 글자를 바꿔치기하는 것이라 — 1118 10번) → 파일로 직접 포함 |
-| `import uvm_pkg::*;` | UVM class들은 `uvm_pkg` package 안에 있음 → wildcard import (1118 6-3) |
+| `` `include "uvm_macros.svh" `` | **매크로(`` `define ``)는 package의 이름 공간에 속하지 않아서 `import`로 가져올 수 없다** (컴파일 전에 글자를 바꿔치기하는 것이라 — sv.md 1118 10번) → 파일로 직접 포함 |
+| `import uvm_pkg::*;` | UVM class들은 `uvm_pkg` package 안에 있음 → wildcard import (sv.md 1118 6-3) |
 | 컴파일 옵션 | VCS : `vcs -sverilog -ntb_opts uvm-1.2 …` |
 
 ---
@@ -457,11 +466,13 @@ import uvm_pkg::*;          // uvm_driver, uvm_test … class 들이 들어있�
 
 | 순서 | phase | 종류 | 실행 방향 | 하는 일 |
 |---|---|---|---|---|
-| 1 | **`build_phase`** | function (시간 0) | **위 → 아래** (부모 먼저) | 부품(하위 컴포넌트)을 **만든다** (`type_id::create`) — 부모가 있어야 자식을 만들 수 있으니 위에서부터 |
+| 1 | **`build_phase`** | function (시간 0) | **위 → 아래** (부모 먼저; 형제끼리는 **알파벳순**) | 부품(하위 컴포넌트)을 **만든다** (`type_id::create`) — 부모가 있어야 자식을 만들 수 있으니 위에서부터 |
 | 2 | **`connect_phase`** | function (시간 0) | 아래 → 위 | **포트를 연결**한다 (`drv.seq_item_port.connect(sqr.seq_item_export)`) |
 | 3 | **`end_of_elaboration_phase`** | function (시간 0) | 아래 → 위 | **구조 확인** (트리 출력 `uvm_top.print_topology()` 등) |
 | 4 | **`run_phase`** | **task** (시간이 흐름) | **모든 컴포넌트가 동시에** | 실제 시뮬레이션. driver 구동, monitor 관찰 — "run task"라고 생각하면 되는데 **시작·끝을 UVM이 관리** |
-| 5 | **`report_phase`** | function | **아래 → 위** | **결과 요약** (scoreboard 통과/실패 수 출력 등) |
+| 5 | `extract_phase` / `check_phase` | function | 아래 → 위 | 데이터 수집(extract) 및 미처리 queue/FIFO 잔여 항목 검사(check) |
+| 6 | **`report_phase`** | function | 아래 → 위 | **결과 요약** (scoreboard 통과/실패 수 출력 등) |
+| 7 | `final_phase` | function | **위 → 아래** *(면접 단골 함정!)* | 최종 정리 (top-down으로 실행되는 두 개 중 하나: `build_phase`와 `final_phase`) |
 
 **실행 순서 (서버 VCS + UVM 1.2로 직접 확인, test → e(env) → a(agent))**
 
@@ -510,7 +521,7 @@ import uvm_pkg::*;          // uvm_driver, uvm_test … class 들이 들어있�
 >    endfunction
 > endclass
 > ```
-> - 우리가 쓰는 `function void build_phase(uvm_phase phase);` = 부모(`uvm_component`)의 **virtual method 재정의** → 1118 12번 Q처럼 **인자 모양을 부모와 똑같이** 써야 함 (`phase` 안 써도 지우면 안 됨)
+> - 우리가 쓰는 `function void build_phase(uvm_phase phase);` = 부모(`uvm_component`)의 **virtual method 재정의** → sv.md 1118 12번 Q처럼 **인자 모양을 부모와 똑같이** 써야 함 (`phase` 안 써도 지우면 안 됨)
 > - 그래서 첫 줄 `super.build_phase(phase);` 도 받은 핸들을 그대로 부모에 넘기는 것
 >
 > | `phase` 로 하는 일 | 어디서 | 예 |
@@ -533,10 +544,12 @@ import uvm_pkg::*;          // uvm_driver, uvm_test … class 들이 들어있�
 | generator가 `repeat(N)` 다 돌면 끝, 또는 `#시간` 후 `$finish` | run_phase는 **"아직 할 일 있음(objection)"이 하나라도 걸려 있는 동안만** 진행 → 모두 drop 되면 다음 phase로 |
 
 ```systemverilog
-task run_phase(uvm_phase phase);
-    phase.raise_objection(this);   // "나 아직 일하는 중" → run_phase 안 끝남
-    sq.start(env.agt.sqr);         // sequence 다 끝날 때까지 기다림
-    phase.drop_objection(this);    // "끝났음" → 모두 drop 되면 run_phase 종료
+virtual task run_phase(uvm_phase phase);
+    my_seq sq = my_seq::type_id::create("sq");  // 반드시 생성 후 start (null 핸들 주의!)
+    phase.raise_objection(this);                // ⚠️ 반드시 시간 지연(#, @) 전 time-0에 호출!
+    phase.phase_done.set_drain_time(this, 100ns); // 마지막 item 후 DUT 처리 완료를 기다릴 여유 시간
+    sq.start(env.agt.sqr);                      // sequence 다 끝날 때까지 기다림
+    phase.drop_objection(this);                 // 모두 drop + drain time 경과 시 run_phase 종료
 endtask
 ```
 
@@ -544,6 +557,11 @@ endtask
 |---|---|
 | objection 걸고 실행 | item 2개 전송 → **20ns**에 run_phase 종료 → report |
 | objection **안 걸고** 실행 | driver가 첫 item을 받자마자 **0ns에 바로 종료** (report time=0) → item_done도 못 함 ⚠️ |
+
+> **실무 주의 3가지** :
+> 1. `raise_objection` 앞에 `#1`이나 `@(posedge clk)` 같은 대기가 있으면 time-0에 objection이 0이라 `run_phase`가 즉시 종료됨.
+> 2. transaction마다 raise/drop을 반복하면 시뮬레이션 성능이 크게 떨어지고, driver/monitor 안에서는 objection을 걸지 않는 것이 원칙 (보통 **test**에서만 관리).
+> 3. 버그로 `drop_objection`이 영원히 안 불려 hang 되는 경우를 막기 위해 `uvm_top.set_timeout(10ms);` (또는 CLI `+UVM_TIMEOUT=10000000`)과 디버깅 옵션 `+UVM_OBJECTION_TRACE`를 활용한다.
 
 ---
 
@@ -558,7 +576,7 @@ endtask
 | 트리(계층) | ❌ 부모 없음 — 트리에 안 붙음 | ✅ **부모가 있음** → `uvm_test_top.e.a.d` 같은 경로 |
 | phase | ❌ 없음 (sequence는 `body()`) | ✅ build / connect / run / report … |
 | 생성자 | `new(string name = "…")` — **이름만** | `new(string name, uvm_component parent)` — **이름 + 부모** |
-| factory 생성 | `item::type_id::create("it")` | `drv::type_id::create("d", this)` |
+| factory 생성 | `item::type_id::create("it")` *(inst override 필요 시 `contxt` 전달)* | `drv::type_id::create("d", this)` |
 | 등록 매크로 | **`` `uvm_object_utils(클래스) ``** | **`` `uvm_component_utils(클래스) ``** |
 | SV TB 대응 | transaction, generator | driver, monitor, scoreboard, environment |
 
@@ -575,14 +593,14 @@ endtask
 >
 > **상속 구조**
 > ```
-> uvm_object                 ← 이름, print / copy / compare, factory create
+> uvm_object                 ← 이름, print / copy / compare / clone (virtual create)
 >   └─ uvm_report_object     ← 로그 출력 (`uvm_info / `uvm_error), verbosity 조절
 >        └─ uvm_component    ← 여기서 추가 : 트리 · phase · config · factory override · objection 콜백
 >             ├─ uvm_driver #(REQ)   ← + seq_item_port (sequencer에서 item 받는 포트)
 >             ├─ uvm_monitor / uvm_scoreboard / uvm_agent / uvm_env / uvm_test
 >             └─ uvm_sequencer #(REQ)
 > ```
-> - `virtual class uvm_component` = **추상 class** (1119 추상 class 참고) → `new` 로 직접 못 만들고 **상속해서만** 씀
+> - `virtual class uvm_component` = **추상 class** (sv.md 1119 16번 추상 class 참고) → `new` 로 직접 못 만들고 **상속해서만** 씀
 >
 > | 기능 | 대표 method | 하는 일 | 자주 씀? |
 > |---|---|---|---|
@@ -637,6 +655,11 @@ endtask
 | 9 | 20 | — | 2번째 item도 같은 순서로 끝남 → sequence 종료 → objection drop → run_phase 종료 |
 
 > 핵심 : sequence와 driver가 서로 **기다려 주며(handshake)** 한 개씩 주고받는다 → driver가 바쁜 동안 sequence가 item을 마구 쌓지 않음 (mailbox와 다른 점).
+>
+> **실무 보충 (면접·현업 핵심)**
+> - **`` `uvm_do `` 매크로 vs `start_item`/`finish_item`** : `` `uvm_do `` 는 내부 동작이 숨겨지고 디버깅/제약 제어에 불리해 현업에서는 명시적 `create` → `start_item` → `randomize` → `finish_item`을 권장.
+> - **파이프라인 / 응답 경로** : 비동기·파이프라인 프로토콜(AXI 등)은 `get()`/`put()` 또는 `item_done(rsp)` + `get_response(rsp)`를 사용 (반드시 `rsp.set_id_info(req);`로 ID 매칭; sequence가 `get_response`를 안 읽고 driver만 응답을 보내면 기본 깊이 8인 response queue가 overflow됨).
+> - **Sequencer 중재 & 독점** : 여러 sequence 동시 실행 시 중재 모드(`UVM_SEQ_ARB_FIFO`, `WEIGHTED`, `STRICT_FIFO` 등)로 순서를 정하며, 인터럽트/리셋 등 독점 제어에는 `lock()`(순서 대기) / `grab()`(새치기)을 사용.
 
 | 메모 | 정리 |
 |---|---|
@@ -660,7 +683,7 @@ endtask
 > endclass
 > ```
 > - `#(base_item)` 을 주면 `REQ` = `base_item` → `seq_item_port.get_next_item(output REQ t)` 가 **`base_item` 으로 꺼내 줌**
-> - 안 주면 `REQ` = 기본값 `uvm_sequence_item` (부모 타입) → 꺼낸 것을 자식 핸들(`base_item`)에 넣으려면 **downcasting** 필요 (1119 casting 참고)
+> - 안 주면 `REQ` = 기본값 `uvm_sequence_item` (부모 타입) → 꺼낸 것을 자식 핸들(`base_item`)에 넣으려면 **downcasting** 필요 (sv.md 1119 casting 참고)
 >
 > **확인** (Verilator 5.051, `uvm_driver` / `seq_item_port` 를 같은 구조로 축소한 모델)
 >
@@ -674,7 +697,7 @@ endtask
 >   - **cast 없이** 바로 `seq_item.t_addr` 처럼 자식 멤버 사용
 >   - sequencer와 **타입 맞춤** : `uvm_sequencer #(base_item)` 과 connect → 타입이 다르면 **컴파일 단계에서 에러** (엉뚱한 item 연결 방지)
 >   - 부모가 준 `req` 핸들도 `base_item` 타입 → `seq_item` 을 따로 선언하지 않고 `seq_item_port.get_next_item(req);` 로 써도 됨 (UVM 예제에서 흔한 모양)
-> - 1118 16번 파라미터화 class(`#(type T)`)를 UVM이 실제로 쓰는 예 → **"부모 class 안의 타입을 자식이 정해 주는 것"**
+> - sv.md 1118 16번 파라미터화 class(`#(type T)`)를 UVM이 실제로 쓰는 예 → **"부모 class 안의 타입을 자식이 정해 주는 것"**
 
 ---
 
@@ -695,7 +718,7 @@ endtask
 | **`this`** | **부모 컴포넌트** = 지금 이 코드를 실행 중인 컴포넌트 자신. env의 build_phase에서 `this`라고 쓰면 **"이 env가 부모"** → 만든 agent가 env 아래에 붙는다 |
 
 > VCS 확인 : agent의 build_phase에서 `create("d", this)` → driver 경로 `uvm_test_top.e.a.d`, `get_parent()` = `a`.
-> object(item, sequence)는 트리에 안 붙으므로 **부모 인자 없이** `create("it")`만 쓴다.
+> object(item, sequence)는 트리에 안 붙으므로 보통 `create("it")`로 쓰지만, **인스턴스별 override(`set_inst_override`)** 를 적용하려면 3번째 `contxt` 인자에 경로를 넘겨야 함 (`item::type_id::create("it", , get_full_name())` 또는 `m_sequencer.get_full_name()`).
 
 ### 12-2. Q. `create`는 `uvm_component` 부모 class의 함수인가?
 
@@ -708,13 +731,15 @@ endtask
 | ③ | 그래서 `my_agent::type_id::create(…)` = "my_agent의 등록 정보(type_id)에게 create 부탁" → factory가 override를 확인하고 객체를 `new` 해서 돌려줌 |
 | object 쪽 | `` `uvm_object_utils `` → `uvm_object_registry` 의 `static function T create(string name = "", …)` |
 
-> `::`는 1118 14번의 **class :: static 멤버** 사용법 → static 함수라서 객체 없이 부를 수 있다.
+> `::`는 sv.md 1118 14번의 **class :: static 멤버** 사용법 → static 함수라서 객체 없이 부를 수 있다.
 
 ### 12-3. override 예
 
 ```systemverilog
 // test 의 build_phase 에서, env 를 만들기 전에
-drv::type_id::set_type_override(drv2::get_type());   // "drv 를 만들 땐 drv2 로"
+// ⚠️ drv2는 반드시 `extends drv` 이고 `uvm_component_utils(drv2)` 로 등록돼 있어야 함 (아니면 create()가 null 반환!)
+drv::type_id::set_type_override(drv2::get_type());   // 전체 drv → drv2 교체
+// 특정 경로만 교체 (multi-agent): drv::type_id::set_inst_override(drv2::get_type(), "e.agt0.d", this);
 e = env::type_id::create("e", this);
 ```
 
@@ -723,7 +748,8 @@ e = env::type_id::create("e", this);
 | override 없음 | 타입 `drv` |
 | override 있음 | 타입 **`drv2`** — agent 코드는 **한 줄도 안 고쳤는데** 다른 driver로 바뀜 |
 
-> 그래서 UVM에서는 `new` 대신 **항상 `type_id::create`**로 만든다 → 나중에 test에서 원하는 부품·item으로 바꿔 끼울 수 있게 (1119 15번의 factory override + 다형성).
+> 그래서 UVM에서는 **컴포넌트·트랜잭션·시퀀스**를 `new` 대신 **`type_id::create`**로 만든다 (단, TLM `port`/`export`/`imp`/`uvm_tlm_fifo`와 `covergroup`은 factory 미등록이라 반드시 `new()` 사용!).
+> - **실무 보충** : 파라미터화 클래스는 `` `uvm_component_param_utils `` / `` `uvm_object_param_utils `` 로 등록(문자열 이름이 없어 타입 기반 override만 가능). 재컴파일 없이 CLI 옵션 `+uvm_set_type_override=drv,drv2` / `+uvm_set_inst_override=...`로 교체하거나 `uvm_factory::get().print();`로 등록 현황을 확인할 수 있다.
 
 ---
 
@@ -732,8 +758,12 @@ e = env::type_id::create("e", this);
 > **왜 필요한가** : interface는 **module(top) 쪽**에 실제로 있고, driver·monitor는 **class**라서 port로 연결할 수 없다. 그래서 **전역 설정 게시판(config_db)**에 interface 핸들을 **올려두고(set)**, 필요한 컴포넌트가 **꺼내 가는(get)** 방식으로 전달한다. SV TB에서 `new(vif)`로 넘겨주던 걸 대신하는 것.
 
 ```systemverilog
-// top 모듈 (run_test 전에)
-uvm_config_db #(virtual base_if)::set(null, "*", "base_vif", base_if);
+// top 모듈 (run_test 전에) — ⚠️ interface 타입명(base_if)과 인스턴스명(bif)은 다르게 지을 것!
+base_if bif(clk);
+initial begin
+    uvm_config_db #(virtual base_if)::set(null, "uvm_test_top*", "base_vif", bif);
+    run_test("my_test");
+end
 
 // driver / monitor 의 build_phase
 if (!uvm_config_db #(virtual base_if)::get(this, "", "base_vif", vif))
@@ -746,15 +776,15 @@ if (!uvm_config_db #(virtual base_if)::get(this, "", "base_vif", vif))
 |---|---|---|
 | `#(virtual base_if)` | 저장할 값의 **타입** | interface **핸들** 타입. **set과 get의 타입이 정확히 같아야** 찾을 수 있음 |
 | ① `cntxt` | `null` | 경로의 **기준점**. `null` = 최상위(uvm_root)부터 = **절대 경로**. 컴포넌트 안에서 쓸 땐 보통 `this` |
-| ② `inst_name` | `"*"` | **누가 받을 수 있나** (경로 패턴). `"*"` = **모든 컴포넌트** |
+| ② `inst_name` | `"uvm_test_top*"` | **누가 받을 수 있나** (경로 패턴). `"*"`는 전역 네임스페이스 오염·성능 저하 우려가 있어 `"uvm_test_top*"`이나 특정 agent 경로로 좁히는 것이 권장됨 |
 | ③ `field_name` | `"base_vif"` | 게시판의 **이름표(key)**. get에서도 같은 문자열로 찾음 |
-| ④ `value` | `base_if` | 올릴 **값** = top 모듈에 만든 **interface 인스턴스** |
+| ④ `value` | `bif` | 올릴 **값** = top 모듈에 만든 **interface 인스턴스** |
 
 ### 13-2. `get` 인자 해석
 
 | 부분 | 이 예에서 | 의미 |
 |---|---|---|
-| ① `cntxt` | `this` | **내 위치**(나 자신)를 기준으로 찾음 |
+| ① `cntxt` | `this` | **내 위치**(나 자신)를 기준으로 찾음 *(⚠️ `uvm_sequence` 안에서는 `this`가 컴포넌트가 아니므로 **`m_sequencer`** 를 넘겨야 함!)* |
 | ② `inst_name` | `""` | 기준(나)에서 더 내려가지 않음 = **나 자신 앞으로 온 값** |
 | ③ `field_name` | `"base_vif"` | set 때 쓴 **이름표와 같아야** 함 |
 | ④ 변수 | `vif` | 찾은 값을 **담을 변수** |
@@ -764,19 +794,21 @@ if (!uvm_config_db #(virtual base_if)::get(this, "", "base_vif", vif))
 
 | set 방법 | driver (`uvm_test_top.d`) | monitor (`uvm_test_top.m`) |
 |---|---|---|
-| `set(null, "*", "base_vif", base_if)` | ✅ OK | ✅ OK — **모두** 받음 |
-| `set(null, "uvm_test_top.d", "base_vif", base_if)` | ✅ OK | ❌ FAIL — **경로가 맞는 컴포넌트만** 받음 |
+| `set(null, "*", "base_vif", bif)` | ✅ OK | ✅ OK — **모두** 받음 |
+| `set(null, "uvm_test_top.d", "base_vif", bif)` | ✅ OK | ❌ FAIL — **경로가 맞는 컴포넌트만** 받음 |
 | test에서 `set(this, "d", "depth", 16)` (int 값) | ✅ (d에게만) | ❌ FAIL |
-| driver가 받은 vif로 `vif.data = 8'h5A` | top의 interface 신호가 실제로 `5a`로 바뀜 → **같은 interface를 가리키는 핸들** | |
+| driver가 받은 vif로 `vif.data = 8'h5A` | top의 interface 신호가 `5a`로 변경 | **같은 interface를 가리키는 핸들** 확인 |
 
 ### 13-4. 주의할 점
 
 | 주의 | 이유 |
 |---|---|
 | **set은 get보다 먼저** | top에서는 `run_test()` **전에** set (get은 build_phase에서 일어나므로) |
+| **우선순위 규칙** | `build_phase`에서는 **상위 계층 우선** (`tb_top > test > env > agent`; 같은 계층이면 나중 `set` 우선). `run_phase`에서는 **마지막 `set` 우선** |
 | 타입·이름표가 정확히 같아야 | `#(virtual base_if)` ↔ `#(virtual base_if)`, `"base_vif"` ↔ `"base_vif"` — 하나라도 다르면 **못 찾음** (에러가 아니라 get이 0 반환) |
-| `"*"`는 편하지만 범위가 넓음 | interface가 여러 개(multi-agent)면 `"uvm_test_top.env.agt0*"`처럼 **경로를 좁혀서** 각 agent에 맞는 vif를 줌 (1119 17번) |
-| interface 말고도 전달 가능 | `int`(반복 횟수), `uvm_active_passive_enum`(active/passive), **config 객체** 등 아무 타입이나 |
+| **와일드카드 범위 함정** | `"uvm_test_top.env.agt0*"`는 `agt00`, `agt01`까지 매칭해 버림! 하위 전용이면 **`"uvm_test_top.env.agt0.*"`**, 자기 자신이면 **`"uvm_test_top.env.agt0"`** 사용 (또는 `agent_cfg` 객체로 전달) |
+| **`is_active` 타입 함정** | UVM 1.2 `uvm_agent::build_phase()` 내부는 `uvm_config_int` (`uvm_bitstream_t`)로 `"is_active"`를 조회함! `uvm_config_db#(uvm_active_passive_enum)::set(...)`만 하면 `super.build_phase()`가 **조용히 못 받음** → `agent_cfg` 객체 안에 `is_active`와 `vif`를 묶어 넘기는 것이 현업 표준 |
+| 디버깅 | `+UVM_CONFIG_DB_TRACE` 옵션으로 모든 set/get 추적, `end_of_elaboration_phase`에서 `check_config_usage()`로 미사용/오타 키 검출 |
 
 ---
 
@@ -802,7 +834,7 @@ if (!uvm_config_db #(virtual base_if)::get(this, "", "base_vif", vif))
 |---|---|---|---|---|
 | **`seq_item_port`** | driver ↔ sequencer | driver가 **달라고 요청** (`get_next_item` / `item_done`) — 1120 11번 handshake | ✅ item 올 때까지 기다림 | 1 : 1 |
 | **`analysis_port`** | **monitor → scoreboard, coverage …** | monitor가 **일방적으로 보냄** (`write()`) — 방송 | ❌ **안 기다림** (바로 리턴) | **1 : N** (0개여도 OK) |
-| **put / get port** | 일반 컴포넌트 ↔ 컴포넌트 | `put()` / `get()` — **mailbox와 비슷** (보통 중간에 `uvm_tlm_fifo`) | ✅ 상대가 받을/줄 때까지 기다림 | 1 : 1 |
+| **put / get port** | 일반 컴포넌트 ↔ 컴포넌트 | blocking `put()`/`get()`(`task`, mailbox와 비슷) 및 nonblocking `try_put()`/`try_get()`(`function`), `peek`/`transport` (보통 중간에 `uvm_tlm_fifo`; 대규모 모델은 TLM 2.0 소켓도 사용) | blocking은 ✅ / nonblocking은 ❌ | 1 : 1 *(기본 `min_size=1`이라 미연결 시 elaboration 에러)* |
 
 > 메모: "analysis_port : 모니터에서 일방적으로 가능 포트이며, scb로 커버리지로" → 맞음. **받는 쪽이 몇 개든(0개여도) monitor는 신경 쓰지 않고 보낸다.**
 > 메모: "put / get port : 기다림 → 컴포넌트 사이의 일반 통신" → 맞음. SV의 mailbox `put`/`get`과 같은 성격.
@@ -841,7 +873,7 @@ monitor가 `ap.write(tr)`을 부르면 **연결된 imp들의 `write()`가 차례
 | 관찰 | 의미 |
 |---|---|
 | 같은 시각(10)에 COV·SCB 둘 다 받음 | `write()`는 **함수 호출** → 시간이 흐르지 않음 |
-| `handle=443`이 같음 | **같은 객체 핸들**을 나눠 받음 (복사 X) → 받은 쪽에서 수정하면 다른 쪽에도 보임 → 고칠 거면 `clone()` 후 수정 (1118 17-2) |
+| `handle=443`이 같음 | **같은 객체 핸들**을 나눠 받음 (복사 X) → 받은 쪽에서 수정하면 다른 쪽에도 보임 → 고칠 거면 `clone()` 후 수정 (1118 17-2). **⚠️ monitor 쪽 필수 규칙**: monitor도 매 프레임 반드시 새 객체(`type_id::create`)를 만들어 `ap.write(tr)` 해야 함! 멤버 핸들 하나를 재사용하면 scoreboard/FIFO에 쌓인 이전 항목들이 전부 덮어써짐 |
 | 받는 순서 (COV 먼저) | 연결 순서와 다를 수 있음 → **순서에 의존하는 코드는 쓰지 말 것** |
 | 연결 0개일 때 | `연결된 곳 0개` → 에러 없이 그냥 리턴 (UVM_ERROR 0) |
 
@@ -868,21 +900,24 @@ endclass
 |---|---|
 | `uvm_analysis_imp #(item, scb) imp;` **선언** | ❌ 필요 없음 (`analysis_export`가 이미 있음) |
 | build_phase에서 `imp = new("imp", this);` | ❌ 필요 없음 (부모 생성자가 만들어 둠) |
-| `function void write(item t)` 구현 | ✅ **이것만** 구현 (`pure virtual`이라 안 하면 컴파일 에러 — 1119 16번) |
+| `function void write(item t)` 구현 | ✅ **이것만** 구현 (`pure virtual`이라 안 하면 컴파일 에러 — sv.md 1119 16번) |
 | 입력이 여러 개 필요할 때 적합 (scoreboard: 기대값 + 실제값) | 입력이 **하나**인 곳에 적합 (coverage) |
+
+> **초보자 단골 혼동 포인트** : `uvm_subscriber` 내부 멤버의 **변수 이름은 `analysis_export`**, **타입은 `uvm_analysis_imp`**, 생성자에서 붙이는 **인스턴스 문자열은 `"analysis_imp"`** 로 세 이름이 미묘하게 다르다 (`print_topology()`에는 `analysis_imp`로 찍히지만 코드 연결은 `c.analysis_export`로 씀).
 
 ```systemverilog
 class my_cov extends uvm_subscriber #(item);
     `uvm_component_utils(my_cov)
-    item tr;                                                   // covergroup 이 볼 값 (먼저 선언)
-    covergroup cg;  cp_data : coverpoint tr.data;  endgroup
-    function new(string name, uvm_component parent);
+    covergroup cg with function sample(item t);   // 인자로 직접 받으면 별도 멤버 핸들·null 위험 제거
+        option.per_instance = 1;                  // multi-agent 시 인스턴스별 커버리지 분리 필수
+        cp_data : coverpoint t.data;
+    endgroup
+    function new(string name = "my_cov", uvm_component parent = null);
         super.new(name, parent);   // 여기서 analysis_export 생성됨
         cg = new();
     endfunction
-    function void write(item t);   // monitor 가 ap.write() 하면 불림
-        tr = t;
-        cg.sample();
+    virtual function void write(item t);   // monitor 가 ap.write() 하면 불림
+        cg.sample(t);
     endfunction
 endclass
 ```
@@ -899,7 +934,7 @@ uvm_test_top                    (test)
     ├── a                       (agent)
     │   ├── m                   (monitor)
     │   │    ap ●─────────────────────┐        ← ① 보내는 port (monitor 가 만듦)
-    │   └── ap = m.ap  (위로 꺼내 줌)  │        ← ② agent 가 자기 이름으로 보여줌
+    │   └── ap (표준: m.ap.connect(ap))│       ← ② agent 가 자기 port로 상향 중계 (약식: ap = m.ap)
     ├── s                       (scoreboard)   │
     │    imp ◀────────────────────────┤        ← 받는 imp, write() 구현 있음
     └── c                       (coverage : uvm_subscriber)
@@ -907,6 +942,10 @@ uvm_test_top                    (test)
 ```
 
 ```systemverilog
+// agent (표준 계층 연결 방식 — print_topology()에도 a.ap가 보임)
+// build_phase  : ap = new("ap", this);
+// connect_phase: m.ap.connect(this.ap);    // 자식 port → 부모 port (약식 핸들 별칭 `ap = m.ap;`과 구분!)
+
 // env 의 connect_phase
 a.ap.connect(s.imp);               // monitor → scoreboard
 a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여러 개 연결 = 1:N)
@@ -917,7 +956,7 @@ a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여
 | 단계 | 설명 |
 |---|---|
 | ① monitor(`m`)는 agent 안, scoreboard(`s`)·coverage(`c`)는 agent **밖** | monitor는 자기 바깥에 누가 있는지 **모른다** (몰라야 재사용 가능) |
-| ② agent가 `ap = m.ap`로 monitor의 port를 **자기 이름으로 꺼내 줌** | env는 agent 내부 구조를 몰라도 `a.ap`만 쓰면 됨 |
+| ② agent가 `m.ap.connect(this.ap)`로 monitor의 port를 위로 중계 | env는 agent 내부 구조를 몰라도 `a.ap`만 쓰면 됨 *(참고: `ap = m.ap;`은 핸들 별칭 약식으로 동작은 하지만 `print_topology()`에 `a.ap`가 없고 `connect_phase` 전까지 `null`임)* |
 | ③ **두 쪽을 동시에 볼 수 있는 가장 가까운 부모 = env** | 그래서 env의 `connect_phase`에서 `a.ap.connect(s.imp)` |
 | 언제 | **connect_phase** — build_phase에서 모든 컴포넌트·port가 다 만들어진 **뒤**라야 연결할 수 있음 (1120 8번) |
 
@@ -928,12 +967,12 @@ a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여
 | 1 | monitor가 DUT 핀을 보고 `tr`을 만듦 |
 | 2 | `ap.write(tr)` 호출 |
 | 3 | port가 연결된 imp 목록을 돌면서 → `s.write(tr)`, `c.write(tr)` **호출** (같은 시각, 같은 핸들) |
-| 4 | scoreboard는 비교, coverage는 `cg.sample()` |
+| 4 | scoreboard는 비교, coverage는 `cg.sample(tr)` |
 | 5 | `ap.write` 리턴 → monitor는 다음 관찰로 (기다리지 않음) |
 
-| VCS로 확인한 실제 경로 | |
+| 컴포넌트 | VCS로 확인한 실제 경로 (약식 `ap = m.ap` 기준) |
 |---|---|
-| monitor port | `uvm_test_top.e.a.m.ap` |
+| monitor port | `uvm_test_top.e.a.m.ap` *(표준 계층 연결 시 `uvm_test_top.e.a.ap`도 트리에 존재)* |
 | scoreboard imp | `uvm_test_top.e.s.imp` |
 | coverage imp | `uvm_test_top.e.c.analysis_imp` (`uvm_subscriber`가 생성자에서 붙인 이름) |
 
@@ -963,7 +1002,7 @@ a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여
 
 | 수업 내용 | 정리 |
 |---|---|
-| 뭘 검사할지 **계획부터** 세워야 한다 | 스펙 → 테스트 계획 → 커버리지 목표 → 그다음에 코드 (sv.md 1123 1번 명세서, 1112 검증 플랜과 같은 흐름) |
+| 뭘 검사할지 **계획부터** 세워야 한다 | 스펙 → 테스트 계획 → 커버리지 목표 → 그다음에 코드 (sv.md 1123 1번 명세서, sv.md 1112 검증 플랜과 같은 흐름) |
 | 복잡한 시나리오를 **실제 상황에 맞게** 구현 | 실제로 일어날 일(속도 오차, 연속 수신, 동작 중 리셋 …)을 sequence로 만든다 |
 | **full case 검증은 힘들다** | 8비트 데이터 × interval × 속도 × 리셋 시점 … 조합이 너무 많음 → **우선순위**를 정하고 **경계값 + 랜덤 + 커버리지**로 채운다 |
 
@@ -999,7 +1038,7 @@ a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여
 |---|---|---|---|
 | **reset_test** | 리셋 시 `rx_done`, `rx_data`, `state`가 초기값으로 가는지 — **① 초기 상태에서 리셋 ② 수신 동작 중 리셋** | 초기값 복귀, 리셋 후 다음 프레임 정상 수신 | 1 |
 | **normal_test** | 9600 bps 정확한 속도로 랜덤 데이터 수신 | `rx_data` = 보낸 데이터, `rx_done` 1 cycle | 1 |
-| **edge_data_test** | 0x00, 0xFF, 0x55, 0xAA | 모두 정상 수신 (0x55/0xAA는 비트마다 0·1이 바뀜, 0x00/0xFF는 안 바뀜 — 1113 3번) | 1 |
+| **edge_data_test** | 0x00, 0xFF, 0x55, 0xAA | 모두 정상 수신 (0x55/0xAA는 비트마다 0·1이 바뀜, 0x00/0xFF는 안 바뀜 — sv.md 1113 3번) | 1 |
 | **interval_test** | 프레임 사이 간격 : **0(연속)**, 짧음, 랜덤 | 간격 0에서도 프레임을 놓치지 않음 | 2 |
 | **baud_tolerance_test** | 속도 오차 fast / slow | 허용 범위 안 : 정상 / 밖 : 에러 처리 (2번 ⚠️ 참고) | 2 |
 | **random_test** | 데이터·간격·속도 모두 랜덤, 많이 반복 | scoreboard 전부 PASS + 커버리지 목표 달성 | 3 |
@@ -1012,7 +1051,7 @@ a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여
 |---|---|---|---|
 | `data[7:0]` | ✅ | 랜덤 1~254 + **경계값 0x00, 0xFF, 0x55, 0xAA** | 경계값은 `dist` 제약이나 별도 sequence로 확실히 넣기 |
 | `interval` | ✅ | 프레임 사이 대기 시간 | ⚠️ 단위 통일 필요 (아래) |
-| `mode` | ✅ | `NORMAL`(0%) / `FAST`(+10%) / `SLOW`(-10%) → **enum**으로 (sv.md 1119 9번) | 비트 길이(bit per baud time) 조절 |
+| `mode` | ✅ | `NORMAL`(0%) / `FAST`(비트 시간 **−10%**, `0.9T`) / `SLOW`(비트 시간 **+10%**, `1.1T`) → **enum**으로 (sv.md 1119 9번) | 비트 길이(bit time) 조절 |
 | `reset` | ❌ | — | 랜덤 필드가 아니라 **reset sequence / reset_test**로 따로 |
 | `rx_data[7:0]` | ❌ | — | ⚠️ 정정 : 비교 대상(DUT **출력**)은 **랜덤 필드가 아니다**. 출력쪽 monitor가 관찰해서 채우는 값 |
 
@@ -1025,7 +1064,7 @@ a.ap.connect(c.analysis_export);   // monitor → coverage   (port 하나에 여
 |---|---|
 | 1 | `get_next_item(req)` |
 | 2 | `interval`만큼 idle(1) 유지 |
-| 3 | **비트 시간** = 104.17 µs × (1 + mode 오차)로 계산 |
+| 3 | **비트 시간** = `104.17 µs × (1 + 비트시간 오차)` (`FAST`: `0.9T`, `NORMAL`: `1.0T`, `SLOW`: `1.1T`) *(⚠️ baud rate 오차 +10%를 그대로 곱하면 비트 시간이 길어져 오히려 느려지므로 부호 주의!)* |
 | 4 | start bit(0) → data 8비트(**LSB 먼저**) → stop bit(1)을 `rx` 선에 차례로 구동 |
 | 5 | `item_done()` |
 
@@ -1048,12 +1087,11 @@ seq(reset / fast / slow / normal / random)
                   ▲  rx 선                  │
                   │                         ▼
           mon_in (agent1)             mon_out (agent2)
-                  │ ap                       │ ap
-                  ▼                          ▼
-      scb : imp_in → write_in()     scb : imp_out → write_out()
-            → 기대값 저장(queue)           → 꺼내서 비교 → PASS / FAIL
-                  │                          │
-                  └──────────▶ cov ◀─────────┘   (입력 2개 → 6번 방법으로)
+                  │ ap (1:N 방송)            │ ap (1:N 방송)
+           ┌──────┴───────┐           ┌──────┴───────┐
+           ▼              ▼           ▼              ▼
+      scb.imp_in     cov.imp_in  scb.imp_out    cov.imp_out
+   (write_in: 저장)               (write_out: 비교 → PASS/FAIL)
 ```
 
 | 메모 | 정정 / 보충 |
@@ -1073,6 +1111,7 @@ seq(reset / fast / slow / normal / random)
 > imp가 2개면 둘 다 `write()`를 부르려고 해서 이름이 겹친다 → 매크로로 **`write_in()`, `write_out()`**처럼 **이름 붙은 imp 타입**을 만든다.
 
 ```systemverilog
+// ⚠️ `uvm_analysis_imp_decl 매크로는 반드시 class 정의 바깥(package/파일 최상단)에 선언해야 함!
 `uvm_analysis_imp_decl(_in)      // → uvm_analysis_imp_in  타입, write_in()  을 부름
 `uvm_analysis_imp_decl(_out)     // → uvm_analysis_imp_out 타입, write_out() 을 부름
 
@@ -1080,19 +1119,44 @@ class scb1 extends uvm_scoreboard;
     `uvm_component_utils(scb1)
     uvm_analysis_imp_in  #(rx_item, scb1) imp_in;
     uvm_analysis_imp_out #(rx_item, scb1) imp_out;
-    bit [7:0] exp_q[$];                                  // 기대값 queue
-    function new(string n, uvm_component p); super.new(n, p); endfunction
-    function void build_phase(uvm_phase phase);
+    logic [7:0] exp_q[$];                                // 4-state 유지 (bit는 X/Z를 0으로 숨김!)
+    int pass_cnt, fail_cnt;
+
+    function new(string n = "scb1", uvm_component p = null); super.new(n, p); endfunction
+
+    virtual function void build_phase(uvm_phase phase);
+        super.build_phase(phase);                        // ⚠️ super.build_phase 누락 금지
         imp_in  = new("imp_in",  this);
         imp_out = new("imp_out", this);
     endfunction
-    function void write_in(rx_item t);                   // mon_in 이 보내면
+
+    virtual function void write_in(rx_item t);           // mon_in 이 보내면
         exp_q.push_back(t.data);
     endfunction
-    function void write_out(rx_item t);                  // mon_out 이 보내면
-        bit [7:0] e = exp_q.pop_front();
-        if (t.data == e) `uvm_info("SCB", "PASS", UVM_LOW)
-        else             `uvm_error("SCB", $sformatf("FAIL got %h exp %h", t.data, e))
+
+    virtual function void write_out(rx_item t);          // mon_out 이 보내면
+        logic [7:0] e;
+        if (exp_q.size() == 0) begin                     // ⚠️ 빈 queue pop_front()는 조용히 0을 반환 → 오판(false PASS) 방어!
+            fail_cnt++;
+            `uvm_error("SCB", $sformatf("UNEXPECTED output got %h (exp_q empty)", t.data))
+            return;
+        end
+        e = exp_q.pop_front();
+        if (t.data === e) begin                          // === 로 X/Z까지 엄격 비교
+            pass_cnt++;
+            `uvm_info("SCB", $sformatf("PASS %h", t.data), UVM_MEDIUM) // 건별 로그는 MEDIUM/HIGH 권장
+        end else begin
+            fail_cnt++;
+            `uvm_error("SCB", $sformatf("FAIL got %h exp %h", t.data, e))
+        end
+    endfunction
+
+    virtual function void check_phase(uvm_phase phase);  // ⚠️ 드롭된 프레임·무거래(dead TB) 검출 필수!
+        super.check_phase(phase);
+        if (exp_q.size() != 0)
+            `uvm_error("SCB", $sformatf("DROPPED frames remaining in exp_q: %0d", exp_q.size()))
+        if (pass_cnt + fail_cnt == 0)
+            `uvm_error("SCB", "No transactions compared!")
     endfunction
 endclass
 // env connect_phase : agt_in.ap.connect(scb.imp_in);  agt_out.ap.connect(scb.imp_out);
@@ -1104,19 +1168,32 @@ endclass
 class scb2 extends uvm_scoreboard;
     `uvm_component_utils(scb2)
     uvm_tlm_analysis_fifo #(rx_item) fifo_in, fifo_out;
-    function new(string n, uvm_component p); super.new(n, p); endfunction
-    function void build_phase(uvm_phase phase);
+    int cmp_cnt;
+
+    function new(string n = "scb2", uvm_component p = null); super.new(n, p); endfunction
+
+    virtual function void build_phase(uvm_phase phase);
+        super.build_phase(phase);
         fifo_in  = new("fifo_in",  this);
         fifo_out = new("fifo_out", this);
     endfunction
-    task run_phase(uvm_phase phase);
+
+    virtual task run_phase(uvm_phase phase);
         rx_item e, a;
         forever begin
             fifo_in.get(e);              // 기대값 들어올 때까지 기다림
             fifo_out.get(a);             // 실제값 들어올 때까지 기다림
-            // e.data 와 a.data 비교 → PASS / FAIL
+            cmp_cnt++;
+            // e.data === a.data 비교 → PASS / FAIL
         end
     endtask
+
+    virtual function void check_phase(uvm_phase phase);  // ⚠️ 양쪽 FIFO를 모두 검사해야 함!
+        super.check_phase(phase);
+        if (!fifo_in.is_empty())  `uvm_error("SCB", $sformatf("Unmatched exp items: %0d", fifo_in.used()))
+        if (!fifo_out.is_empty()) `uvm_error("SCB", $sformatf("Spurious DUT outputs: %0d", fifo_out.used()))
+        if (cmp_cnt == 0)         `uvm_error("SCB", "No transactions compared!")
+    endfunction
 endclass
 // env connect_phase : agt_in.ap.connect(scb.fifo_in.analysis_export);
 //                     agt_out.ap.connect(scb.fifo_out.analysis_export);
@@ -1141,7 +1218,9 @@ endclass
 | 비교 시점 | 출력이 들어오는 순간 | **둘 다 들어왔을 때** (`get`이 기다려 줌) |
 | 좋은 곳 | 간단한 1:1 비교 | 시간 차이가 크거나 순서 맞추기가 복잡할 때 |
 
-> 메모: "FIFO 버퍼가 차면 pass / fail" → **정정** : 버퍼가 **찼을 때**가 아니라, **기대값과 실제값이 둘 다 하나씩 들어왔을 때** 꺼내서 비교한다. 끝났을 때 FIFO에 남은 게 있으면(`fifo_in.is_empty()`가 0) 출력이 **안 나온 데이터**가 있다는 뜻 → `check_phase`에서 검사하면 좋다.
+> 메모: "FIFO 버퍼가 차면 pass / fail" → **정정** : 버퍼가 **찼을 때**가 아니라, **기대값과 실제값이 둘 다 하나씩 들어왔을 때** 꺼내서 비교한다. 끝났을 때 `fifo_in`에 남은 게 있으면 **DUT가 출력을 누락**한 것이고, `fifo_out`에 남은 게 있으면 **예상치 못한 추가 출력(spurious output)** 이 나온 것이므로 `check_phase`에서 **양쪽 FIFO와 비교 횟수(`cmp_cnt > 0`)를 모두 검사**해야 한다.
+>
+> **실무 주의 (on-the-fly 리셋 & ±10% 에러 프레임)** : `reset_test`처럼 동작 중 리셋이 걸리면 scoreboard의 `exp_q`/`fifo_in`/`fifo_out`을 **flush**하고 driver·monitor·sequencer(`stop_sequences()`)도 상태를 초기화해야 이후 프레임이 어긋나지 않는다. 또한 ±10%처럼 에러가 나야 정상인 프레임은 `mode`를 보고 정상 비교 queue에 넣지 않도록 분리 처리해야 한다.
 
 ---
 
@@ -1215,14 +1294,15 @@ endclass
 | ④ | 후보 비트 길이 3개(0.9T / T / 1.1T)로 나눠 봐서 **모든 edge가 정수배에 맞는 후보**(오차 1 clk 미만) = 그 프레임의 속도 |
 | ⑤ | 알아낸 비트 길이로 각 비트 **가운데**((k + 0.5) × 비트 길이)를 다시 읽으면 → 정확한 기대 데이터 + `kind` |
 
-| 왜 항상 구분되나 | |
+| 이유 | 설명 |
 |---|---|
 | edge가 최소 1개는 있음 | stop bit는 항상 1, start bit는 0 → 프레임 안에 rising edge가 **반드시** 하나 이상 |
 | 후보끼리 겹치지 않음 | 0.9 × k₁ = 1.0 × k₂ 가 되려면 k₂ = 9, k₁ = 10 → k ≤ 9 범위에선 불가능. 다른 조합도 마찬가지 |
 | 예 : 0x00 | edge는 stop bit 시작 하나뿐 → FAST 8.1T / NORMAL 9.0T / SLOW 9.9T 로 **서로 다른 시각** |
 | 계산 확인 | 데이터 256개 × 속도 3종 = **768 프레임 전부 하나의 후보로만** 맞음 (`BAUD_TIME` = 104160 ns, 오차 기준 10 ns) |
 
-> 시뮬레이션에서는 시각이 정확하니 이 방법이 확실하게 동작한다. 실제 보드라면 지터 때문에 오차 기준을 넉넉히 잡아야 함.
+> ⚠️ **경계 조건 함정 (`FAST` + `interval = 0` 연속 전송)** : `FAST(0.9T)` 프레임 전체 길이는 `10 × 0.9T = 9.0T`이므로 `interval = 0`이면 **정확히 `t = 9.0T`에 다음 프레임의 start falling edge가 발생**한다! 무조건 `10T` 동안 edge를 모으면 다음 프레임의 start edge(`k = 10`)가 현재 프레임에 섞여 `k ≤ 9` 매칭이 깨지고 다음 프레임도 놓치게 된다. 해결: `9.0T` 이전 edge(또는 후보 확정 후 마지막 stop bit rising edge)에서 수집을 끊거나, `9.0T` 이후 falling edge를 다음 프레임 시작으로 분리 처리해야 함.
+> 시뮬레이션에서는 시각이 정확하니 위 경계 조건만 처리하면 확실하게 동작한다. 실제 보드라면 지터 때문에 오차 기준을 넉넉히 잡아야 함.
 
 ---
 
@@ -1243,9 +1323,9 @@ agt_in.mon_in.in_port.connect(scb.imp_in);   // 메모에 쓴 연결 — 동작�
 | 메모 | 정정 / 보충 |
 |---|---|
 | `analalysis_port`, `wirte_in()` | 오타 → **`analysis_port`**, **`write_in()`** |
-| `agt_in.mon_in.in_port.connect(...)` | ✅ 동작함. 다만 env가 agent **안쪽 이름(`mon_in`)**까지 알아야 함 → agent가 `ap = mon_in.in_port;`로 꺼내 주면 env는 `agt_in.ap.connect(scb.imp_in)`만 쓰면 됨 (1123 5번). agent의 connect_phase가 env보다 먼저 실행(아래 → 위)되니까 순서도 맞음 |
+| `agt_in.mon_in.in_port.connect(...)` | ✅ 동작함. 다만 env가 agent **안쪽 이름(`mon_in`)**까지 알아야 함 → agent가 표준 계층 연결(`ap = new("ap", this);` 후 `mon_in.in_port.connect(this.ap);`, 약식은 `ap = mon_in.in_port;`)로 위로 올려주면 env는 `agt_in.ap.connect(scb.imp_in)`만 쓰면 됨 (1123 5번). agent의 connect_phase가 env보다 먼저 실행(아래 → 위)되니까 순서도 맞음 |
 | cov도 `imp_in` / `imp_out` | ⚠️ `uvm_subscriber`는 입력이 **하나**라 안 됨 → cov를 `uvm_component`로 만들고 scoreboard와 **같은 `imp_decl` 타입**을 씀 |
-| `` `uvm_analysis_imp_decl(_in) `` 을 cov용으로 또 써야 하나 | ❌ **한 번만** 선언. 매크로가 `uvm_analysis_imp_in #(T, IMP)` **파라미터 class**를 만드는 거라, `#(item, uart_cov)`로 cov에서도 그대로 씀. 두 번 선언하면 class 중복 에러 |
+| `` `uvm_analysis_imp_decl(_in) `` 을 cov용으로 또 써야 하나 | ❌ **class 바깥에서 한 번만** 선언. 매크로가 `uvm_analysis_imp_in #(T, IMP)` **파라미터 class**를 만드는 거라, `#(item, uart_cov)`로 cov에서도 그대로 씀. 두 번 선언하면 class 중복 에러 |
 
 ---
 
@@ -1262,18 +1342,18 @@ agt_in.mon_in.in_port.connect(scb.imp_in);   // 메모에 쓴 연결 — 동작�
 | **DUT `rx_done`** | **9.5 + (0 ~ 1 tick) + 1 clk** | STOP에서 16 tick 더 셈 → stop bit **가운데**에서 1. start 검출이 b_tick에 맞춰지니 최대 1 tick 늦음 |
 | **지금 mon_in `write`** | **9.5** | `BAUD_TIME/2` + 8 × `BAUD_TIME` 샘플 후 `#(BAUD_TIME)` 한 번 더 기다리고 write |
 
-| 결과 | |
+| 상황 | 결과 (고정 ×16 `b_tick` UART RX 기준) |
 |---|---|
-| normal | mon_in이 **1 clk ~ 1 tick 차이로 간신히** 먼저 |
-| fast | DUT는 짧아진 비트대로 일찍 끝나는데 mon_in은 고정 `BAUD_TIME`으로 기다림 → **순서가 뒤집힐 수 있음** |
+| normal / fast / slow (고정 `BAUD_TIME` mon_in) | 표준 UART RX는 auto-baud가 없어 start 검출 후 **항상 내부 고정 152 tick (`≈ 9.5T`)** 에 `rx_done` 발생 (fast여도 DUT가 일찍 끝나지 않고, **선 위 프레임만 `9.0T`에 먼저 끝남**). 따라서 기존 `mon_in`(9.5T)은 **1 clk ~ 1 tick 차이로 간신히** 앞서며 마진이 매우 좁음 |
+| 2번 edge 수집 방식 적용 시 | `mon_in`이 edge를 모으려고 `10T ~ 11T`까지 기다리면 DUT `rx_done`(`9.5T`)보다 **늦게** `write_in`이 호출되어 **순서가 반드시 뒤집힘**! → 아래 ② **analysis FIFO** 사용이 사실상 필수 |
 
 | 해결 | 주의 |
 |---|---|
-| ① mon_in이 **bit7 샘플(8.5) 직후 바로 write** → DUT보다 약 1비트 먼저 | write 후 다음 `wait(!rx)` 전에 **`rx`가 1(stop bit)이 될 때까지 기다려야** 함. bit7이 0이면 `wait(!rx)`가 바로 통과해서 **가짜 프레임**을 잡음 |
-| ② **analysis FIFO** 방식 (1124 6-2) | 둘 다 들어올 때까지 `get`이 기다려 주므로 **순서 상관없음** |
+| ① mon_in이 **bit7 샘플(8.5T) 직후 바로 write** → DUT보다 약 1비트 먼저 | write 후 다음 `wait(!rx)` 전에 **`rx`가 1(stop bit)이 될 때까지 기다려야** 함. 또한 **stop bit 프레이밍 에러 검사가 불가**하고, 2번 속도 구분 방식(특히 `0x00`의 유일한 edge는 stop bit 시작인 `8.1T`/`9.0T`/`9.9T`)과 충돌하며, stop bit가 0인 에러 프레임에서는 `wait(!rx)`가 오동작함 |
+| ② **analysis FIFO** 방식 (1124 6-2) | 둘 다 들어올 때까지 `get`이 기다려 주므로 **순서 상관없음** (2번 edge 기반 속도 구분과 가장 잘 어울리는 정석 해법) |
 
 > 메모: "2. rx_done이 1일 때, mon_out의 write_out()"
-> → **맞음**. `rx_done`은 STOP → IDLE로 가면서 바로 0이 되는 **1 clk 펄스**라서, mon_out은 **매 `posedge clk`마다 `rx_done`을 확인**하고 1이면 그때 `rx_data`를 읽어 write. (`wait(rx_done)`만 쓰면 같은 펄스에서 두 번 잡지 않도록 다시 0이 되는 것까지 기다려야 함)
+> → **맞음**. `rx_done`은 STOP → IDLE로 가면서 바로 0이 되는 **1 clk 펄스**라서, mon_out은 **clocking block(`@(vif.cb)`)으로 매 클럭 `rx_done`을 샘플**하고 1이면 그때 `rx_data`를 읽어 새 item을 생성해 write하는 것이 안전 (raw `@(posedge clk)` 샘플은 RTL/TB race 위험, `wait(rx_done)`만 쓰면 같은 펄스에서 중복 검출 위험).
 
 ---
 
@@ -1284,3 +1364,14 @@ agt_in.mon_in.in_port.connect(scb.imp_in);   // 메모에 쓴 연결 — 동작�
 | "검증 엔지니어 — 타이밍에 맞게 검증했는데, 통과한 데이터, DUT를 통과한 데이터 / 자기가 설계한 구동 시나리오가 맞게 잘됐는지 검증하는 것" | 검증 엔지니어는 ① DUT를 통과한 데이터가 **타이밍에 맞게** 나왔는지 ② **내가 짠 구동 시나리오**(fast / slow, interval …)가 **의도대로 실제로 들어갔는지**까지 확인한다 → 그래서 mon_in은 driver item이 아니라 **`rx` 핀을 직접** 본다 (1번) |
 | "FPGA는 많이 해 둬라" | 시뮬레이션과 달리 **실제 보드 검증은 사람이 직접** 해야 하는 일 → 경험을 쌓아 둘 것 |
 | "베릴로그 엔지니어 + 검증 엔지니어 + AI 에이전트" | 설계(Verilog) · 검증(UVM) · **AI 에이전트 활용**을 같이 할 수 있는 사람이 취업률이 높다 |
+
+---
+
+## 부록 : 현업·면접 필수 UVM 보충 (다음 단계 APB · RISC-V 대비)
+
+| 주제 | 핵심 내용 |
+|---|---|
+| **UVM 1.1d vs 1.2 vs IEEE 1800.2** | UVM 1.2부터 `starting_phase` 직접 접근 대신 `get_starting_phase()`/`set_starting_phase()` 및 `set_automatic_phase_objection(1)` 사용, 전역 `factory` 변수 대신 `uvm_factory::get()` 사용, 구식 `set_config_*`/`get_config_*`·`` `uvm_sequencer_utils `` 제거 |
+| **Reporting & `uvm_report_catcher`** | Verbosity 단계(`UVM_NONE` < `LOW` < `MEDIUM` < `HIGH` < `FULL` < `DEBUG`), `set_max_quit_count(N)`으로 오류 N건 시 조기 종료. 에러 주입(negative) 테스트(예: UART ±10% 오류)에서는 `uvm_report_catcher`로 예상된 `UVM_ERROR`를 `UVM_INFO`로 강등(demote)해 검증 |
+| **Callback (`uvm_callback`)** | driver/monitor 코드를 수정하지 않고 특정 지점(pre_drive, post_sample 등)에 에러 주입·동작 훅(hook)을 끼워 넣는 기법 |
+| **UVM RAL (`uvm_reg_block`)** | APB 같은 레지스터 기반 주변장치/SoC 검증의 핵심. 레지스터 모델(`uvm_reg` / `uvm_reg_field`)을 두고 버스 트랜잭션으로 접근하는 **Frontdoor**(`uvm_reg_adapter`)와 계층 경로로 0-time 접근하는 **Backdoor**를 지원하며, **`mirror()`**(읽어 비교)·**`update()`**(변경분 일괄 쓰기)·**`predict()`**(미러 값 갱신)로 레지스터 일관성을 검증 |

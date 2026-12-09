@@ -14,8 +14,8 @@
 | [1113 (금)](#1113-금--uart-tx-추가-검사--검사-스펙--커버리지) | start bit · interval · frame 길이 검사 · 기준점과 허용오차 · 0xAA/0x55 경계 조건 · 커버리지 |
 | [1116 (월)](#1116-월--vcs--verdi--서버-시뮬레이션-flow) | VCS vs Verdi · 검증 flow (VCS → FSDB → Verdi) · 서버 실행 환경 |
 | [1118 (수)](#1118-수--검증-툴--sv-자료형--package--static--class-심화-은닉화--상속--파라미터화) | 검증 툴 비교 · 동적/연관 배열 · clocking block · DPI · package · static vs automatic · `'1` · 매크로 · 은닉화 · 상속 · static 멤버 · `::` · extern · 파라미터화 class |
-| [1119 (목)](#1119-목--2-state-vs-4-state--casting--typedef--enum--다형성--추상-class--uvm-개요) | 4-state vs 2-state · `$isunknown` · casting 4가지 · `signed'()` vs `-` · struct packed 쪼개기 · `$cast` · const · typedef · enum · `super` · 다형성 · up/downcasting · virtual · 추상 class |
-| [1120 (금)](#1120-금--struct--union--packed-vs-unpacked-array--uvm-phase--sequence-driver-handshake--factory) | struct vs union · tagged union · packed vs unpacked array · array 합성 가이드 · 조회 함수 |
+| [1119 (목)](#1119-목--2-state-vs-4-state--casting--typedef--enum--다형성--추상-class) | 4-state vs 2-state · `$isunknown` · casting 4가지 · `signed'()` vs `-` · struct packed 쪼개기 · `$cast` · const · typedef · enum · `super` · 다형성 · up/downcasting · virtual · 추상 class |
+| [1120 (금)](#1120-금--struct--union--packed-vs-unpacked-array) | struct vs union · tagged union · packed vs unpacked array · array 합성 가이드 · 조회 함수 |
 | [1123 (월)](#1123-월--명세서--취업-이야기--rtl-function--등호-연산자-6가지--block-label--unique--priority) | 명세서(spec) · 취업·포트폴리오 · RTL function 예 · 등호 연산자 6가지 · block label · unique / priority |
 | [1124 (화)](#1124-화--interface--modport--interface-안의-functiontask--assertion--clocking-block) | interface 구성 · modport (접근 제한·질문 답변) · `.` vs `::` · interface 안의 function/task · assertion · 선언 위치 · clocking block (skew parameter · driver 타이밍) |
 
@@ -84,7 +84,7 @@
 | ② 생성 | `new` 호출 시 **동적 할당** + 초기화 | `tr = new();` |
 | ③ 사용 | 접근 연산자 `.`으로 멤버/메서드 접근 | `tr.a`, `tr.randomize()` |
 
-- `function new` : 생성자. 재정의(override)해서 **인자 전달·초기화**에 사용 (예: mailbox, virtual interface 연결)
+- `function new` : 생성자. 사용자 정의 생성자로 작성해 **인자 전달·초기화**에 사용 (예: mailbox, virtual interface 연결. 참고: `new`는 `virtual`/override 불가)
 - 사용자 `task` / `function` : 이 객체가 **무슨 일을 하는지** 정의 (예: `run()`)
 
 ### 2-2. OOP에서 가장 중요한 것 = 자료형
@@ -105,8 +105,8 @@ HW instance (module / interface)  →  initial begin  →  env = new(...) (동�
 
 | 구분 | function | task |
 |---|---|---|
-| 시간 소모 (`#`, `@`, `wait`) | 불가 | **가능** |
-| 반환값 | 있음 (`void` 가능) | 없음 (output 인자로) |
+| 시간 소모 (`#`, `@`, `wait`) | 불가 *(단 `fork…join_none`으로 백그라운드 실행은 가능)* | **가능** |
+| 반환값 | 있음 (`void` 가능) | 없음 (`output` / `inout` / `ref` 인자로 전달) |
 | 용도 | 계산, `new`, 비교 | `run()`, 신호 구동, 대기 |
 
 ### 2-5. virtual interface
@@ -124,12 +124,14 @@ HW instance (module / interface)  →  initial begin  →  env = new(...) (동�
 | 항목 | 의미 | 문법 예 |
 |---|---|---|
 | `rand` | `randomize()` 시 랜덤값 생성 대상 (중복 허용) | `rand bit [7:0] a;` |
-| `randc` | 한 바퀴 돌 때까지 **중복 없이** 순환 | `randc bit [3:0] b;` |
+| `randc` | 한 바퀴 돌 때까지 **중복 없이** 순환 (`dist` 사용 불가, `rand`보다 먼저 풀림, 보통 8~16bit 이하 권장) | `randc bit [3:0] b;` |
 | 범위 | 지정 범위 안에서만 | `a inside {[0:100]};` |
 | 리스트 | 특정 값들 중에서만 | `a inside {1, 5, 10};` |
-| 확률 `:=` | 범위 내 **각 값마다** 가중치 그대로 | `a dist {0 := 40, [1:3] := 60};` → 1,2,3 각각 60 |
-| 확률 `:/` | 가중치를 범위 전체에 **나눠서** (% 개념) | `a dist {0 :/ 40, [1:3] :/ 60};` → 1,2,3 각각 20 |
-| 결과 확인 | 실패 시 0 반환 → 체크 권장 | `if (!tr.randomize()) $error(...)` |
+| 확률 `:=` | 범위 내 **각 값마다** 가중치 그대로 | `a dist {0 := 40, [1:3] := 60};` → 총 가중치 220 (`0`은 40/220 ≈ 18.2%, `1·2·3` 각각 60/220) |
+| 확률 `:/` | 가중치를 범위 전체에 **나눠서** 분배 | `a dist {0 :/ 40, [1:3] :/ 60};` → 총 가중치 100 (`0`은 40%, `1·2·3` 각각 20%) |
+| 결과 확인 | 실패 시 0 반환 → **반드시 체크** (`assert(tr.randomize())`는 assertion off 시 호출 자체가 생략되므로 금지) | `if (!tr.randomize()) $error("rand fail");` |
+
+> 실무 보충 : 인라인 제약 `tr.randomize() with { a < 10; }`, 전/후처리 콜백 `pre_randomize()` / `post_randomize()`, 변수별 확률 편향 제어 `solve a before b;`, 제약 on/off `constraint_mode(0)` / `rand_mode(0)`도 자주 쓰인다.
 
 ---
 
@@ -157,10 +159,10 @@ HW instance (module / interface)  →  initial begin  →  env = new(...) (동�
 
 | 문법 | 의미 | 주의 |
 |---|---|---|
-| `event e;` | event 선언 (driver·monitor가 **같은 핸들** 공유) | env에서 생성 후 둘에게 전달 |
+| `event e;` | event 선언 (driver·monitor가 **같은 핸들** 공유) | 선언만으로 자동 초기화됨 (**`e = new();`는 컴파일 에러!**) — env에서 선언 후 둘에게 전달 |
 | `-> e;` | event 발생 (trigger) | |
 | `@(e);` | 발생할 때까지 대기 (edge 성격) | 같은 time step에 먼저 trigger되면 **놓침** (race) |
-| `wait(e.triggered);` | 해당 time step 동안 발생 상태 유지 | race 회피용 |
+| `wait(e.triggered);` | 해당 time step 동안 발생 상태 유지 | race 회피용 — ⚠️ **`forever` 루프에서 시간 진행(`@`, `#` 등) 없이 쓰면 0-time 무한 루프(hang)** 발생! |
 
 ---
 
@@ -172,7 +174,7 @@ HW instance (module / interface)  →  initial begin  →  env = new(...) (동�
 | `put(tr)` | 넣기 | 가득 차면 대기 |
 | `get(tr)` | 꺼내기 (빼감) | **비어 있으면 대기** → 자연스러운 동기화 |
 | `peek(tr)` | 보기만 (안 빼감) | 비어 있으면 대기 |
-| `try_get(tr)` | 꺼내기 시도 | 대기 X, 없으면 0 반환 |
+| `try_get(tr)` / `try_put(tr)` / `try_peek(tr)` | 비동기 시도 | 대기 X, 실패 시 0 반환 |
 | `num()` | 들어있는 개수 | — |
 
 - 타입 지정 : `mailbox #(transaction)` → 다른 타입이 들어오는 실수 방지
@@ -186,7 +188,7 @@ HW instance (module / interface)  →  initial begin  →  env = new(...) (동�
 
 | 구분 | 의미 |
 |---|---|
-| `begin … end` | **순차** 실행 (위에서 아래로, blocking) — 단점: 개별 동작이 어려움 |
+| `begin … end` | **순차** 실행 (위에서 아래로; 안에 `<=`도 가능) — 단점: 컴포넌트별 병렬 동작이 어려움 |
 | `fork … join` | 안의 문장/블록을 **병렬** 실행 |
 | `forever` | 무한 루프. `fork` 안에 두면 다른 프로세스와 **병렬로 계속** 동작 (예: driver·monitor의 `run()`) |
 | 실제 사용 | `fork` 안에 각 컴포넌트의 `begin…end`(순차)를 넣어 **섞어서** 사용 |
@@ -213,13 +215,13 @@ join_none   : ▲ (0ns에 바로)
 | 보조 문법 | 의미 |
 |---|---|
 | `wait fork;` | `join_none` / `join_any`로 띄운 자식 프로세스가 다 끝날 때까지 대기 |
-| `disable fork;` | 남아 있는 자식 프로세스 강제 종료 (`join_any` 후 정리용) |
+| `disable fork;` | 현재 프로세스가 띄운 **모든** 자식 프로세스 강제 종료 ⚠️ 이전 `join_none` 백그라운드까지 같이 죽일 수 있음 → 격리 패턴 `fork begin fork ... join_any disable fork; end join` 사용 |
 
 ### 6-3. 실행 예 (gen + drv를 fork)
 
 | 컴포넌트 | 동작 |
 |---|---|
-| gen | `repeat(10)` → mailbox가 무제한이면 **0ns에 10개 모두 put 완료** |
+| gen | `repeat(10)` → mailbox가 무제한이면 **0ns에 10개 모두 put 완료** *(⚠️ 반드시 루프 **안에서** 매번 `tr = new();` 해야 함 — 루프 밖에서 한 번만 만들면 10개 모두 마지막 값으로 덮어써짐!)* |
 | drv | `forever begin…end` 안에서 get → 구동 → 대기를 **순서대로** 반복 |
 
 ### 6-4. Race condition
@@ -239,14 +241,14 @@ join_none   : ▲ (0ns에 바로)
 
 | 순서 | Region | 실행되는 것 |
 |---|---|---|
-| 1 | Preponed | 값 샘플링 (`assert`, clocking block 입력 샘플) |
+| 1 | Preponed | 값 샘플링 (`assert`, clocking block `input #1step` 샘플) |
 | 2 | **Active** | blocking 대입 `=`, 연속 대입 `assign`, `$display`, NBA의 **우변 계산** |
 | 3 | Inactive | `#0` 지연된 문장 |
-| 4 | **NBA** | non-blocking `<=` **좌변 갱신** |
-| 5 | Observed | concurrent assertion 평가 |
-| 6 | **Reactive** | `program` 블록 코드 실행 (TB 코드) |
+| 4 | **NBA** | non-blocking `<=` **좌변 갱신** (Active~NBA는 새 이벤트가 없을 때까지 반복) |
+| 5 | Observed | concurrent assertion 평가, clocking block `input #0` 샘플 및 `@(cb)` 트리거 |
+| 6 | **Reactive** | `program` 블록 코드, assertion action 블록 실행 |
 | 7 | Re-Inactive | `program` 안의 `#0` |
-| 8 | Re-NBA | `program` 안의 `<=` 갱신 |
+| 8 | **Re-NBA** | `program` 안의 `<=` 및 **clocking block output drive(`cb.sig <=`)** 갱신 *(이후 Active 이벤트가 생기면 다시 Active로 루프백)* |
 | 9 | Postponed | `$monitor`, `$strobe` (값이 **최종 확정된 후** 출력) |
 
 | 포인트 | 내용 |
@@ -254,7 +256,7 @@ join_none   : ▲ (0ns에 바로)
 | Active 안의 순서 | **보장 X** → 같은 region에 있는 프로세스끼리 race 발생 |
 | `<=`를 쓰는 이유 | 우변 계산(Active)과 좌변 갱신(NBA)이 분리 → 순차논리 race 방지 |
 | `$display` vs `$strobe` | `$display`는 Active(갱신 전 값일 수 있음), `$strobe`는 Postponed(확정 값) |
-| TB를 Reactive로 | `program` / clocking block 사용 시 DUT(Active) 실행 후 TB가 동작 → race 회피 |
+| race 회피 구조 | clocking block은 Preponed/Observed 샘플 + Re-NBA drive로 race 회피 (`module` TB에서 `@(cb)`는 Observed에 트리거되고 본문은 Active에서 실행). *(참고: `program` 블록은 현대 UVM/SV 실무에서는 제약이 많아 거의 쓰지 않고 `module` + clocking block을 사용)* |
 
 ---
 
@@ -265,7 +267,7 @@ join_none   : ▲ (0ns에 바로)
 | `$finish` | **반드시** 써서 시뮬레이션 종료 (Synopsys 등 툴에서 `forever`가 있으면 안 끝남) |
 | `$stop` | 일시정지 (GUI 디버깅용) — 종료가 아님 |
 | 강제 종료 로직 | 버그로 무한 대기 시 대비 → **watchdog timeout** 권장 |
-| 구현 아이디어 | `fork` 안에 [정상 종료 조건] + [`#TIMEOUT` 후 에러 메시지] 를 두고 `join_any` → 먼저 끝나는 쪽으로 탈출 → `disable fork` → `$finish` |
+| 구현 아이디어 | `fork begin fork [정상 종료 조건] [#TIMEOUT 후 에러] join_any disable fork; end join` → 격리된 `disable fork`로 정리 후 `$finish` |
 | 정상 종료 조건 예 | scoreboard 비교 횟수 == generator 생성 개수 |
 
 ---
@@ -294,6 +296,7 @@ join_none   : ▲ (0ns에 바로)
 |---|------|
 | 1 | SV의 OOP 특징 |
 | 2 | Constraint Random Verification (CRV) |
+| *(3)* | *(UVM 개요 → [uvm.md](uvm.md)로 분리)* |
 | 4 | Verilog vs SystemVerilog 주요 차이점 · **4-state 진리표** |
 | 5 | 배열 자료형 & queue |
 | 6 | 왜 fork-join + event인가 (IPC) |
@@ -340,7 +343,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 구분 | Verilog | SystemVerilog |
 |---|---|---|
 | 목적 | **설계(RTL)** 중심 | 설계 + **검증** 통합 (HDVL) |
-| 자료형 | `wire`, `reg` (4-state) | `logic`(wire/reg 통합), `bit`·`int`·`byte` (2-state), `enum`, `struct`, `typedef` |
+| 자료형 | `wire`, `reg` (4-state) | `logic`(4-state 변수 — 단일 드라이버 `assign`/`always` 모두 허용), `bit`·`int`·`byte` (2-state), `enum`, `struct`, `typedef` |
 | 배열 | 고정 크기 배열 | + **동적 배열** `[]`, **queue** `[$]`, **연관 배열** `[key]` |
 | OOP | 없음 | `class`, 상속, 다형성, `new` 동적 할당 |
 | 랜덤 | `$random` (제약 없음) | `rand` / `randc` + `constraint` + `randomize()` |
@@ -361,7 +364,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | `X` | unknown (알 수 없음) | 초기화 안 된 `logic`/`reg`, 다중 드라이버 충돌(0 vs 1) |
 | `Z` | high-impedance (연결 끊김) | 아무도 구동 안 하는 `wire`, tri-state 출력 |
 
-> 연산 입력으로 들어가면 **Z는 X처럼 취급**된다.
+> 일반 산술·논리·비트 연산 입력으로 들어가면 **Z는 X처럼 취급**된다. *(단, `===`, `!==`, `==?`, `casez`, `$isunknown` 등 특수 비교 제외)*
 
 ### 4-2. 진리표
 
@@ -402,7 +405,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 
 | 상황 | 결과 | 포인트 |
 |---|---|---|
-| `==` / `!=` 에 X·Z 포함 | 결과가 **X** | `if (X)`는 **거짓**으로 처리 → else로 빠짐 (FAIL을 PASS로 착각 가능) |
+| `==` / `!=` 에 X·Z 포함 | 비교 결과가 모호하면 **X** *(단, 확정 비트가 다르면 `0`/`1`)* | `if (X)`는 **거짓**으로 처리 → else로 빠짐 (FAIL을 PASS로 착각 가능) |
 | `===` / `!==` | X·Z까지 **정확히 비교** → 항상 0 또는 1 | scoreboard에서 X 검출하려면 `===` 사용 |
 | 4-state → 2-state 대입 (`logic` → `bit`) | X·Z가 **0으로 바뀜** | X가 숨어버려 버그를 못 찾음 |
 | reset 전 레지스터 | 출력이 **X** | register 실습에서 reset을 먼저 거는 이유 |
@@ -415,10 +418,10 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 
 | 종류 | 선언 예 | 크기 | 특징 / 용도 |
 |---|---|---|---|
-| 고정 배열 | `byte arr[8];` | 컴파일 시 고정 | Verilog와 동일 |
-| 동적 배열 | `byte arr[];` | `new[n]`으로 실행 중 지정 | 크기 바꾸려면 다시 `new` |
+| 고정 배열 | `byte arr[8];` | 컴파일 시 고정 | 개념은 Verilog와 동일 *(단 `byte`·`[8]` 축약 표기는 SV 전용; Verilog는 `reg [7:0] arr [0:7];`)* |
+| 동적 배열 | `byte arr[];` | `new[n]`으로 실행 중 지정 | 기존 값 유지하며 크기 변경: `arr = new[n](arr);` (`new[n]`만 쓰면 초기화) |
 | **queue** | `byte queue[$];` | **자동으로 늘고 줄음** | FIFO/스택, scoreboard 기댓값 저장 |
-| 연관 배열 | `byte arr[int];` | 쓴 인덱스만 메모리 사용 | 메모리 모델처럼 듬성듬성한 주소 |
+| 연관 배열 | `byte arr[int];` | 쓴 인덱스만 메모리 사용 | 메모리 모델처럼 듬성듬성한 주소 (읽기 전 `arr.exists(k)` 체크 권장) |
 
 ### 5-2. queue 메서드
 
@@ -437,7 +440,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 구분 | queue | mailbox |
 |---|---|---|
 | 정체 | 자료형 (배열) | class (통신 객체) |
-| 비었을 때 꺼내면 | 대기 X (경고 + 기본값) | `get()`은 **대기** (blocking) |
+| 비었을 때 꺼내면 | 대기 X — LRM상 **경고 없이 기본값(`0`/`x`/`null`) 반환 가능** → 반드시 `if (q.size() > 0)` 확인 | `get()`은 **대기** (blocking) |
 | 용도 | 한 컴포넌트 **내부** 저장 | 컴포넌트 **간** 통신·동기화 |
 
 ---
@@ -457,7 +460,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 방식 | 원리 | SV / UVM 예 |
 |---|---|---|
 | 메시지 전달 | 데이터를 **보내고 받음** | `mailbox` |
-| 동기화 신호 | 데이터 없이 **"지금이야"** 만 알림 | `event` (+ `semaphore`) |
+| 동기화 신호 | 데이터 없이 **"지금이야"** 알림 / 공유 자원 열쇠 관리 | `event`, `semaphore` (`new(n)` · `get()` · `put()` · `try_get()` — 상호배제) |
 | shared memory | **key 값을 공유**해서 같은 저장소에 접근 | UVM `config_db` — 객체 관리를 **DB**로 함 |
 
 | UVM에서 달라지는 점 | 내용 |
@@ -485,7 +488,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 
 | 주체 | 시점 | 이유 |
 |---|---|---|
-| driver | **상승 엣지** 이후 D 인가 | 엣지와 **같은 순간**에 D를 바꾸면 DUT가 새 값/이전 값 중 뭘 잡을지 race |
+| driver | **상승 엣지** 이후 D 인가 | blocking `=`으로 엣지와 **같은 순간**에 D를 바꾸면 DUT가 새 값/이전 값 중 뭘 잡을지 race *(단, `<=`나 clocking block `output #0`은 race 없음)* |
 | monitor (D) | driver 인가 직후 | 이 값이 **기댓값** (1 clk 뒤 Q로 나와야 함) |
 | monitor (Q) | **다음 상승 엣지** 이후 | register는 1 clk 지연 → 그때 Q가 확정됨 |
 | scoreboard | 기댓값(D) vs 실제값(Q) 비교 | 같으면 PASS, 다르면 FAIL |
@@ -506,11 +509,11 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | UVM을 쓰는 이유? | 검증 환경 **표준화** → 팀·프로젝트 간 재사용 |
 | sequencer 역할? | 여러 sequence의 item을 중재해서 driver로 전달 |
 | factory란? | class 등록 후 코드 수정 없이 교체 생성하는 등록 관리자 |
-| `logic` vs `wire`/`reg`? | `logic`은 둘을 통합 (단, 다중 드라이버는 `wire` 필요) |
+| `logic` vs `wire`/`reg`? | `logic`은 4-state 변수(단일 드라이버 `assign`/`always` 모두 가능). 다중 드라이버·`inout`은 net인 `wire` 필요 |
 | 2-state vs 4-state? | `bit`(0,1) / `logic`(0,1,X,Z) — 2-state는 빠르지만 X 검출 불가 |
 | 동적 배열 vs queue? | 크기를 `new`로 지정 / 자동으로 늘고 줄음 |
 | `1 & X`, `0 & X`, `1 \| X`? | X / **0** / **1** — 결과를 확정하는 값(AND의 0, OR의 1)이 있으면 X여도 결정됨 |
-| `==` vs `===`? | X·Z 있으면 `==`는 X(if에서 거짓) / `===`는 X·Z까지 정확 비교 |
+| `==` vs `===`? | X·Z로 결과가 모호하면 `==`는 X(if에서 거짓) / `===`는 X·Z까지 정확 비교 |
 
 ---
 
@@ -542,12 +545,12 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 컴포넌트 | 내용 |
 |---|---|
 | GEN | 아직 자극 생성은 없음 — 보통 여기서 **gen count**로 횟수를 관리 |
-| DRV | `preset` |
+| DRV | 초기값 인가 (`reset` / `preset`) |
 | MON | `posedge clk`에서 샘플 |
 | SCB | rst `0` → 카운터 증가 / rst `1` → 카운터 초기화 |
 | 종료 시점 | `join_any` |
 
-> `++` 연산은 기본적으로 **블로킹** 연산이라 설계(RTL)에서는 사용하지 않는다.
+> `++` 연산은 **블로킹** 대입이라 `always_ff` 안의 레지스터 갱신에는 쓰지 않는다(`cnt <= cnt + 1;` 사용). *(단, RTL의 `for (int i = 0; i < N; i++)` 루프 인덱스나 `always_comb` 지역 변수에는 흔히 사용.)*
 
 ---
 
@@ -558,7 +561,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 방식 | 내용 | 고민 / 결론 |
 |---|---|---|
 | event trigger | event로 다음 동작을 진행 | `fork` - `join_any`를 **어떻게 탈출할지** 정해야 함 |
-| enable 제어 (UVM 방식) | sequence start / stop을 `function`으로 제어 | 적용 검토 |
+| enable 제어 (UVM 방식) | sequence `start()`(`task`) / `kill()`(`function`)으로 제어 | 적용 검토 |
 | **`fork` - `join_none`** | 돌려놓고 **외부에서 기다렸다가 제어** | 이 방식으로 설계해 보기로 함 |
 
 ---
@@ -579,14 +582,16 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 항목 | 내용 |
 |---|---|
 | 의미 | **"반드시" 일어나야 하는 사건**을 체크 |
-| 위치 | 체크하는 모듈, 인터페이스 모듈 등 — **모듈 설계 안에도** 넣음 |
+| 위치 | 체크하는 모듈, `interface`, 또는 RTL을 건드리지 않고 **`bind`**로 부착 — 모듈 설계 안에도 넣음 |
 | 예시 | tick 다음 몇 클럭 안에 나와야 한다 |
 | 용도 | 디버깅 |
 
 | 연산자 | 검사 시점 | 비유 |
 |---|---|---|
-| `\|->` | 조건이 성립한 **같은 클럭** (현재 시간) | 조합논리 |
-| `\|=>` | 조건이 성립한 **다음 클럭** | 순차논리 |
+| `\|->` | 선행 조건이 성립(완료)한 **같은 클럭** (overlapping) | 조합논리 |
+| `\|=>` | 선행 조건이 성립(완료)한 **다음 클럭** (non-overlapping) | 순차논리 |
+
+> 참고 : 선행 조건이 거짓이면 해당 클럭에서는 검사 자체가 성립하지 않아 **vacuous pass**(공허한 통과) 처리된다.
 
 ---
 
@@ -610,7 +615,7 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 | 질문 | 결론 | 이유 |
 |---|---|---|
 | 무엇을 랜덤화하나? | **유지 cycle 수 자체**를 랜덤 변수로 만듦 | run_stop · mode · clear만 랜덤이면 "3 이상 연속"이 보장되지 않음 |
-| 범위는? | `inside [3:256]`에서 시작 → 수업에서 **3 ~ 16**으로 조정 | 무한히 갈 수 없어 상한이 필요하고, 256은 한 번이 너무 길어 반복을 많이 못 봄 |
+| 범위는? | `inside {[3:256]}`에서 시작 → 수업에서 **3 ~ 16**으로 조정 *(중괄호 `{}` 필수)* | 무한히 갈 수 없어 상한이 필요하고, 256은 한 번이 너무 길어 반복을 많이 못 봄 |
 | 기준 신호는? | **run_stop**을 특정 cycle 이상 유지 | counter는 run일 때 동작하므로. mode까지 hold를 두면 복잡해져 하나씩 진행 |
 | hold는 어디서? (driver? generator?) | **transaction 아이템에 hold count 추가** → generator에서 랜덤 생성 | 랜덤 변수는 transaction에 있어야 constraint를 걸 수 있음 |
 
@@ -744,40 +749,44 @@ CRV로 대량 검증  →  coverage 측정  →  구멍(미도달 corner case) �
 **① blocking drive**
 
 ```systemverilog
-class driver
-	task run();
-		forever begin
-			@(negedge ram_vif.clk);
-			gen2drv_mbox.get(tr);
-			tr.debug_print("  DRV  ");
-			ram_vif.we = tr.we;
-			ram_vif.addr = tr.addr;
-			ram_vif.wdata = tr.wdata;
-			->mon_next_evt; // nba tiggered  혼합해서 못사용함
-		end
+class driver;
+    task run();
+        forever begin
+            gen2drv_mbox.get(tr);       // 먼저 item을 받은 뒤 엣지 대기 (반대로 하면 비동기로 인가될 수 있음)
+            @(negedge ram_vif.clk);
+            tr.debug_print("  DRV  ");
+            ram_vif.we    = tr.we;
+            ram_vif.addr  = tr.addr;
+            ram_vif.wdata = tr.wdata;
+            ->mon_next_evt;             // blocking(=) + Active trigger(->) : 같은 Active 영역
+        end
+    endtask
+endclass
 ```
 
 **② nonblocking drive**
 
 ```systemverilog
-	task run();
-		forever begin
-			@(negedge ram_vif.clk);
-			gen2drv_mbox.get(tr);
-			tr.debug_print("  DRV  ");
-			ram_vif.we <= tr.we;
-			ram_vif.addr <= tr.addr;
-			ram_vif.wdata <= tr.wdata;
-			->mon_next_evt; // nba tiggered  혼합해서 못사용함
-		end
+    task run();
+        forever begin
+            gen2drv_mbox.get(tr);
+            @(negedge ram_vif.clk);
+            tr.debug_print("  DRV  ");
+            ram_vif.we    <= tr.we;
+            ram_vif.addr  <= tr.addr;
+            ram_vif.wdata <= tr.wdata;
+            ->>mon_next_evt;            // NBA(<=)에는 nonblocking trigger(->>)를 써야 갱신 완료 후 monitor가 읽음
+            // (->mon_next_evt를 섞어 쓰면 NBA 갱신 전에 monitor가 깨어나 옛 값을 읽는 race 발생!)
+        end
+    endtask
 ```
 
 **event 트리거도 영역이 다르다 (보충)**
 
 | 문법 | 트리거되는 영역 | 주의 |
 |---|---|---|
-| `->` | **Active** (즉시) | `<=` 인가와 섞으면, 깨어난 쪽이 **값이 갱신되기 전**에 읽을 수 있음 |
-| `->>` | **NBA** | `<=` 갱신과 같은 영역에서 트리거됨 |
+| `->` | **Active** (`program`이면 Reactive) | `<=` 인가와 섞으면, 깨어난 쪽이 **값이 갱신되기 전**에 읽을 수 있음 |
+| `->>` | **NBA** (`program`이면 Re-NBA) | `<=` 갱신과 같은 영역에서 트리거되어, `@(e)` 대기 프로세스가 갱신 **이후** 다음 Active 패스에서 깨어남 (지연 지정 `->> #5 e;`도 가능) |
 
 ---
 
@@ -822,31 +831,31 @@ class driver
 ```
 [현재 time slot]
 
-  Preponed               값 샘플 (assertion, clocking block 입력)
+  Preponed                        값 샘플 (assertion, clocking block input #1step)
     │
     ▼
-  ┌ Active  ◀─────┐      blocking =, assign, $display, <= 우변 계산
-  │   │           │
-  │   ▼           │
-  │ Inactive ─────┤      #0
-  │   │           │
-  │   ▼           │
-  └ NBA ──────────┘      <= 좌변 갱신           ← 설계(module) 영역
-    │
+  ┌ Active  ◀───────────────┐     blocking =, assign, $display, <= 우변 계산
+  │   │                     │
+  │   ▼                     │
+  │ Inactive ───────────────┤     #0
+  │   │                     │
+  │   ▼                     │
+  └ NBA ────────────────────┤     <= 좌변 갱신                    ← 설계(module) 영역
+    │                       │
+    ▼                       │
+  Observed ─────────────────┤     SVA 평가, clocking input #0, @(cb) 트리거
+    │                       │
+    ▼                       │
+  ┌ Reactive ◀────────┐     │     program 블록 코드, assertion action
+  │   │               │     │
+  │   ▼               │     │
+  │ Re-Inactive ──────┤     │     program 안의 #0
+  │   │               │     │
+  │   ▼               │     │
+  └ Re-NBA ───────────┴─────┘     program <=, clocking output drive (cb.sig <=) ← TB 영역
+    │                             (Observed / Reactive 묶음에서 새 Active 이벤트 발생 시 Active로 루프백)
     ▼
-  Observed               concurrent assertion 평가
-    │
-    ▼
-  ┌ Reactive ◀────┐      program 블록 코드, assertion action
-  │   │           │
-  │   ▼           │
-  │ Re-Inactive ──┤      program 안의 #0
-  │   │           │
-  │   ▼           │
-  └ Re-NBA ───────┘      program 안의 <=        ← 검증(TB) 영역
-    │                    (새 Active 이벤트가 생기면 다시 Active로)
-    ▼
-  Postponed              $monitor, $strobe (최종 값)
+  Postponed                       $monitor, $strobe (최종 값)
     │
     ▼
 [다음 time slot]
@@ -855,9 +864,9 @@ class driver
 | 비교 | Verilog | SystemVerilog |
 |---|---|---|
 | 샘플 전용 영역 | 없음 | **Preponed** (edge 직전 값) |
-| assertion 영역 | 없음 | **Observed** |
-| TB 전용 영역 | 없음 → DUT와 TB가 같은 Active에서 경쟁 | **Reactive** set → DUT가 안정된 **후** TB 실행 |
-| 결과 | race를 코딩 규칙으로 피해야 함 | 구조적으로 race 회피 가능 (`program`, clocking block) |
+| assertion / cb 영역 | 없음 | **Observed** (SVA 평가, `@(cb)` · `input #0`) |
+| TB 전용 영역 | 없음 → DUT와 TB가 같은 Active에서 경쟁 | **Reactive** set → DUT가 안정된 **후** TB 구동(`Re-NBA`) |
+| 결과 | race를 코딩 규칙으로 피해야 함 | 구조적으로 race 회피 가능 (clocking block; `program`은 현대 UVM에서는 거의 미사용) |
 
 > 영역별 상세 설명은 [1104 · 7. Scheduling](#7-scheduling-event-region) 참고.
 > 원본 그림: IEEE 1800-2017 **Figure 4-1** (Event scheduling regions), Cummings & Salz, *SystemVerilog Event Regions, Race Avoidance & Guidelines* (SNUG 2006)
@@ -906,7 +915,7 @@ class driver
 | 질문 | 비동기 FIFO는 어떻게 설계하는가? |
 | 방법 | 포인터를 **gray code로 변환**해서 넘김 |
 | 이유 (보충) | 읽기 · 쓰기 clock이 달라 포인터를 다른 clock domain으로 넘겨야 함. gray code는 한 번에 **1 bit만** 바뀌어 synchronizer로 넘겨도 값이 크게 틀어지지 않음 |
-| 수업 메모 | 요즘엔 잘 안 쓴다 |
+| 수업 메모 → 보충 | *(메모: "요즘엔 잘 안 쓴다")* — **주의(현업 기준 정정)**: 실제로 비동기 FIFO는 멀티 클럭 도메인(CDC)이 있는 모든 현대 SoC·GPU·네트워크·FPGA에서 **필수 표준 블록**임. 다만 실무에서는 직접 처음부터 짜기보다 검증된 벤더 IP/매크로를 가져다 쓰는 경우가 많음 |
 
 ---
 
@@ -929,7 +938,10 @@ class driver
 | `ram[$]` | **무한대** (제한 없음) | 일반 버퍼 |
 | `expected_fifo[$:3]` | **최대 4개** (인덱스 0 ~ 3) | FIFO 깊이(4)와 같은 expected 모델 |
 
-> 보충 : 크기를 제한한 queue에 최대 크기를 넘게 넣으면 넘친 데이터는 버려진다.
+> 보충 (IEEE 1800 규칙 주의) : 크기를 제한한 queue(`[$:3]`, 최대 4개)에 5번째 값을 넣으면 시뮬레이터 **런타임 경고**와 함께 **인덱스 상한을 넘는 오른쪽 끝 원소**가 버려진다.
+> - `push_back(x)` : 새로 넣은 `x`가 인덱스 4가 되어 **새 데이터가 버려짐** (drop-on-full FIFO처럼 동작)
+> - `push_front(x)` : 기존 마지막 원소(**가장 오래된 데이터**)가 인덱스 4로 밀려나 **버려짐** (shift register처럼 동작!)
+> - 따라서 실무 scoreboard에서는 bounded queue 오버플로우에 의존하지 말고 `if (q.size() < DEPTH)`로 직접 체크하는 것이 안전하다.
 
 ---
 
@@ -940,7 +952,7 @@ class driver
 | 넣기 | 꺼내기 | 결과 |
 |---|---|---|
 | `push_back()` | `pop_front()` | **FIFO** (먼저 넣은 것이 먼저 나옴) |
-| `push_front()` | `pop_back()` | **FIFO** (방향만 반대) |
+| `push_front()` | `pop_back()` | **FIFO** (방향만 반대 — 단 크기 제한 시 overflow 동작은 위 주의 참고) |
 | 같은 쪽 (예: `push_back()` → `pop_back()`) | | LIFO (stack) |
 
 ---
@@ -997,7 +1009,7 @@ class driver
 
 | # | 시나리오 | 방법 |
 |---|---|---|
-| 1 | **reset** | assertion으로 확인 : `rst \|=>` 다음 클럭에 초기값 |
+| 1 | **reset** | assertion으로 확인 : `rst \|=>` 다음 클럭에 초기값 *(⚠️ reset 검사 assertion에는 `disable iff (rst)`를 붙이면 검사 자체가 꺼지므로 제외; 비동기 리셋의 클럭 사이 동작은 클럭 기반 SVA만으로는 미검출)* |
 | 2 | **normal case** | start · tx_data **random** |
 | | | start는 **1 clock** 펄스, **negedge drive** |
 | | | **tx_busy가 0일 때만** start |
@@ -1018,28 +1030,27 @@ class driver
 | 2 | 그 이후 tick counter로 결과값 저장 |
 | 3 | count == 9이면 기댓값 · 결과값을 mailbox에 put |
 
-**edge 검출** : 이전 값과 현재 값을 xor → 바뀌었으면 1
+**edge 검출** : 단순 XOR(`prev ^ curr`)은 상승/하강을 구분하지 못하므로, stop bit 오류 등으로 `tx` 상승과 `tx_busy` 하강이 겹칠 때 시작점으로 오탐할 수 있음 → 실무에서는 **방향성 엣지**로 검출하는 것이 안전
 
-| 구간 | tx (이전 → 현재) | tx_busy (이전 → 현재) | tx edge | busy edge | 동작 |
-|---|---|---|---|---|---|
-| **시작** | 1 → 0 | 0 → 1 | **1** | **1** | 기댓값 저장, 수집 시작 |
-| 데이터 | 1 → 0 / 0 → 1 / 유지 | 1 유지 | 0 또는 1 | 0 | 수집만 |
-| **종료** | 1 → 1 (stop bit) | 1 → 0 | **0** | **1** | 기댓값 · 결과 전송 (mon2scb) |
+| 구간 | tx (이전 → 현재) | tx_busy (이전 → 현재) | 방향성 조건 | 동작 |
+|---|---|---|---|---|
+| **시작** | 1 → 0 (`prev_tx && !curr_tx`) | 0 → 1 (`!prev_busy && curr_busy`) | **`tx_fall && busy_rise`** | 기댓값 저장, 수집 시작 |
+| 데이터 | 변화 또는 유지 | 1 유지 | — | 수집만 |
+| **종료** | 1 → 1 (stop bit) | 1 → 0 (`prev_busy && !curr_busy`) | **`tx == 1 && busy_fall`** | 기댓값 · 결과 전송 (mon2scb) |
 
 ```
-<시작 시점>
-                11111000000
-tx_buff         ____‾‾‾____          tx 1 → 0
-                0000011111
-busy_buff       ____‾‾‾____          busy 0 → 1
-→ tx_buff && busy_buff == 1 일 때만 기댓값을 가져온다
+<시작 시점>  (1-clk edge 펄스)
+tx              11111000000
+tx_fall         _____‾_____          tx 1 → 0
+tx_busy         00000111111
+busy_rise       _____‾_____          busy 0 → 1
+→ (tx_fall && busy_rise) 일 때만 기댓값을 가져온다
 
 <종료 시점>
-                11111111111
-tx_buff         ___________          tx 1 유지
-                1111100000
-busy_buff       ____‾‾‾____          busy 1 → 0
-→ tx_buff == 0 && busy_buff == 1 → 기댓값 전송 (mon2scb)
+tx              11111111111          tx 1 유지 (stop bit)
+tx_busy         11111000000
+busy_fall       _____‾_____          busy 1 → 0
+→ (tx == 1 && busy_fall) → 기댓값 전송 (mon2scb)
 ```
 
 ---
@@ -1051,7 +1062,7 @@ busy_buff       ____‾‾‾____          busy 1 → 0
 | 시작 | start 신호 → `posedge`에서 **busy 0 → 1, tx 1 → 0**이 동시에 바뀜 → 이 순간이 monitor 시점 |
 | 종료 | **busy 1 → 0, tx 1 → 1** (stop bit 유지) |
 | 결론 | **바뀐 순간을 체크해야** 정확한 검증이 됨 |
-| 기댓값 시점 | `posedge + 1` · tx_busy == 0 · tx 1 → 0일 때 `reg_tx_data = uart_vif.tx_data` (바로 transaction에 저장 X) |
+| 기댓값 시점 | `posedge + 1`에서 **`prev_tx_busy == 0 && tx_busy == 1`** (0 → 1) · `tx` 1 → 0일 때 `reg_tx_data = uart_vif.tx_data` *(이미 엣지 이후라 현재 `tx_busy`는 1)* |
 | **한계** | **tx_busy에 오류가 있으면?** → 시작 / 종료 판단이 틀어짐. 이것도 기댓값 산출에 넣어야 함 |
 | 대응 | 기댓값은 **tx_start** 시점에, 결과는 busy · tx로 → mailbox를 **in / out 2개**로 분리 (6장) |
 
@@ -1059,10 +1070,10 @@ busy_buff       ____‾‾‾____          busy 1 → 0
 
 ## 5. 데이터 수집 (tick counter)
 
-```
-logic [7:0] compare_tx_data
-bit [$clog2(10416/2):0] tick_counter
-int count  -> 0~9   (0 : start / 1~8 : data 수집 / 9 : done)
+```systemverilog
+logic [7:0] compare_tx_data;
+bit [$clog2(10416)-1:0] tick_counter;   // 10416 카운트 → [13:0] 14bit ($clog2(N)-1:0 관용 표기)
+int count;                              // 0~9 (0 : start / 1~8 : data 수집 / 9 : done)
 ```
 
 | count | 구간 | 동작 |
@@ -1079,12 +1090,13 @@ int count  -> 0~9   (0 : start / 1~8 : data 수집 / 9 : done)
 
 **count == 9이면 기댓값 · 결과값을 mailbox에 put**
 
-```
-if(count == 9) begin
+```systemverilog
+if (count == 9) begin
+    tr = new();                          // 반드시 매 프레임 새로 생성 (핸들 재사용 시 이전 큐 값 덮어씀!)
     tr.expect_data  = reg_tx_data;
     tr.compare_data = compare_tx_data;
-    tr.busy = uart_vif.busy;
-    ...
+    tr.tx_busy      = uart_vif.tx_busy;
+    // ...
     mon2scb.put(tr);
 end
 ```
@@ -1140,7 +1152,7 @@ end
 | 기준 | 허용오차 | 값 (100 MHz, 9600 bps) |
 |---|---|---|
 | bit 하나 (baud time) | **baud time × 1/16** = **1 tick** | 10416 clk 중 ±651 clk |
-| frame 전체 (10 bit) | **±½ baud time** — 10 bit 중 얼마나 밀렸는지 판단 | 104160 clk 중 ±5208 clk |
+| frame 전체 (10 bit) | **±½ baud time** (±5%, TX+RX 합산 한계; 실제 TX 단독 스펙은 RX 오차를 남기기 위해 보통 ±2~2.5%) | 104160 clk 중 ±5208 clk |
 
 **frame 길이 판정식**
 
@@ -1191,10 +1203,10 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 
 | 툴 | 역할 | 출력 / 특징 |
 |---|---|---|
-| **VCS** | **컴파일 + 시뮬레이션** 실행 | **tcl 기반 log** 출력, 파형 파일 **FSDB를 꼭 만들어야 함** |
-| **Verdi** | **파형 보는 용** (디버깅) | FSDB를 읽어서 파형 확인, 코드 수정까지 가능 |
+| **VCS** | **컴파일 + 시뮬레이션** 실행 | 텍스트 시뮬레이션 log(`-l sim.log`) 출력 *(인터랙티브 Tcl 셸은 `-ucli` 옵션)*. 파형은 VCD/VPD 외에 Verdi PLI(`$fsdbDumpfile`/`$fsdbDumpvars`)로 **FSDB** 생성 가능 |
+| **Verdi** | **종합 디버깅 툴** (nWave 파형 · nTrace 소스 추적 · nSchema 회로도) | FSDB(또는 VCD/VPD) 파형 분석, `-kdb` 기반 정적 코드·회로도 추적, UVM/SVA 디버깅 |
 
-> **FSDB** = VCS 시뮬레이션 결과 파형 파일. 이게 없으면 Verdi에서 볼 게 없다.
+> **FSDB** (Fast Signal Database) = Verdi 전용 고속 압축 파형 파일. VCS 시뮬레이션 중 `$fsdbDumpvars`로 덤프해야 Verdi(nWave)에서 파형을 빠르게 분석할 수 있다.
 
 ---
 
@@ -1226,10 +1238,11 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 
 # 1118 (수) — 검증 툴 · SV 자료형 · package · static · class 심화 (은닉화 · 상속 · 파라미터화)
 
-> **핵심 한 줄** : SystemVerilog를 **전부** 지원하는 시뮬레이터는 3대 EDA 회사(Synopsys · Cadence · Siemens) 툴이고, Vivado는 **일부만** 지원한다. SV 검증에는 **동적 배열 · 연관 배열 · clocking block · DPI**가 쓰이고, 공통 정의는 **package**로 묶어서 `import`한다. class는 **`local`(자기만) / `protected`(자식까지)**로 멤버를 숨기고, `extends`로 상속한다. class의 **`static` 멤버는 모든 객체가 공유**하고, **파라미터화 class**는 타입을 바꿔 끼워 재사용한다 (UVM의 `uvm_driver #(item)`). UVM은 mailbox 대신 **TLM**(함수 호출로 핸들 전달)을 쓴다.
+> **핵심 한 줄** : SystemVerilog를 **전부** 지원하는 시뮬레이터는 3대 EDA 회사(Synopsys · Cadence · Siemens) 툴이고, Vivado는 **일부만** 지원한다. SV 검증에는 **동적 배열 · 연관 배열 · clocking block · DPI**가 쓰이고, 공통 정의는 **package**로 묶어서 `import`한다. class는 **`local`(자기만) / `protected`(자식까지)**로 멤버를 숨기고, `extends`로 상속한다. class의 **`static` 멤버는 모든 객체가 공유**하고, **파라미터화 class**는 타입을 바꿔 끼워 재사용한다 (UVM의 `uvm_driver #(item)`). *(UVM TLM 관련 내용은 [uvm.md](uvm.md)로 분리)*
 
 | # | 목차 |
 |---|------|
+| *(1)* | *(UVM 관련 도입 → [uvm.md](uvm.md)로 분리)* |
 | 2 | 검증 툴 비교 |
 | 3 | 동적 배열 vs 연관 배열 |
 | 4 | clocking block · DPI |
@@ -1266,13 +1279,13 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 | 구분 | **동적 배열** (dynamic array) | **연관 배열** (associative array) |
 |---|---|---|
 | 선언 모양 | `int arr[];` — **크기 비워둠** | `int arr[string];` — **[ ] 안에 index 타입** |
-| 크기 | 선언할 때 **사이즈 지정 X** → 실행 중에 **`new[크기]`**로 메모리 할당 | 크기 개념 없음 — **값을 넣는 순간** 그 칸이 생김 |
+| 크기 | 선언할 때 **사이즈 지정 X** → 실행 중에 **`new[크기]`**로 메모리 할당 *(기존 값 유지 재할당: `arr = new[n](arr);`)* | 크기 개념 없음 — **값을 넣는 순간** 그 칸이 생김 |
 | index | 0, 1, 2 … **연속된 정수** | **이름(key)**으로 접근 가능 ex) `arr["class1"]` |
-| 메모리 | `new` 한 크기만큼 한 번에 잡힘 | **쓴 칸만** 잡힘 → 넓은 주소 범위를 듬성듬성 쓸 때 유리 |
-| 자주 쓰는 메서드 | `size()`, `delete()` | `num()`/`size()`, `exists()`, `delete()`, `first()`/`next()` |
+| 메모리 | `new` 한 크기만큼 한 번에 잡힘 | **쓴 칸만** 잡힘 → 넓은 주소 범위를 듬성듬성 쓸 때 유리 *(없는 key 읽기 전 `exists(k)` 체크 권장)* |
+| 자주 쓰는 메서드 | `size()`, `delete()` | `num()`/`size()`, `exists()`, `delete()`, `first()`/`last()`/`next()`/`prev()` |
 | 쓰임 | 개수가 실행 중에 정해지는 데이터 (패킷 payload 등) | 메모리 모델(주소 → 데이터), 이름별 점수표 등 |
 
-> 참고 — 앞에서 배운 **queue**(`[$]`)는 앞/뒤로 넣고 빼기(push/pop) 전용, 동적 배열은 **크기를 정해서 한 번에 할당**.
+> 참고 — 앞에서 배운 **queue**(`[$]`)는 앞/뒤 `push`/`pop`뿐 아니라 임의 인덱스 접근(`q[i]`), 슬라이싱(`q[1:3]`), `insert`/`delete`, `find`/`sort` 메서드도 지원. 동적 배열은 **크기를 정해서 한 번에 할당**.
 
 ---
 
@@ -1292,7 +1305,7 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 > - 즉 interface가 DUT 출력을 "늦게 받는" 게 아니라 **edge 직전에 확정된 값만 받는** 것 → 결과적으로 TB 입장에선 한 사이클 뒤에 보임
 > - skew가 없으면 : 같은 edge에서 DUT의 `q <= d`와 TB의 샘플·drive가 섞여서 **실행 순서에 따라 결과가 달라짐** (1110 race 내용)
 >
-> **확인 예제** (D 플립플롭, clk 주기 10ns, posedge = 5·15·25ns, Verilator 5.051 실행)
+> **확인 예제** (D 플립플롭, clk 주기 10ns, posedge = 5·15·25ns — IEEE 1800-2017 Clause 14 기준)
 > ```systemverilog
 > clocking cb @(posedge clk);
 >     default input #1step output #2;   // 입력: edge 직전 값, 출력: edge 후 2ns
@@ -1320,7 +1333,7 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 >   - 읽는 쪽도 같음 : TB가 Active에서 읽으면 옛 값, `program`(Reactive)·`@(q)` 등 NBA 뒤에서 읽으면 새 값 → 읽는 위치에 따라 결과가 달라짐
 >   - edge 직전(Preponed) 값은 **이전 시각에 이미 끝난 값**이라 순서와 상관없이 항상 같음 → 결과가 하나로 정해짐
 > - **의미상으로도 맞음** : edge 직후 값은 "이번 edge의 **결과**" = 다음 사이클 값. DUT 안의 다음 단 FF도 edge 직전 값을 잡으므로, TB(monitor)도 똑같이 잡아야 **실제 회로가 보는 값과 같은 시점**으로 검증됨
-> - 참고 : `input #0`으로 바꾸면 edge 시각의 Observed 영역(NBA 후)에서 샘플 → 새 값을 받음. 가능은 하지만 기본(`#1step`)을 바꿀 이유가 있을 때만 씀
+> - 참고 : `input #0`으로 바꾸면 edge 시각의 Observed 영역(NBA 후)에서 샘플 → 새 값을 받음. 단, `module` TB에서 `@(posedge clk)`로 기다리면 Active에서 아직 갱신 전 값을 읽을 수 있으므로 **반드시 `@(vif.cb)`로 대기**해야 새 값을 받음. 가능은 하지만 기본(`#1step`)을 바꿀 이유가 있을 때만 씀
 
 ---
 
@@ -1346,7 +1359,8 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 > |---|---|
 > | `@(vif.cb)` | posedge clk 올 때까지 대기 |
 > | `vif.cb.q` 읽기 | edge **− input skew**에 샘플해 둔 값 (`#1step` = edge 바로 직전) |
-> | `vif.cb.d <= 1` | edge **+ output skew**에 핀에 반영 |
+> | `vif.cb.d <= 1` | edge **+ output skew**에 핀에 반영 *(⚠️ clocking output은 반드시 **`<=`**로만 구동 — blocking `=`는 컴파일 에러! 또한 output 읽기·input 쓰기도 금지, 양방향은 `inout` 선언)* |
+> | `##N` 사이클 지연 | `##2 vif.cb.d <= 1;` 처럼 clocking block 이벤트 기준 N 사이클 지연 가능 |
 > | 사이클 중간에 `cb.d <= 1` 실행 | 바로 안 바뀌고 **다음 edge + skew**에 반영 |
 >
 > - TB 코드가 언제 실행되든 DUT와 주고받는 시점은 **항상 edge 주변의 정해진 지점** → driver·monitor가 `@(vif.cb)` 기준으로만 움직이면 race 없음
@@ -1372,10 +1386,11 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 > | 1 | Preponed | TB가 `cb.q` 샘플 (edge 직전 값, `#1step`) |
 > | 2 | Active | DUT `always_ff`가 **옛 `d`**를 읽고 `q <= d` 계산 |
 > | 3 | NBA | DUT `q`가 새 값으로 (**DUT 출력 갱신**) |
-> | 4 | Reactive | TB 코드 실행 (`program` 블록 등) |
-> | 5 | **Re-NBA** | TB `cb.d <= 1`이 핀에 반영 (**clocking block output 전달**) |
+> | 4 | Observed | SVA 평가, `input #0` 샘플, `@(vif.cb)` 트리거 |
+> | 5 | Reactive *(또는 다음 Active)* | TB 코드 실행 (`program`이면 Reactive, `module` TB면 Active에서 실행) |
+> | 6 | **Re-NBA** | TB `cb.d <= 1`이 핀에 반영 (**clocking block output 전달**) |
 >
-> - 5번에서 `d`가 바뀌면 같은 시각 안에서 **다시 Active로 돌아가** 그 값에 영향받는 것들을 계산 → DUT **조합 논리**(`assign c = d;`)는 바로 새 값, **FF**는 edge가 다시 안 오니 그대로
+> - 6번에서 `d`가 바뀌면 같은 시각 안에서 **다시 Active로 돌아가** 그 값에 영향받는 것들을 계산 → DUT **조합 논리**(`assign c = d;`)는 바로 새 값, **FF**는 edge가 다시 안 오니 그대로
 > - `output #2`처럼 양수 skew면 edge 시각이 아니라 **edge + 2ns라는 별도 시각**에 일어남 → DUT NBA와 순서를 따질 필요조차 없음
 
 ---
@@ -1383,7 +1398,7 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 > **Q. `output #0` + `input #1step`이면 한 사이클 안에 결과를 다 볼 수 있는 것?**
 > **A. DUT 출력이 조합일 때만.** FF 출력은 `#0`이어도 **2 edge 뒤**에 보임 → output skew는 "사이클 안에서 언제 바뀌냐"만 바꾸고, **몇 번째 edge에 잡히는지는 안 바꿈**
 >
-> 확인 (Verilator 5.051, clk 주기 10ns, posedge = 5·15·25ns, 5ns edge에서 `cb.d <= 1`, DUT 출력 FF `q <= d` / 조합 `c = d`)
+> 확인 (IEEE 1800-2017 Clause 4·14 기준, clk 주기 10ns, posedge = 5·15·25ns, 5ns edge에서 `cb.d <= 1`, DUT 출력 FF `q <= d` / 조합 `c = d`)
 >
 > | 시각 | 일어난 일 | `cb.q` (FF) | `cb.c` (조합) |
 > |---|---|---|---|
@@ -1405,7 +1420,7 @@ UART는 **LSB부터** 보낸다. start bit = 0, stop bit = 1.
 > | **Active 묶음 (설계)** | Active → Inactive → **NBA** | `module` 안 코드 (`always`, `assign`, `<=` 갱신) = DUT |
 > | **Reactive 묶음 (TB)** | Reactive → Re-Inactive → **Re-NBA** | `program` 블록 코드, clocking block drive(`cb.d <=`) = TB |
 >
-> - 규칙 : **Active 묶음이 더 할 일이 없을 때까지 다 끝나야** Reactive 묶음으로 넘어감 → DUT가 이번 edge의 새 상태를 **먼저 다 계산해서 확정**
+> - 규칙 : **Active 묶음이 더 할 일이 없을 때까지 다 끝나야** Observed를 거쳐 Reactive 묶음으로 넘어감 → DUT가 이번 edge의 새 상태를 **먼저 다 계산해서 확정**
 > - 그다음 TB가 **확정된 DUT 값을 보고** 반응(Reactive) → TB가 바꾼 값을 반영(Re-NBA)
 > - Re-NBA에서 바뀐 값 때문에 DUT 쪽에 할 일이 생기면 → **같은 시각 안에서 다시 Active로** (조합 논리가 바로 새 값이 되는 이유) → 더 할 일이 없으면 다음 시각으로
 > - 같은 원리의 작은 버전 = **NBA가 Active 뒤에 있는 이유** : 모든 FF가 Active에서 **옛 값을 먼저 다 읽고**, NBA에서 **한꺼번에 갱신** → 실제 회로에서 FF들이 같은 edge에 동시에 바뀌는 것을 흉내. Re-NBA는 이걸 TB ↔ DUT 사이로 한 번 더 적용한 것
@@ -1432,7 +1447,7 @@ package uart_pkg;
     endfunction
 
     class transaction;                              // 공통 class
-        rand logic [7:0] tx_data;
+        rand logic [7:0] tx_data;                   // 참고: 4-state rand도 randomize()는 0/1(2-state)만 생성
     endclass
 
 endpackage
@@ -1448,7 +1463,7 @@ module tb_uart_tx;
 
     initial begin
         tr = new();
-        tr.randomize();
+        if (!tr.randomize()) $fatal(1, "randomize failed");
         $display("baud=%0d parity=%b", BAUD_RATE, parity(tr.tx_data));
         $display("baud=%0d", uart_pkg::BAUD_RATE);  // import 없이 :: 로 직접 지정도 가능
     end
@@ -1474,7 +1489,7 @@ endmodule
 |---|---|
 | **컴파일 순서** | package 파일을 **사용하는 파일보다 먼저** 컴파일해야 함 (VCS 파일 목록에서 앞에 둘 것) |
 | **`include` vs `import`** | `include` = 파일 내용을 그대로 **복사 붙여넣기**, `import` = 이미 컴파일된 package에서 이름을 **가져다 씀** |
-| **이름 충돌** | `*`로 import한 이름과 현재 scope 이름이 같으면 **현재 scope 쪽이 우선** → 헷갈리면 `pkg::이름`으로 명시 |
+| **이름 충돌** | `*`로 import한 이름과 현재 scope 이름이 같으면 **현재 scope 쪽이 우선** *(단, 이미 해당 이름을 참조해 import된 뒤에 지역 선언하면 컴파일 에러)* → 헷갈리면 `pkg::이름`으로 명시 |
 
 ---
 
@@ -1488,7 +1503,7 @@ endmodule
 >   uart_tx.sv            (DUT)
 >   tb_uart_tx.sv         (import uart_pkg::*;)
 > ```
-> - 실행 : `vcs -sverilog -f filelist.f` (Vivado는 `xvlog`에 같은 순서로)
+> - 실행 : `vcs -sverilog -f filelist.f` (Vivado는 `xvlog --sv`에 같은 순서로)
 > - 순서를 거꾸로(`tb_uart_tx.sv` 먼저) 하면 → `Reference to 'transaction' before declaration` 오류 (Verilator 5.051 확인)
 >
 > **방식 ② UVM식 : package 파일 하나가 class 파일들을 `include`** ★ 실무에서 제일 많이 봄
@@ -1584,7 +1599,7 @@ endmodule
 > - 위 ② 예시처럼 package에서 한 번씩만 `include` 하면 guard 없어도 동작함 → **안전장치로 습관처럼 붙이는 것** (UVM 라이브러리 파일도 전부 `` `ifndef UVM_..._SVH `` 로 시작)
 > - 규칙
 >   - 매크로 이름은 **파일마다 겹치지 않게** → 보통 파일 이름을 대문자로 (`transaction.sv` → `TRANSACTION_SV`)
->   - `` `define`` 은 컴파일 전체에 남음 → 한 번 들어간 class 파일은 **다른 package에 또 `include` 해도 안 들어감** (어차피 다른 package에 넣으면 이름만 같은 **다른 타입**이 되므로 하면 안 되는 구조)
+>   - `` `define`` 은 **현재 컴파일 유닛** 전체에 남음 (MFCU 모드에서는 뒤에 컴파일되는 모든 파일까지 영향, SFCU 모드에서는 해당 파일만) → 한 번 들어간 class 파일은 **다른 package에 또 `include` 해도 안 들어감** (어차피 다른 package에 넣으면 이름만 같은 **다른 타입**이 되므로 하면 안 되는 구조)
 > - C 언어 헤더의 `#ifndef` / `#define` / `#endif` 와 같은 원리
 
 ---
@@ -1600,17 +1615,17 @@ endmodule
 | 위치 | 방법 | 권장 |
 |---|---|---|
 | **모듈 안** | `module tb; import pkg::*; …` → 그 모듈 안에서만 보임 | ✅ **권장** — 영향 범위가 그 모듈로 한정 |
-| 모듈 밖 | 파일 맨 위(`$unit`)에 `import pkg::*;` → 그 뒤에 컴파일되는 코드 전체에 보임 | 가능은 하지만 어디까지 영향 가는지 헷갈림 |
+| 모듈 밖 | 파일 맨 위(`$unit`)에 `import pkg::*;` → 현재 **컴파일 유닛** 내 뒤따르는 코드 전체에 보임 *(SFCU: 해당 파일만, MFCU: 이후 컴파일 파일까지)* | 가능은 하지만 어디까지 영향 가는지 헷갈림 |
 
 ### 6-2. package에 담을 수 있는 것 vs 없는 것
 
 | 담을 수 있는 것 ✅ | 담을 수 없는 것 ❌ |
 |---|---|
-| `parameter` / `localparam` (공용 상수) | `module` · `interface` · `program` **인스턴스** |
-| `typedef` (enum, struct …) | `initial` / `always` 블록 |
-| `function` / `task` | `assign` (연속 할당) |
+| `parameter` / `localparam` (공용 상수) | `module` · `interface` · `program` · `checker` **정의 및 인스턴스** |
+| `typedef` (enum, struct …) | `initial` / `always` / `final` 블록 |
+| `function` / `task` | `wire` 등 net 선언, `assign` (연속 할당) |
 | `class` | 다른 모듈 신호 **계층 참조** (`top.dut.sig` 같은 것) |
-| 다른 package `import` | — |
+| 다른 package `import` (재노출하려면 `export pkg::*;`) | — |
 
 | 주의 | 이유 |
 |---|---|
@@ -1633,10 +1648,10 @@ endmodule
 | 비교 | **explicit** (`import pkg::name;`) | **wildcard** (`import pkg::*;`) |
 |---|---|---|
 | **가져오는 시점** | import 하는 **즉시** 그 이름을 가져옴 | 미리 가져오지 않고 **그 이름이 실제로 쓰일 때** 가져옴 |
-| **같은 이름의 지역 선언** | 지역에 같은 이름을 선언하면 **에러** (충돌) | **지역 선언이 우선** → package 쪽 이름은 가려짐 |
+| **같은 이름의 지역 선언** | 지역에 같은 이름을 선언하면 **에러** (충돌) | **지역 선언이 우선** → package 쪽 이름은 가려짐 *(단, 먼저 참조해 import된 뒤에 지역 선언하면 에러)* |
 | **두 package에 같은 이름** | 두 package에서 같은 이름을 explicit import 하면 **에러** | 그 이름을 **안 쓰면 OK**, 쓰는 순간 **어느 쪽인지 모호 → 에러** |
 | **겹치면?** | 바로 에러 → 일찍 발견 | 지역 선언에 **조용히 가려질 수** 있음 → `pkg::이름`으로 명시해서 해결 |
-| **추천 용도** | 몇 개만 쓸 때, 이름 충돌을 확실히 막고 싶을 때 | UVM처럼 **많이 가져다 쓰는** package (`uvm_pkg::*`) |
+| **추천 용도** | 몇 개만 쓸 때, 이름 충돌을 확실히 막고 싶을 때 *(⚠️ `import pkg::state_e;`처럼 enum 타입만 explicit import하면 `IDLE` 등 **리터럴은 안 따라옴** → 리터럴도 따로 import하거나 `*` 사용)* | UVM처럼 **많이 가져다 쓰는** package (`uvm_pkg::*`). 참고: `pkg_b`가 `import pkg_a::*;`해도 `pkg_b` 사용자에게 자동 전달되지 않으며 `export pkg_a::*;` 필요 |
 
 ---
 
@@ -1649,15 +1664,15 @@ endmodule
 | 사라지는 시점 | 시뮬레이션 끝까지 유지 → **이전 호출 값이 남음** | 호출이 끝나면 **메모리에서 삭제** |
 | 동시 호출·재귀 | 변수 하나를 같이 써서 **값이 꼬임** | 호출마다 따로라서 **안전** |
 
-**지정 안 하고 선언하면? — 위치에 따라 다름 (직접 돌려서 확인)**
+**지정 안 하고 선언하면? — 위치에 따라 다름 (IEEE 1800-2017 §6.21)**
 
-| 선언 위치 | 기본값 | 같은 함수 3번 호출 (안에서 `c = 0; c++` 후 return) |
+| 선언 위치 | 기본값 | 같은 함수 3번 호출 (선언 초기화 `int c = 0; c++; return c;` 기준) |
 |---|---|---|
-| **module / package** 안의 function·task | **static** | `1 2 3` → 값이 남아서 누적 |
-| `function automatic` 으로 명시 | automatic | `1 1 1` |
+| **module / package** 안의 function·task | **static** | `static int c = 0;` → **`1 2 3`** (값이 남아서 누적)<br>⚠️ *주의1*: 본문에 실행문 `c = 0; c++;`을 쓰면 static이어도 매번 0이 되어 `1 1 1`이 됨<br>⚠️ *주의2*: static 함수 안에서 lifetime 키워드 없이 `int c = 0;`처럼 선언 초기화를 쓰면 **VCS/Questa/Xcelium에서 컴파일 에러** (반드시 `static int c = 0;` 또는 `automatic` 명시) |
+| `function automatic` 으로 명시 | automatic | `1 1 1` (호출마다 `c` 새로 생성·초기화) |
 | **class** 안의 method | **automatic** | `1 1 1` |
 
-> 메모의 "지정 안 하고 선언 시 automatic"은 **class method일 때만** 맞음. module·package 함수는 **static이 기본**이라서 package 함수에는 `automatic`을 붙여 쓰는 게 관례 (5번 예시의 `function automatic`).
+> 메모의 "지정 안 하고 선언 시 automatic"은 **class method일 때만** 맞음. module·package 함수는 **static이 기본**이라서 `function automatic`을 붙이거나, 선언부 자체를 **`package automatic uart_pkg;`** / **`module automatic m;`** 로 선언하는 것이 관례.
 
 **Q. 지역변수(automatic)는 메모리 어디에 잡히나?**
 
@@ -1675,9 +1690,9 @@ endmodule
 
 | 항목 | 내용 | 예 |
 |---|---|---|
-| **시간 단위 직접 지정** | Verilog는 `#10`처럼 숫자만 쓰고 단위는 `timescale`을 따름. SV는 **숫자에 단위를 붙일 수 있음** | `#10ns`, `#2.5us`, `#100ps` |
-| **step** | **정밀도(time precision) 1단위** | `1step` |
-| step 쓰임 | **clocking block**에서 많이 씀 → `input #1step` = clock edge **바로 직전 값**을 샘플 | 1110 스케줄링 · 4번 clocking block과 연결 |
+| **시간 단위 직접 지정** | Verilog는 `#10`처럼 숫자만 쓰고 파일 순서에 민감한 `` `timescale ``을 따름. SV는 **숫자에 단위 직접 지정** + 모듈/패키지 지역 `timeunit 1ns; timeprecision 1ps;` 지원 | `#10ns`, `#2.5us`, `#100ps` |
+| **step** | 전체 시뮬레이션의 **최소 정밀도(global time precision) 1단위** | `1step` |
+| step 쓰임 | **clocking block**에서 특수 의미로 쓰임 → `input #1step` = 단순 `t - 1ps`가 아니라 **Preponed 영역**(직전 time slot Postponed와 동일)에서 edge 바로 직전 값을 샘플 *(참고: `output #1step`은 문법 에러)* | 1110 스케줄링 · 4번 clocking block과 연결 |
 
 ---
 
@@ -1691,12 +1706,13 @@ endmodule
 | `'z` | 모든 비트 z | `zzzz_zzzz` |
 
 > 장점: **폭을 안 적어도** 변수 폭에 맞춰 채워짐 → parameter로 폭이 바뀌어도 코드를 안 고쳐도 됨. (Verilog에서는 `{WIDTH{1'b1}}`처럼 써야 했음)
+> ⚠️ 주의 : 폭 확장은 **context-determined 식**(대입, 폭이 정해진 피연산자와의 비교)에서만 동작함. 연결 `{a, '1}`이나 `$display("%b", '1)` 같은 **self-determined 식에서는 1비트(`1'b1`)**로 취급됨!
 
 **실무에서 쓰는 예**
 
 | 코드 | 쓰는 곳 | 설명 |
 |---|---|---|
-| `assign full = (q == '1);` | FIFO full, 카운터 최대값 검출 | q가 **모든 비트 1**(최대값)인지 비교 |
+| `assign max_cnt = (q == '1);` | 카운터 최대값 검출 / 모든 비트 1 검사 | `q`가 **모든 비트 1**(최대값)인지 비교 *(참고: 깊이 4 FIFO의 full은 보통 3bit 카운터 `cnt == 4`이므로 `q == '1`과 다름)* |
 | `if (!rst_n) q <= '0;` | 리셋 | 폭과 상관없이 0으로 초기화 |
 | `assign bus = oe ? data : 'z;` | 3상태(tri-state) 버스 | 출력 안 할 때 버스를 놓아줌 (high-Z) |
 | `mask = '1;` | 비트 마스크 | 전부 켠 마스크에서 시작 |
@@ -1712,7 +1728,7 @@ endmodule
 |---|---|---|
 | `` `SHOW(v) `` | `` $display(`"v = %0d`",v) `` | **`` `" ``** = 문자열 안에서도 인자 `v`를 치환 (stringify) |
 | `` `MSG(s) `` | ``$display(`"name is `\`"s`\`"`")`` | **`` `\`" ``** = 문자열 안에 **큰따옴표(`"`) 자체**를 넣음 |
-| `` `FF(n) `` | ``logic [3:0] n``_d, n``_q;`` | **` `` `** (백틱 2개) = 토큰 **이어 붙이기** → `n`이 `state`면 `state_d`, `state_q` |
+| `` `FF(n) `` | ``` logic [3:0] n``_d, n``_q; ``` | **` `` `** (백틱 2개) = 토큰 **이어 붙이기** → `n`이 `state`면 `state_d`, `state_q` |
 
 | 코드 | 매크로가 펼쳐진 모양 | 출력 (직접 돌려서 확인) |
 |---|---|---|
@@ -1730,7 +1746,7 @@ endmodule
 >
 > | 분야 | 사용 빈도 | 대표 예 |
 > |---|---|---|
-> | **UVM** | ★★★ 매일 씀 | `` `uvm_component_utils(driver) `` (factory 등록), `` `uvm_info / `uvm_error `` (로그 출력), `` `uvm_field_int(addr, UVM_ALL_ON) `` |
+> | **UVM** | ★★★ 매일 씀 | `` `uvm_component_utils(driver) `` (factory 등록), `` `uvm_info / `uvm_error `` (로그 출력), `` `uvm_field_int(addr, UVM_ALL_ON) `` *(단, 실무에서는 성능·디버깅 이유로 field 매크로 대신 수동 `do_copy`/`do_compare` 선호)* |
 > | **TB 공통** | ★★ | include guard (`` `ifndef ``), 로그·비교 매크로 (`` `CHECK(a, b) `` 같이 팀에서 만들어 씀), `` `ifdef `` 로 디버그 출력 켜고 끄기 |
 > | **RTL** | ★ 제한적 | `` `ifdef SIM `` / `` `ifdef FPGA `` 조건부 컴파일, assertion 매크로, 회사 공통 FF 매크로 |
 >
@@ -1738,7 +1754,7 @@ endmodule
 >   - **`` `" `` (stringify)** : UVM 매크로 내부. `` `uvm_field_int(addr, …) `` 가 출력할 때 `"addr"` 라는 **이름 문자열**을 만드는 데 사용 → 우리가 직접 쓸 일은 적고 **라이브러리 안**에 있음
 >   - **` `` ` (이어 붙이기)** : 신호/타입 이름 자동 생성. 일부 회사·오픈소스 RTL이 `` `FF(q, d, rst) `` 같은 FF 매크로로 `always_ff` 반복을 줄임
 >   - **`` `\`" ``** : 드묾
-> - RTL에서 덜 쓰는 이유 : 매크로는 **전역**(파일·모듈 구분 없음)이라 이름이 겹치면 다른 파일 동작까지 바뀜, 에러 위치가 펼쳐진 코드 기준이라 디버깅이 어려움
+> - RTL에서 덜 쓰는 이유 : 매크로는 **컴파일 유닛 전체**에 유효(모듈·패키지 scope 무시; MFCU 모드에서는 다른 파일까지 영향, 필요 시 `` `undef `` 로 해제)이라 이름 충돌 위험이 있고, 에러 위치가 펼쳐진 코드 기준이라 디버깅이 어려움
 > - 그래서 역할을 나눔
 >
 > | 하고 싶은 것 | 쓰는 것 |
@@ -1808,7 +1824,7 @@ endmodule
 > | `type_name()` / `get_type_name()` | `"base_driver"` 문자열 반환 → 로그·`print()` 에 class 이름이 찍히는 이유 |
 >
 > - 매크로 없이 이 5줄을 직접 써도 동작은 같음 → 매크로는 **class마다 반복되는 등록 코드를 한 줄로 줄인 것**
-> - `uvm_object_utils` 도 같은 구조 (`uvm_component_registry` → `uvm_object_registry` 로만 바뀜)
+> - `uvm_object_utils` 도 유사한 구조이지만 `uvm_object_registry`를 쓰고, 추가로 `clone()`이 내부적으로 부르는 `virtual function uvm_object create(string name="");` 까지 함께 생성함 (`uvm_component_utils`는 `parent` 인자가 필요해 이 `create()`를 만들지 않음)
 > - 파라미터화 class 용 `uvm_component_param_utils(T)` 는 ③(이름 문자열)이 없음 → `#(T)` 마다 이름이 달라져서 **이름으로 factory 조회 불가**, 타입으로만 가능
 
 ---
@@ -1841,7 +1857,7 @@ endmodule
 > |---|---|---|
 > | `` `" `` | 문자열 시작/끝 + 안의 인자 치환 | `` `"T`" `` → `"state"` |
 > | `` `\`" `` | 문자열 안에 `"` 글자 자체 넣기 | `` `"`\`"T`\`"`" `` → `"\"state\""` (출력: `"state"`) |
-> | ` `` ` | 토큰 이어 붙이기 | ``T``_q`` → `state_q` |
+> | ` `` ` | 토큰 이어 붙이기 | ``` T``_q ``` → `state_q` |
 
 ---
 
@@ -1850,7 +1866,7 @@ endmodule
 | 항목 | 내용 |
 |---|---|
 | **`local`** | 그 **class 안에서만** 사용 가능 |
-| class 밖에서는? | 변수에 직접 접근 ❌, 대신 **method(function, task)는 사용 가능** → method를 통해서만 값을 읽고 바꿈 |
+| class 밖에서는? | 변수에 직접 접근 ❌, 대신 **public method(function, task)를 통해서만** 값을 읽고 바꿈 *(method 자체도 `local`/`protected` 지정 가능. 참고: `local`은 인스턴스 단위가 아니라 **클래스 단위**라 같은 클래스의 다른 객체 `local` 멤버에는 접근 가능)* |
 | 사용 목적 | class 밖에서 **멤버 변수를 함부로 바꾸지 못하게** |
 
 ```systemverilog
@@ -1949,7 +1965,7 @@ endmodule
 > **Q. 자식 class 생성자는 부모 생성자와 인자가 같아야 하나?**
 > **A. 아니다. 자식 `new` 인자는 자유.** 단, **`super.new(...)` 를 부모가 요구하는 인자에 맞춰 첫 줄에서 불러야** 함
 > - 위 예시는 자식도 `new(int id, int len)` 로 같게 썼지만, 그건 **편해서** 그런 것이지 규칙이 아님
-> - 생성자는 `virtual` 이 아님 → override 규칙(인자 똑같이)이 적용되지 않음. 반대로 **`virtual` method(`print`)는 부모와 인자·리턴 타입이 같아야** 함
+> - 생성자는 `virtual` 이 아님 → override 규칙이 적용되지 않음. 반대로 **`virtual` method(`print`)는 부모와 인자 개수·타입·방향·인자 이름·기본값 유무가 모두 같아야** 함 *(단, 반환 타입이 class 핸들이면 자식 타입을 반환하는 공변(covariant) 반환은 허용)*
 >
 > | 경우 (부모 = `new(int id, int len)`) | 코드 | 결과 (Verilator 5.051) |
 > |---|---|---|
@@ -1960,7 +1976,7 @@ endmodule
 > | `super.new` 를 **둘째 줄 이후**에 | `$display("before"); super.new(id, 10);` | ❌ `'super.new' not first statement in new function` |
 >
 > - 왜 안 부르면 에러? : 자식 `new` 에 `super.new` 가 없거나, 자식에 `new` 가 아예 없으면 컴파일러가 **`super.new()` (인자 없이)를 자동으로 넣음** → 부모는 인자 2개를 요구하니 에러
-> - 왜 첫 줄? : 부모 쪽 멤버가 먼저 만들어져야 자식이 그걸 쓸 수 있음 (집 기초 → 그 위에 층)
+> - 왜 첫 줄? : 부모 쪽 멤버가 먼저 만들어져야 자식이 그걸 쓸 수 있음 (집 기초 → 그 위에 층). *(참고: `super.new` 앞에 지역 변수 선언은 가능하지만 실행문은 불가)*
 > - 자동 호출이 통하는 경우 : **부모 인자에 기본값**이 있으면 `super.new()` 로도 OK
 >
 > ```systemverilog
@@ -1968,7 +1984,7 @@ endmodule
 >     function new(int id = 1, int len = 2); ... endfunction   // 기본값
 > endclass
 > class c5 extends packet; endclass      // new 없음 → super.new() 자동 → id=1 len=2 ✅
-> class c6 extends packet(3, 5); endclass // extends 에 인자 직접 → id=3 len=5 ✅ (잘 안 쓰는 문법)
+> class c6 extends packet(3, 5); endclass // extends 에 인자 직접 → id=3 len=5 ✅ (이 경우 c6::new 안에서 super.new()를 다시 부르면 컴파일 에러)
 > ```
 >
 > - **UVM에서는 사실상 같게 씀** : factory가 `type_id::create("drv", this)` → 내부에서 **`new(name, parent)` 로 호출**하기 때문
@@ -1985,7 +2001,7 @@ endmodule
 ---
 
 > **Q. UVM 생성자에서 `uvm_component parent = null` 처럼 null을 주는 이유는?**
-> **A. `= null` 은 "parent를 안 넘기면 null로 하겠다"는 **기본값**. UVM은 parent가 null이면 **맨 꼭대기(`uvm_top`, root)** 에 붙임**
+> **A.** `= null` 은 "parent를 안 넘기면 null로 하겠다"는 **기본값**. UVM은 parent가 null이면 **맨 꼭대기(`uvm_top`, root)** 에 붙임
 > ```systemverilog
 > function new(string name = "my_agent", uvm_component parent = null);
 >     super.new(name, parent);
@@ -2006,7 +2022,7 @@ endmodule
 > // uvm_root.svh 의 run_test 안
 > $cast(uvm_test_top, factory.create_component_by_name(test_name, "", "uvm_test_top", null));
 > ```
-> - 즉 test = **부모가 없는 유일한 컴포넌트** → 그래서 test 템플릿에 `parent = null` 이 자주 보임
+> - 즉 `uvm_test_top`의 실제 부모는 **`uvm_top` (`uvm_root`)** 이고, `uvm_top` 자신이 부모가 없는 유일한 루트 컴포넌트. `run_test()`가 `null`을 넘겨 `uvm_top` 바로 아래에 붙이므로 test 템플릿에 `parent = null`이 자주 보임
 >
 > **확인** (Verilator 5.051 + Accellera UVM 원본, test 에서 `config_db::set(this, "*", "cfg", 7)` 후 agent 2개 생성)
 >
@@ -2019,7 +2035,7 @@ endmodule
 > - a2는 test 아래가 아니라 **root 바로 아래**로 떨어짐 → 경로가 `uvm_test_top.*` 이 아니라서 test가 내려준 설정을 **못 받음**
 > - 정리
 >   - `= null` 은 **"생략 가능하게" 하는 관례**일 뿐. factory(`type_id::create`)는 항상 name·parent를 **둘 다** 넘기므로 기본값이 없어도 동작함 (기본값 없는 test로도 `run_test` 정상 동작 확인)
->   - null 을 진짜로 쓰는 건 **test(최상위)** 뿐
+>   - 사용자 코드에서 `parent = null`을 진짜로 넘기는 건 **최상위 test** 생성(`run_test` 내부)뿐
 >   - env·agent·driver 등은 반드시 **`create("이름", this)`** → 부모를 안 넘기면 트리가 깨짐
 
 ---
@@ -2033,10 +2049,11 @@ endmodule
 |---|---|---|
 | 개수 | **객체마다** 하나씩 | **class 전체에 하나** (모든 객체가 공유) |
 | 생기는 시점 | `new()` 할 때 | 시뮬레이션 시작 전 → **객체 없이도 있음** |
-| 접근 | `p1.id` | `Paket::count` (객체 없이) 또는 `p1.count` (같은 변수) |
-| static method | — | `static function get_count()` → **static 멤버만** 쓸 수 있음 (특정 객체가 없으니 `this`도 없음) |
+| 접근 | `p1.id` | `Paket::count` (객체 없이, *exam_05 원본 철자 `Paket`*) 또는 `p1.count` (같은 변수) |
+| static method | — | `static function int get_count()` → **static 멤버만** 쓸 수 있음 (특정 객체가 없으니 `this`도 없고 **`virtual` 불가**). *(⚠️ 반환 타입 생략 시 1비트 `logic`이 되므로 `int` 명시 필수!)* |
 
 > ⚠️ 7번의 static(수명: 호출이 끝나도 값 유지)과 이름은 같지만 **다른 이야기**. 여기 static은 "class에 하나, 모두가 공유"라는 뜻.
+> - **구분 주의 (`static function` vs `function static`)** : `static function` = 클래스 공유 메서드(지역변수는 기본 `automatic`), `function static` = 일반 인스턴스 메서드이지만 내부 지역변수의 수명이 `static`.
 
 **exam_05 실행 결과 해석** (서버 예제 `~/center/Ahnsung/example/4_example/exam_05.sv`, verilator로 직접 돌려서 확인)
 
@@ -2076,8 +2093,8 @@ endmodule
 
 | 왜 쓰나 | 주의할 점 |
 |---|---|
-| class 선언부가 짧아져서 **어떤 method가 있는지 한눈에** 보임 (C++의 헤더/구현 분리와 비슷) | 밖에서 정의할 때 **인자 목록이 원형과 같아야** 함 |
-| 긴 method 코드를 class 밖으로 분리 | 반환 타입이 class 안의 타입이면 그것도 `Packet::size_e`처럼 써야 함 |
+| class 선언부가 짧아져서 **어떤 method가 있는지 한눈에** 보임 (C++의 헤더/구현 분리와 비슷) | 밖에서 정의할 때 **인자 목록·방향·이름이 원형과 같아야** 하며, 같은 scope 안에 정의해야 함 |
+| 긴 method 코드를 class 밖으로 분리 | 반환 타입이 class 안의 타입이면 `Packet::size_e`로 표기, **`virtual`/`static`/`local`/`protected`는 외부 정의에 반복 금지**, 파라미터 클래스는 `Stack#(T)::method` 형태 |
 
 **exam_06 실행 결과 해석** (verilator로 직접 확인)
 
@@ -2121,15 +2138,15 @@ class Stack #(type T = int, int DEPTH = 4);   // T : 타입 파라미터, DEPTH 
 |---|---|
 | `local T items[$];` | 내부 queue를 `local`로 숨김 → push/pop method로만 조작 (11번 은닉화) |
 | `void'(s_int.push(10));` | function **반환값을 버린다**고 명시 (안 쓰면 경고가 나올 수 있음) |
-| `Stack#()::made` | 파라미터 조합까지 붙여서 static 멤버 접근 (14번) |
+| `Stack#()::made` | 파라미터 조합까지 붙여서 static 멤버 접근 (14번). *(⚠️ `#()`를 빼고 `Stack::made`로 쓰면 기본 파라미터를 의미하지 않고 컴파일 에러 — IEEE 1800 §8.25.1)* |
 
 > ⚠️ 검토 메모: 예제의 `pop()`은 비어 있는지 확인하지 않음 → 빈 스택에서 pop 하면 queue가 경고를 내고 기본값(0, "")을 돌려줌. 실제로 쓰려면 `if (items.size() == 0)` 검사를 넣는 게 안전.
 
 ---
 
-# 1119 (목) — 2-state vs 4-state · casting · typedef · enum · 다형성 · 추상 class · UVM 개요
+# 1119 (목) — 2-state vs 4-state · casting · typedef · enum · 다형성 · 추상 class
 
-> **핵심 한 줄** : 설계(RTL)는 **4-state(`logic`)**로 써서 X/Z를 보이게 하고, 2-state로 옮기기 전엔 **`$isunknown()`**으로 X를 검사한다. casting은 **값은 그대로 두고 해석(타입·폭·부호)만 바꾸는 static cast**와 **실행 중에 검사하는 `$cast`**로 나뉜다. 상태값은 **`typedef enum`**으로 만들어 파형·출력에서 **이름**으로 보이게 한다. (5장) **다형성** = 상속 + virtual + 부모 핸들 → 부모 핸들로 불러도 **실제 객체**의 method가 실행되고, 부모 → 자식 핸들은 **`$cast`로만**(실제 객체가 맞을 때만) 바꿀 수 있다. **추상 class**는 규격(약속)만 정하고 자식이 구현한다. **UVM**은 이 구조를 표준 라이브러리로 만든 것 — **컴포넌트(구조)**와 **시퀀스(자극)**가 분리되어 있다.
+> **핵심 한 줄** : 설계(RTL)는 **4-state(`logic`)**로 써서 X/Z를 보이게 하고, 2-state로 옮기기 전엔 **`$isunknown()`**으로 X를 검사한다. casting은 **값은 그대로 두고 해석(타입·폭·부호)만 바꾸는 static cast**와 **실행 중에 검사하는 `$cast`**로 나뉜다. 상태값은 **`typedef enum`**으로 만들어 파형·출력에서 **이름**으로 보이게 한다. (5장) **다형성** = 상속 + virtual + 부모 핸들 → 부모 핸들로 불러도 **실제 객체**의 method가 실행되고, 부모 → 자식 핸들은 **`$cast`로만**(실제 객체가 맞을 때만) 바꿀 수 있다. **추상 class**는 규격(약속)만 정하고 자식이 구현한다. *(UVM 개요 및 `do_compare` 예제는 [uvm.md](uvm.md)로 분리)*
 
 | # | 목차 |
 |---|------|
@@ -2147,6 +2164,7 @@ class Stack #(type T = int, int DEPTH = 4);   // T : 타입 파라미터, DEPTH 
 | 12 | (5장) `super` — 부모 method·생성자 부르기 |
 | 13 | 다형성 · upcasting vs downcasting |
 | 14 | virtual function |
+| *(15)* | *(UVM 개요·`do_compare` → [uvm.md](uvm.md)로 분리)* |
 | 16 | 추상 class — `virtual class` · `pure virtual` |
 
 > 이 날 예시 코드의 출력은 전부 **서버 VCS (W-2024.09)**로 직접 돌려서 확인한 값.
@@ -2157,9 +2175,9 @@ class Stack #(type T = int, int DEPTH = 4);   // T : 타입 파라미터, DEPTH 
 
 | 구분 | 타입 | 폭 | 부호 기본값 | 가질 수 있는 값 |
 |---|---|---|---|---|
-| **4-state** | `logic` (= `reg`) | 지정 | unsigned | **0, 1, X, Z** |
+| **4-state** | `logic` (= `reg`) | 1비트(기본) 또는 `[N-1:0]` 지정 | unsigned | **0, 1, X, Z** |
 | | `integer` | 32 | signed | 0, 1, X, Z |
-| **2-state** | `bit` | 지정 | unsigned | **0, 1만** |
+| **2-state** | `bit` | 1비트(기본) 또는 `[N-1:0]` 지정 | unsigned | **0, 1만** |
 | | `byte` | 8 | signed | 0, 1 |
 | | `shortint` | 16 | signed | 0, 1 |
 | | `int` | 32 | signed | 0, 1 |
@@ -2169,7 +2187,7 @@ class Stack #(type T = int, int DEPTH = 4);   // T : 타입 파라미터, DEPTH 
 
 | 규칙 | 이유 |
 |---|---|
-| **설계(RTL)할 때는 2-state를 쓰지 마라** | 2-state는 X/Z를 **0으로 바꿔버림** → 리셋 안 된 레지스터, 신호 충돌(X), 연결 안 된 선(Z)이 **시뮬레이션에서 안 보임** → 버그가 숨는다 |
+| **설계(RTL) 신호·레지스터·포트에는 2-state를 쓰지 마라** | 2-state는 X/Z를 **0으로 바꿔버림** → 리셋 안 된 레지스터, 신호 충돌(X), 연결 안 된 선(Z)이 **시뮬레이션에서 안 보임** → 버그가 숨는다 *(단, `for (int i = 0; ...)` 루프 인덱스·`parameter`/`localparam`은 `int` 사용 OK)* |
 | TB에서는 2-state 써도 됨 | 반복문 카운터, 점수 계산처럼 X가 나올 일 없는 값은 `int`가 편하고 시뮬레이션도 빠름 |
 
 ---
@@ -2207,9 +2225,9 @@ else
 | # | 종류 | 모양 | 예 | 결과 (VCS 확인) |
 |---|---|---|---|---|
 | 1 | **타입** cast | `타입'(값)` | `int'(3.7)` | `4` (실수 → 정수, 반올림) |
-| 2 | **크기(폭)** cast | `폭'(값)` | `4'(8'hAB)` | `b` (윗비트 잘림) / `16'(8'hF0)` → `00f0` (0으로 확장) |
+| 2 | **크기(폭)** cast | `폭'(값)` | `4'(8'hAB)` | `b` (윗비트 잘림) / `16'(8'hF0)` → `00f0` *(피연산자 부호 기준: unsigned는 0 확장, signed는 부호 확장)* |
 | 3 | **부호** cast | `signed'(값)` / `unsigned'(값)` | `signed'(8'hF0)` | `-16` (비트는 그대로, 해석만 signed) |
-| 4 | **const** cast | `const'(값)` | `const'(x)` | 그 값을 상수로 취급 (거의 안 씀) |
+| 4 | **const** cast | `const'(값)` | `const'(x)` | 현재 실행 시점의 값을 평가해 `const` 변수 스냅샷으로 취급 *(elaboration 상수/`parameter` 용도 ❌ — 주로 SVA에서 Preponed 샘플 대신 루프 인덱스 등 현재 값 전달용)* |
 
 > ⚠️ 메모의 "실행 중에 값이 대상 타입에 맞는지 검사하고 할당"은 위 4가지가 아니라 **`$cast`(6번)**의 설명. static cast는 **검사하지 않는다**.
 
@@ -2229,13 +2247,13 @@ else
 |---|---|---|---|
 | `a` (unsigned) | `1111_0000` | **240** | 그대로 읽음 |
 | `signed'(a)` | `1111_0000` (그대로) | **-16** | 같은 비트를 2의 보수로 읽음 |
-| `-a` | `0001_0000` (**바뀜**) | 16 | 2의 보수를 **계산**한 새 값 |
+| `-a` (8비트 문맥) | `0001_0000` (**바뀜**) | 16 | 2의 보수를 **계산**한 새 값 *(⚠️ `int x = -a;`처럼 넓은 문맥에서는 unsigned `a`가 먼저 `32'h0000_00F0`로 0확장된 뒤 부정되어 `-240`이 됨!)* |
 
 **언제 casting이 필요한가 — 데이터가 원래 부호 있는 값일 때 (VCS 확인)**
 
-| 상황 | unsigned 그대로 | `signed'()` 사용 |
+| 상황 | unsigned 그대로 | `signed'()` 사용 *(⚠️ 비교 시 **양쪽 모두** signed여야 함!)* |
 |---|---|---|
-| **비교** `a < 8'h10` | `240 < 16` → **0** (틀림) | `-16 < 16` → **1** (맞음) |
+| **비교** `a` vs `8'h10` | `a < 8'h10` → `240 < 16` → **0** (틀림) | **`signed'(a) < 8'sh10`** *(또는 `signed'(8'h10)`)* → `-16 < 16` → **1** (맞음)<br>⚠️ `signed'(a) < 8'h10`처럼 한쪽만 unsigned이면 IEEE 1800 규칙상 **전체가 unsigned**로 계산되어 여전히 `0`! |
 | **폭 넓히기** 8 → 16비트 | `00f0` (0으로 채움 → 240) | `fff0` (**부호 확장** → -16 유지) |
 | **산술 시프트** `>>>` | 0으로 채움 | 부호 비트로 채움 |
 
@@ -2253,7 +2271,7 @@ else
 
 > 메모: "address bit를 쪼개고 묶고도 가능 → 예시 필요"
 
-`struct packed`는 필드들이 **한 줄로 붙은 비트 묶음**이라서, 같은 폭의 벡터와 casting으로 **바로 바꿀 수 있다**.
+`struct packed`는 필드들이 **한 줄로 붙은 integral 비트 묶음**이라서, 같은 폭의 벡터와 바로 대입(`af = addr; addr = af;`)하거나 casting으로 의도를 명확히 표현해 바꿀 수 있다.
 
 ```systemverilog
 typedef struct packed {
@@ -2300,7 +2318,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 
 > **UVM에서 `$cast` 쓰는 예제** (추가)
 > - 공통 이유 : UVM 함수는 **어떤 class가 올지 모르니** 부모 타입(`uvm_object`, `uvm_component`)으로 **돌려줌** → 내 class 멤버를 쓰려면 **downcasting**
-> - `do_compare` 예제는 15번에 있음. 여기서는 그 외 자주 나오는 4곳
+> - `do_compare` 예제는 [uvm.md](uvm.md) 1119 15번에 있음. 여기서는 그 외 자주 나오는 4곳
 >
 > ```systemverilog
 > class bus_item extends uvm_sequence_item;
@@ -2311,7 +2329,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 >     // ① do_copy : copy()/clone() 이 부르는 함수. 인자가 uvm_object 로 들어옴
 >     virtual function void do_copy(uvm_object rhs);
 >         bus_item rhs_;
->         if (!$cast(rhs_, rhs)) `uvm_fatal("COPY", "rhs is not a bus_item")
+>         if (rhs == null || !$cast(rhs_, rhs)) `uvm_fatal("COPY", "rhs is null or not a bus_item")
 >         super.do_copy(rhs);
 >         addr = rhs_.addr;  data = rhs_.data;
 >     endfunction
@@ -2351,7 +2369,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 > - 실무에서 제일 자주 보는 곳 = **② clone (monitor)**
 >   - monitor가 같은 `tr` 객체를 계속 재사용하면서 `ap.write(tr)` 하면, scoreboard가 받은 핸들도 **같은 객체** → 다음 샘플에서 값이 바뀌어 버림 (1110 transaction 공유 Q&A)
 >   - 그래서 `$cast(tr_copy, tr.clone()); ap.write(tr_copy);` 로 **복사본**을 보냄
-> - `$cast` 는 **함수 모양 + 결과 확인** (`if (!$cast(...)) uvm_fatal/uvm_error`) 으로 쓰는 게 규칙 (14번)
+> - `$cast` 는 **함수 모양 + 결과 확인** (``if (!$cast(...)) `uvm_fatal / `uvm_error``) 으로 쓰는 게 규칙 (14번). ⚠️ 특히 **`$cast(derived, null)`은 항상 성공(1)을 반환**해 `derived`가 `null`이 되므로, `null`이 올 수 있는 곳(`do_copy`/`do_compare` 등)은 반드시 `rhs == null`을 먼저 체크해야 함!
 
 ---
 
@@ -2360,8 +2378,9 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 | 항목 | 내용 |
 |---|---|
 | 의미 | 변수 값을 **상수로 고정** → 이후 변경 불가 |
-| 초기화 | **선언할 때 한 번만** (`const int MAXV = 10;`) |
+| 초기화 | **전역/지역 `const`**: 선언할 때 한 번만 (`const int MAXV = 10;`)<br>**class 인스턴스 `const`**: 선언 시 초기값 없이 `const int ID;` → **`new()` 안에서 한 번만** 대입 가능 (객체마다 고유 ID 부여) |
 | 바꾸려 하면 | `MAXV = 3;` → **컴파일 에러** |
+| `const ref` (실무 TB) | `function void check(const ref byte pkt[]);` — 큰 배열·구조체를 **복사 없이** 읽기 전용으로 전달 |
 | `parameter`와 차이 | `parameter`는 컴파일(elaboration) 때 정해지는 상수 → 배열 크기·폭에 쓸 수 있음. `const`는 **변수**라서 실행 중 값으로 초기화할 수 있지만 폭 지정 등에는 못 씀 |
 
 ---
@@ -2390,6 +2409,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 |---|---|
 | 타입 이름 끝에 **`_t`** (enum은 `_e`, struct는 `_s`도 많이 씀 — exam_06의 `kind_e`, `size_e`) | 정의와 사용이 **다른 파일**에 있는 경우가 많음 → 이름만 보고 **타입인지** 알 수 있어야 읽기 쉬움 |
 | **package**에 선언 | `typedef enum`, `typedef struct`를 package에 모아두고 RTL·TB가 같이 `import` (1118 6번) |
+| **전방 선언** (forward typedef) | 두 class가 서로를 참조할 때 먼저 `typedef class B;`로 이름만 알려 주어 컴파일 순서 문제 해결 |
 
 ---
 
@@ -2411,7 +2431,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 |---|---|---|---|
 | 1 | **base type을 생략하면 `int`** (32비트 2-state) | `enum {IDLE, RUN}` | 폭·4-state가 필요하면 **base type을 명시** → `typedef enum logic [1:0] {…} state_e;` |
 | 2 | **라벨 범위 자동 생성** | `typedef enum logic [3:0] {DATA[4]} data_e;` | `DATA0, DATA1, DATA2, DATA3` (= 0~3) 생성. `DATA[1:3]`이면 `DATA1~DATA3` |
-| 3 | **값을 안 쓰면 순서대로** | `enum {b0 = 1'b0, b1, b2}` | 0, 1, 2 — 첫 라벨은 0부터, 다음은 **앞 값 + 1** |
+| 3 | **값을 안 쓰면 순서대로** | `enum {b0 = 0, b1, b2}` *(sized literal은 base type 폭과 일치해야 함: `enum logic [1:0] {b0 = 2'b00, b1, b2}`)* | 0, 1, 2 — 첫 라벨은 0부터, 다음은 **앞 값 + 1** *(⚠️ 기본 `int`(32bit) enum에 `1'b0`처럼 폭이 다른 sized literal을 쓰면 IEEE 1800 §6.19 컴파일 에러!)* |
 | 3' | 중간에 값을 주면 거기서 이어서 +1 | `enum {A = 1, B, C = 5, D}` | `A=1, B=2, C=5, D=6` (VCS 확인) |
 
 > 메모 2번의 "팩으로도 가능" → packed 배열이 아니라 **`이름[개수]`로 라벨을 여러 개 자동 생성**하는 문법. (VCS 확인 : `DATA2 = 2`, `first = DATA0`, `last = DATA3`, `num = 4`)
@@ -2453,18 +2473,19 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 
 ## 11. enum method
 
-> 메모의 빈 표 채움. 예 : `typedef enum logic [1:0] {IDLE, READ, WRITE} state_e;` (출력은 VCS 확인)
+> 메모의 빈 표 채움. 예 : `typedef enum logic [1:0] {IDLE, READ, WRITE} state_e; state_e st;` (출력은 VCS 확인)
+> ⚠️ enum method는 **리터럴(`WRITE.next()`, `READ.name()`)에 직접 호출하면 컴파일 에러**! 반드시 **enum 변수(`st.next()`, `st.name()`)** 에 호출해야 한다. 또한 `st.next()`는 `st`를 직접 바꾸지 않으므로 **`st = st.next();`** 로 대입해야 함.
 
-| method | 설명 | 예 → 결과 |
+| method | 설명 | 예 (`state_e st`) → 결과 |
 |---|---|---|
 | `first()` | **첫 번째** 라벨 | `st.first()` → `IDLE` |
 | `last()` | **마지막** 라벨 | `st.last()` → `WRITE` |
-| `next(N)` | **N칸 다음** 라벨 (생략 시 1). 끝에서 넘어가면 **처음으로 돌아감** | `WRITE.next()` → `IDLE`, `READ.next(2)` → `IDLE` |
-| `prev(N)` | **N칸 이전** 라벨 (생략 시 1). 처음에서 넘어가면 **마지막으로** | `IDLE.prev()` → `WRITE` |
+| `next(N)` | **N칸 다음** 라벨 (생략 시 1). 끝에서 넘어가면 **처음으로 돌아감** | `st = WRITE; st.next()` → `IDLE`, `st = READ; st.next(2)` → `IDLE` |
+| `prev(N)` | **N칸 이전** 라벨 (생략 시 1). 처음에서 넘어가면 **마지막으로** | `st = IDLE; st.prev()` → `WRITE` |
 | `num()` | 라벨 **개수** | `st.num()` → `3` |
-| `name()` | 현재 값의 **이름 문자열**. 없는 값이면 빈 문자열 | `READ.name()` → `"READ"` |
+| `name()` | 현재 값의 **이름 문자열**. 없는 값이면 빈 문자열 | `st = READ; st.name()` → `"READ"` |
 
-> `next()`·`prev()`는 **값 +1이 아니라 선언 순서**를 따른다 (`A=1, B=2, C=5`에서 `B.next()`는 3이 아니라 `C`).
+> `next()`·`prev()`는 **값 +1이 아니라 선언 순서**를 따른다 (`A=1, B=2, C=5`에서 `st = B; st.next()`는 3이 아니라 `C`).
 > `.name()`은 `$display("%s", st.name())`처럼 TB 로그에서 상태를 사람이 읽기 좋게 찍을 때 많이 쓴다.
 
 ---
@@ -2475,7 +2496,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 |---|---|
 | **재정의한 method 안에서 `super.메서드()`** | 부모 버전을 **같이 실행** (부모 동작 + 자식에서 추가) |
 | **자식 생성자에서는 `super.new()`가 맨 처음** | 부모 쪽 멤버부터 초기화해야 하므로 **첫 줄**이어야 함. 생략하면 인자 없는 `super.new()`가 자동 호출 → 부모 `new`가 인자를 받으면 **에러** |
-| UVM에서 | `build_phase`, `run_phase` 등을 재정의할 때 첫 줄에 `super.build_phase(phase);` 를 부르는 이유가 이것 |
+| UVM에서 | `build_phase`, `connect_phase`, `do_copy` 등을 재정의할 때 첫 줄에 `super.build_phase(phase);` 를 부르는 이유가 이것 *(⚠️ `run_phase`는 부모에 `forever` 루프가 있으면 영원히 멈출 수 있으므로 습관적으로 첫 줄에 `super.run_phase(phase)`를 부르지 말 것!)* |
 
 > 메모: "super → 부모 객체를 뜻함"
 > → **정정** : 부모 객체가 **따로 있는 게 아니다**. `new()`로 만든 객체는 **하나**이고, `super`는 "이 객체 안에서 **부모 class에게 물려받은 부분**(멤버·method)"을 가리킨다.
@@ -2508,7 +2529,7 @@ addr = 16'(af);           // 묶기   : 필드 → 16비트 (a3c5)
 ### 13-2. 예시 — 다형성 · virtual · downcasting (VCS로 직접 확인)
 
 ```systemverilog
-virtual class shape;                          // 추상 class (14번)
+virtual class shape;                          // 추상 class (16번)
     string name;
     function new(string name); this.name = name; endfunction
     pure virtual function real area();        // 약속만 (본문 없음)
@@ -2619,7 +2640,7 @@ endmodule
 >
 > - 차이는 **부모 핸들로 부를 때(`p.hi()` vs `p.vhi()`)만** 나타남
 > - 그런데도 재정의할 method는 **습관적으로 virtual** 로 둠 : UVM처럼 라이브러리가 **부모 핸들**로 내 코드를 부르는 구조에서는 virtual이 아니면 내 재정의가 **아예 실행 안 됨**
->   - 예 : UVM이 `comp.build_phase(phase)` 를 `uvm_component` 핸들로 부름 → `build_phase` 가 virtual 이라서 내 driver 의 `build_phase` 가 실행됨 (1120 8번 Q)
+>   - 예 : UVM이 `comp.build_phase(phase)` 를 `uvm_component` 핸들로 부름 → `build_phase` 가 virtual 이라서 내 driver 의 `build_phase` 가 실행됨 (uvm.md 1120 8번 Q)
 > - 정리 : **`super` = "부모 것도 같이"**, **`virtual` = "부모 핸들로 불러도 내 것이"** → 서로 다른 일
 
 ---
@@ -2648,12 +2669,13 @@ endmodule
 | `uvm_sequence_item` | 추상이 **아님** (일반 class) — 그래도 보통 상속해서 내 item을 만든다 |
 
 > 그래서 UVM에서는 `uvm_component`를 바로 `new` 하지 않고, **상속해서 `my_driver`, `my_monitor`**를 만든다.
+> *(참고: SV는 단일 상속만 지원하지만, 다중 규격 상속이 필요할 때는 `pure virtual` 메서드만 담는 **`interface class`** 를 `class MyCls implements I1, I2;` 형태로 구현할 수 있다 — IEEE 1800 §8.26.)*
 
 ---
 
-# 1120 (금) — struct · union · packed vs unpacked array · UVM phase · sequence-driver handshake · factory
+# 1120 (금) — struct · union · packed vs unpacked array
 
-> **핵심 한 줄** : **struct**는 멤버를 **나란히 묶고**, **union**은 같은 비트를 **여러 이름으로 겹쳐 본다**. tagged union은 지금 어떤 멤버가 들어있는지 **tag로 기억**해서 잘못 읽으면 에러를 낸다. **packed** 배열은 **한 덩어리 벡터**(통째로 연산·부분 선택), **unpacked** 배열은 **원소가 따로**(메모리). 합성은 **고정 크기 배열만** 되고, 동적 배열·연관 배열·queue는 검증(TB) 전용이다. UVM은 **phase**(build → connect → end_of_elaboration → run → report)로 진행되고, run_phase는 **objection**이 다 내려가면 끝난다. sequence와 driver는 `start_item`/`finish_item` ↔ `get_next_item`/`item_done`으로 **handshake** 하며, 부품·item은 `new` 대신 **factory(`type_id::create`)**로 만들어 override 할 수 있게 한다.
+> **핵심 한 줄** : **struct**는 멤버를 **나란히 묶고**, **union**은 같은 비트를 **여러 이름으로 겹쳐 본다**. tagged union은 지금 어떤 멤버가 들어있는지 **tag로 기억**해서 잘못 읽으면 에러를 낸다. **packed** 배열은 **한 덩어리 벡터**(통째로 연산·부분 선택), **unpacked** 배열은 **원소가 따로**(메모리). 합성은 **고정 크기 배열만** 되고, 동적 배열·연관 배열·queue는 검증(TB) 전용이다. *(UVM phase · sequence-driver handshake · factory는 [uvm.md](uvm.md)로 분리)*
 
 | # | 목차 |
 |---|------|
@@ -2674,7 +2696,7 @@ endmodule
 | 비교 | **struct** | **union** |
 |---|---|---|
 | 개념 | 멤버들을 **나란히 붙여** 하나로 묶음 | 멤버들이 **같은 비트를 공유** (겹쳐 놓음) |
-| 전체 크기 | 멤버 폭의 **합** | 가장 큰 멤버 폭 (**packed union은 멤버 폭이 모두 같아야 함**) |
+| 전체 크기 | 멤버 폭의 **합** | 가장 큰 멤버 폭 (**일반 `union packed`는 멤버 폭이 모두 같아야 함** — 예외: `union tagged packed` 및 IEEE 1800-2023 `union soft packed`) |
 | 한 멤버를 바꾸면 | 그 멤버만 바뀜 | **다른 멤버로 읽어도 바뀐 값이 보임** (같은 비트니까) |
 | 쓰는 목적 | 관련 신호를 이름으로 묶기 (패킷 헤더, 레지스터 필드) | **같은 데이터를 여러 모양으로 보고 싶을 때** (32비트 통째로 / 바이트별 / 필드별) |
 
@@ -2762,9 +2784,9 @@ y = x.Imm;               // ❌ 실행 중 에러 (tag 가 Reg 인데 Imm 으로
 | 차원 위치 | 이름 **뒤** : `logic [7:0] mem [0:3]` | 이름 **앞** : `logic [3:0][7:0] w` |
 | 구조 | **원소가 따로따로** 있는 묶음 | 비트가 **한 줄로 붙은 벡터**를 여러 차원으로 나눈 것 |
 | 크기 표기 | `[0:3]` = `[4]` (C처럼 개수만 써도 됨 → `[0:N-1]`) | `[3:0]`처럼 범위로 씀 |
-| 원소 타입 | 아무 타입 (int, real, class 핸들, struct …) | **비트 타입만** (`bit`, `logic`, packed struct/union, enum) |
+| 원소 타입 | 아무 타입 (int, real, class 핸들, struct …) | **정수/비트 타입만** (`bit`, `logic`, `byte`/`int` 등 정수형, packed struct/union, enum) |
 | 통째로 연산 | ❌ 산술 안 됨 (같은 모양끼리 **대입·`==` 비교만** 가능) | ✅ **벡터처럼** 산술·비교·시프트 (`w + 1`) |
-| 부분 선택 | 원소 하나 `mem[2]` | 원소 `w[3]`, **sub-array** `w[1:0]`, 비트 `w[3][7]` |
+| 부분 선택 | 원소 `mem[2]`, **슬라이스** `mem[1:2]` | 원소 `w[3]`, **sub-array** `w[1:0]`, 비트 `w[3][7]` |
 | 통째로 대입 | `'{8'h11, 8'h22, 8'h33, 8'h44}` / `'{default: 0}` | 숫자 하나로 `w = 32'hA1B2C3D4` |
 | 합성 | **메모리(RAM)**로 추론되기 좋음 | **레지스터·버스(배선)** |
 | 주 용도 | 메모리, 레지스터 파일, 같은 신호 여러 개 | 버스를 바이트/필드로 나눠 보기 |
@@ -2810,7 +2832,7 @@ y = x.Imm;               // ❌ 실행 중 에러 (tag 가 Reg 인데 Imm 으로
 ## 6. array 조회 함수
 
 > 메모의 `$dimensions(a)`, `$`, `$` … 빈칸 채움. 배열의 **크기·범위를 코드에 숫자로 박지 않고** 알아낼 때 사용 (parameter로 크기가 바뀌어도 코드가 따라감).
-> `dim` 생략 시 **1번 차원**(가장 바깥 = unpacked 쪽의 첫 차원). 차원 번호는 **unpacked 왼쪽 → packed 오른쪽** 순.
+> `dim` 생략 시 **1번 차원**(가장 바깥 = unpacked 쪽의 첫 차원). 차원 번호는 **unpacked 왼쪽→오른쪽, 이어서 packed 왼쪽→오른쪽** 순.
 
 | 함수 | 기능 | `logic [7:0] mem [0:3]` 결과 (VCS 확인) |
 |---|---|---|
@@ -2968,13 +2990,13 @@ dyn = new[8](dyn);    // 크기 늘리고 기존 값 유지 → $size(dyn) = 8, 
 |---|---|
 | **`function automatic`**으로 선언 | 호출마다 변수를 새로 잡음 → 여러 곳에서 불러도 값이 섞이지 않음 (1118 7번) |
 | **시간 지연 금지** (`#`, `@`, `wait`) | function은 **조합 논리**로 합성됨 → 시간 개념이 없어야 함 |
-| 입력만 받고 **값 하나를 return** | 하드웨어로는 "입력 → 출력" 조합 회로 한 덩어리 |
+| 입력 받아 값 return *(SV에서는 `void` 및 복수 `output`/`inout` 인자도 합성 가능)* | 하드웨어로는 "입력 → 출력" 조합 회로 한 덩어리 *(참고: `output` 없는 단일 return이 Verilog-2001 시절 제약이었음)* |
 | `assign` / `always_comb` / `always_ff` 안에서 호출 | 같은 논리를 여러 곳에서 쓸 때 **복붙 대신 함수 하나** |
 
 **예 — gray code 변환 · parity · 주소 폭 계산 (VCS 확인)**
 
 ```systemverilog
-module conv #(parameter int N = 4) (
+module conv #(parameter int N = 4, parameter int DEPTH = 10) (
     input  logic [N-1:0] bin,
     output logic [N-1:0] gray,
     output logic         par
@@ -2985,24 +3007,25 @@ module conv #(parameter int N = 4) (
     endfunction
 
     // ② parity : 1의 개수가 홀수면 1 (UART parity bit 등)
+    //    실무에서는 축약 연산자 `return ^d;` 한 줄로도 동일하게 작성 가능
     function automatic logic parity(input logic [N-1:0] d);
         logic p = 1'b0;
         for (int i = 0; i < N; i++) p ^= d[i];   // for 는 펼쳐져서 XOR 트리가 됨
         return p;
     endfunction
 
+    // ③ constant function : parameter 계산용 (module/package 안에 선언, elaboration 때 한 번 계산 → 하드웨어 X)
+    function automatic int clog2(input int v);
+        int r = 0;  v = v - 1;
+        while (v > 0) begin r++; v >>= 1; end
+        return r;
+    endfunction
+    // ⚠️ DEPTH == 1이면 clog2(1)=0 → logic [AW-1:0]이 [-1:0]이 되므로 실무에서는 (DEPTH <= 1) ? 1 : $clog2(DEPTH)로 방어
+    localparam int AW = (DEPTH <= 1) ? 1 : clog2(DEPTH);   // DEPTH=10 → 주소 폭 4
+
     assign gray = bin2gray(bin);
     always_comb par = parity(bin);
 endmodule
-
-// ③ constant function : parameter 계산용 (elaboration 때 한 번 계산 → 하드웨어 X)
-function automatic int clog2(input int v);
-    int r = 0;  v = v - 1;
-    while (v > 0) begin r++; v >>= 1; end
-    return r;
-endfunction
-localparam int DEPTH = 10;
-localparam int AW    = clog2(DEPTH);   // 주소 폭 4  (내장 $clog2(DEPTH) 와 같음)
 ```
 
 | 입력 `bin` | `gray` | `parity` |
@@ -3033,7 +3056,7 @@ localparam int AW    = clog2(DEPTH);   // 주소 폭 4  (내장 $clog2(DEPTH) �
 | **`===`** | case 등호 | X·Z도 **글자 그대로 비교** → 항상 0 또는 1 | ❌ (TB 전용) |
 | **`!==`** | case 부등호 | X·Z도 글자 그대로 비교 | ❌ (TB 전용) |
 | **`==?`** | wildcard 등호 | **오른쪽**의 X·Z(`?`)는 **"상관없음(don't care)"** | ✅ (오른쪽이 상수일 때) |
-| **`!=?`** | wildcard 부등호 | 오른쪽의 X·Z는 상관없음 | ✅ |
+| **`!=?`** | wildcard 부등호 | 오른쪽의 X·Z는 상관없음 | ✅ (오른쪽이 상수일 때) |
 
 **VCS 확인**
 
@@ -3051,7 +3074,9 @@ localparam int AW    = clog2(DEPTH);   // 주소 폭 4  (내장 $clog2(DEPTH) �
 |---|---|
 | RTL 비교 | `==` / `!=` |
 | TB에서 X가 나왔는지까지 정확히 비교 | `===` / `!==` (또는 `$isunknown`, 1119 2번) |
-| 명령어 디코드처럼 **일부 비트만** 비교 | `==?` (`opcode ==? 7'b??0_0011`) |
+| 명령어 디코드처럼 **일부 비트만** 비교 | `==?` (`opcode ==? 7'b??0_0011`), 또는 `case (opcode) inside` *(비대칭 `==?`를 써서 `casez`/`casex`의 X-낙관 함정 회피)* |
+
+> ⚠️ `if (a == b)` X-함정 : `a == b` 결과가 `x`이면 `if`는 **거짓(`else`)** 으로 분기한다. TB에서는 `===` 또는 `$isunknown()`으로 방어할 것.
 
 ---
 
@@ -3059,7 +3084,7 @@ localparam int AW    = clog2(DEPTH);   // 주소 폭 4  (내장 $clog2(DEPTH) �
 
 ```systemverilog
 begin : blk_sum
-    int s = 0;
+    automatic int s = 0;             // static 블록(initial/always) 안 선언 초기화는 automatic 명시 필수 (IEEE 1800 §6.21)
     for (int i = 0; i < 4; i++) s += i;
     $display("%m : s=%0d", s);       // → tb.blk_sum : s=6  (VCS 확인)
 end : blk_sum                         // end 뒤 이름은 선택. 쓰면 begin 이름과 같아야 함
@@ -3070,7 +3095,7 @@ end : blk_sum                         // end 뒤 이름은 선택. 쓰면 begin 
 | **가독성** | 긴 블록의 끝이 어느 begin인지 바로 보임 |
 | **계층 이름이 생김** | 블록 안에서 선언한 변수가 `tb.blk_sum.s`처럼 **이름으로 접근**되고, 파형(Verdi)에서도 찾기 쉬움 |
 | **이름 검사** | end 이름이 다르면 **컴파일 에러** — VCS: `Error-[SVBENM] End name does not match the begin name` (직접 확인) |
-| `disable 이름;` | 그 블록을 **중간에 빠져나갈** 때 사용 |
+| `disable 이름;` | 그 블록을 **중간에 빠져나갈** 때 사용 *(⚠️ 병렬 스레드가 같은 블록을 돌고 있으면 **모든** 인스턴스를 강제 종료하므로, 루프는 `break`/`continue`, 스레드는 격리된 `disable fork` 권장)* |
 | generate 블록 | 이름을 안 주면 `genblk1`처럼 자동 이름 → **이름을 주는 게 관례** |
 
 > `module … endmodule : 이름`, `function … endfunction : 이름`, `class … endclass : 이름`도 같은 방식으로 쓸 수 있다.
@@ -3084,9 +3109,11 @@ end : blk_sum                         // end 뒤 이름은 선택. 쓰면 begin 
 
 | 키워드 | 선언하는 뜻 | 시뮬레이션에서 경고가 나는 경우 | 합성 |
 |---|---|---|---|
-| **`unique`** if / case | 조건이 **서로 겹치지 않고**, **반드시 하나는 맞는다** | 둘 이상 맞음 / 하나도 안 맞음 | 우선순위 없이 **병렬** 비교 회로 (더 작고 빠름) |
-| **`priority`** if / case | **순서가 의미를 가진다** (먼저 맞는 것이 이김), **반드시 하나는 맞는다** | 하나도 안 맞음 | **우선순위** 회로 (위에서부터) |
+| **`unique`** if / case | 조건이 **서로 겹치지 않고**, **반드시 하나는 맞는다** | 둘 이상 맞음 / 하나도 안 맞음 *(`else`·`default`가 있으면 "안 맞음" 경고 억제)* | 우선순위 없이 **병렬** 비교 회로 (더 작고 빠름) |
+| **`priority`** if / case | **순서가 의미를 가진다** (먼저 맞는 것이 이김), **반드시 하나는 맞는다** | 하나도 안 맞음 *(`else`·`default`가 있으면 경고 억제)* | **우선순위** 회로 (위에서부터) |
 | `unique0` | 겹치지 않음 (안 맞는 건 허용) | 둘 이상 맞음 | 병렬 |
+
+> 참고 : `unique`/`priority` 위반 검사는 같은 time step 내 조합 논리 글리치로 오탐하지 않도록 **Observed 영역까지 지연(deferred)** 평가된다 (IEEE 1800 §12.4.2.1).
 
 **VCS 확인 — 위반하면 실제로 나오는 경고**
 
@@ -3174,6 +3201,8 @@ modport monitor (input clk, req, gnt, data);              // 관찰만 → 전�
 | slave modport에서 `input`인 `req`에 `s.req = 1` | `Error-[MPCBD] Modport port cannot be driven` — "restricted as an input port" |
 | ⚠️ interface **포트인 `clk`도** modport에 안 넣으면 | `s.clk` 사용 시 `Error-[SV-SNVVM]` → **clk도 modport에 `input clk`로 넣어야 함** |
 
+> 보충 : modport는 interface의 task/function을 가져다 쓰는 **`import`** 뿐 아니라, 반대로 모듈이 구현한 함수를 interface로 노출하는 **`export`** 도 지원한다. TB에서 modport 제한을 걸고 싶으면 `virtual bus_if.master vif;`처럼 선언할 수 있다.
+
 ---
 
 ## 3. `.` vs `::`
@@ -3217,18 +3246,19 @@ modport master (…, import ones, wait_cycles); // master 쪽에서 쓸 수 있�
 
 ```systemverilog
 // 규칙 : gnt 는 직전 clock 에 req 가 있었을 때만 1
+// (실무에서는 리셋 중 오탐을 막기 위해 반드시 `disable iff (!rst_n)` 를 붙임)
 property p_gnt_after_req;
-    @(posedge clk) gnt |-> $past(req);
+    @(posedge clk) /* disable iff (!rst_n) */ gnt |-> $past(req);
 endproperty
 a_gnt: assert property (p_gnt_after_req) else $error("[ASSERT] gnt without req");
 ```
 
 | 상황 (VCS 확인) | 결과 |
 |---|---|
-| 정상 동작 (req → 다음 clock gnt) | 에러 없음 |
+| 정상 동작 (req → 다음 clock gnt) | 에러 없음 *(참고: 첫 번째 클럭 엣지에서 `$past(req)`는 `1'bx`이지만 `gnt`도 `1'bx`라 선행절이 거짓 → vacuous pass)* |
 | 60ns에 `gnt = 1`, `req = 0`으로 강제 | `Error: "t.sv", 14: tb.bus.a_gnt: at time 75` / `[ASSERT] gnt without req` |
 
-> ⚠️ 처음 예시에서 master가 clock edge와 **같은 시각에 blocking(`=`)으로 req를 바꿨더니** 정상 동작에서도 25ns에 assertion이 걸렸다 (edge에서 TB·DUT 순서가 섞이는 **race**, 1110 내용). **nonblocking(`<=`)**으로 바꾸자 의도한 위반 시점에서만 걸림 → assertion이 TB 타이밍 실수도 잡아준다.
+> ⚠️ 처음 예시에서 master가 clock edge와 **같은 시각에 blocking(`=`)으로 `req = 1`을 바꿨더니** 정상 동작에서도 25ns에 assertion이 걸렸다. 이유: 15ns 엣지에서 SVA는 **Preponed 영역**(옛 값 `req=0`)을 샘플링했는데, Active 영역에서 `master_m`의 blocking `=` 직후 `slave_m`이 실행되어 `gnt <= 1`을 한 사이클 일찍 잡아버렸기 때문(**race**). **nonblocking(`<=`)**으로 바꾸자 의도한 위반 시점에서만 걸림 → assertion이 TB 타이밍 실수도 잡아준다.
 
 ---
 
@@ -3308,13 +3338,16 @@ Error: "t.sv", 14: tb.bus.a_gnt: at time 85
 
 ```systemverilog
 package tb_pkg;
-    parameter time OUT_SKEW = 2ns;                       // skew 값을 한 곳에서 관리
+    timeunit 1ns; timeprecision 1ps;                     // time 파라미터 해석이 컴파일 단위에 따라 흔들리지 않게 명시
+    parameter time OUT_SKEW = 2ns;                       // skew 값을 한 곳에서 관리 (소수점 ns 필요 시 realtime 사용)
 endpackage
 
 interface dff_if #(parameter time SKEW = tb_pkg::OUT_SKEW) (input logic clk);
+    timeunit 1ns; timeprecision 1ps;
     logic d, q;
     clocking cb @(posedge clk);                          // 기준 clock
         default input #1step output #SKEW;               // 입력 : edge 직전 값 / 출력 : edge + SKEW
+                                                         // (참고: IEEE 1800 기본값 `input #1step output #0`도 Re-NBA 구동이라 이미 race-free이며 클럭 주기에 독립적)
         output d;                                        // TB → DUT
         input  q;                                        // DUT → TB
     endclocking
@@ -3346,12 +3379,14 @@ endinterface
 | 샘플 : `@(negedge)`에서 읽거나 타이밍 고민 | `vif.cb.q` 읽기 → 자동으로 edge **직전 값** |
 
 ```systemverilog
-class driver;
-    virtual dff_if vif;
+// ⚠️ 파라미터가 있는 interface는 파라미터 조합마다 서로 다른 타입!
+//    `dff_if #(.SKEW(4ns))` 를 받으려면 driver도 같은 파라미터로 매칭해야 함 (IEEE 1800 §25.9)
+class driver #(parameter time SKEW = tb_pkg::OUT_SKEW);
+    virtual dff_if #(SKEW) vif;
     task run();
         repeat (3) begin
             @(vif.cb);                  // ① 다음 clock edge 까지 기다림 (몇 번째 clock 인지는 driver 가 정함)
-            vif.cb.d <= ~vif.cb.q;      // ② 핀에 언제 나갈지는 clocking block 이 정함 (edge + SKEW)
+            vif.cb.d <= ~vif.cb.q;      // ② clocking drive : 핀 반영 시점은 clocking block 이 정함 (edge + SKEW)
         end
     endtask
 endclass
@@ -3360,8 +3395,8 @@ endclass
 ### 8-3. 실행 결과 (VCS 확인) — A는 package 기본값 2ns, B는 인스턴스에서 4ns로 override
 
 ```systemverilog
-dff_if               vif_a (clk);    // SKEW = tb_pkg::OUT_SKEW = 2ns
-dff_if #(.SKEW(4ns)) vif_b (clk);    // 이 인스턴스만 4ns
+dff_if               vif_a (clk);    // SKEW = tb_pkg::OUT_SKEW = 2ns → driver #(2ns) 에 연결
+dff_if #(.SKEW(4ns)) vif_b (clk);    // 이 인스턴스만 4ns            → driver #(4ns) 에 연결 (기본 virtual dff_if에 대입 시 타입 불일치 에러!)
 ```
 
 ```
@@ -3384,6 +3419,6 @@ dff_if #(.SKEW(4ns)) vif_b (clk);    // 이 인스턴스만 4ns
 
 | 주의 | 이유 |
 |---|---|
-| clocking block 출력에는 **`<=`만** | `vif.cb.d = 1;` (blocking) → VCS `Error-[SV-IDOCBO] Illegally driving clocking block output … driven by a blocking assignment` (직접 확인) |
+| clocking block 출력에는 **`<=`만** (clocking drive) | `vif.cb.d = 1;` (blocking) → VCS `Error-[SV-IDOCBO]`. 또한 clocking `output` 읽기나 `input` 쓰기도 컴파일 에러 (양방향은 `inout` 선언) |
 | 샘플은 **`vif.cb.q`**로 읽기 | `vif.q`로 바로 읽으면 clocking block을 거치지 않아서 1step 샘플이 적용 안 됨 → race가 다시 생길 수 있음 |
-| modport로 묶기 | `modport tb (clocking cb);` → TB 쪽은 clocking block으로만 접근하게 제한 (2번 modport) |
+| modport로 묶기 | `modport tb (clocking cb);` → TB 쪽은 clocking block으로만 접근하게 제한 (2번 modport). *(비동기 리셋 대기가 필요하면 `modport tb (clocking cb, input rst_n);` 처럼 추가)* |

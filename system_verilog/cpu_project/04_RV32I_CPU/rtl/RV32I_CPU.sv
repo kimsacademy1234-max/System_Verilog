@@ -21,8 +21,11 @@ module RV32I_CPU(
 
 logic write_en;
 logic alu_src;
-logic wb_src;
+logic [2:0] wb_src;
 logic branch;
+logic jal_src;
+logic jalr_src;
+
 
 alu_op_t alu_control;
 
@@ -52,6 +55,7 @@ endmodule
 
 
 
+`define WAVE_DBG
 
 module control_unit
 	import rv32i_pkg::*;
@@ -68,13 +72,16 @@ module control_unit
 	output alu_op_t alu_control,
 	output s_il_type_func3_t mem_control, 
 	output logic alu_src,
-	output logic wb_src,
+	output logic [2:0]wb_src,
 	output logic branch,
-	
+	output logic jal_src,
+	output logic jalr_src,
 	output logic dwe
 	
 
 );
+
+
 
 
 assign mem_control = s_il_type_func3_t'({opcode[6:4],func3}); 
@@ -82,54 +89,123 @@ assign mem_control = s_il_type_func3_t'({opcode[6:4],func3});
 
 
 
+`ifdef WAVE_DBG
+
+alu_config_t alu_config;
+
+// 파형 보기용 : 아래 control always_comb 와 같은 opcode 분기로 결정
+always_comb begin
+	alu_config = ADD;
+	case(opcode)
+		R_type          : alu_config = alu_config_t'({func7[5],opcode[6:4],func3});
+		I_type          : alu_config = (func3==3'b101)? alu_config_t'({func7[5],opcode[6:4],func3})
+										:alu_config_t'({1'b0,opcode[6:4],func3});
+		B_type          : alu_config = alu_config_t'({1'b0,opcode[6:4],func3});
+		IL_type : alu_config = alu_config_t'(7'b0_000_000);   // 주소 계산 (rs1 + imm)
+		S_type  : alu_config = alu_config_t'(7'b0_010_000);
+	endcase
+end
+
+`endif
+
+
+
+
 always_comb begin
 	write_en    = 0;
-	alu_control = IDLE;
+	alu_control = ALU_ADD;
 	alu_src     = 0;
 	dwe         = 0;
 	wb_src		= 0;
 	branch  	= 0;
+	jalr_src 	= 0;
+	jal_src		= 0;
 	case(opcode)
 		R_type: begin
-			alu_control = alu_op_t'({func7[5],opcode[6:4],func3});
+			alu_control = alu_op_t'({func7[5],func3});
 			write_en    = '1;
 			alu_src     = '0;
 			dwe         = '0;
-			wb_src 		= 0;
+			wb_src 		= 3'd0;
 		end
 		S_type : begin
-			alu_control = ADD;
+			alu_control = ALU_ADD;
 			write_en    = '0;
 			alu_src     = '1;
 			dwe         = '1;
-			wb_src 		= 0;
+			wb_src 		= 3'd0;
 		end
 		IL_type : begin
-			alu_control = ADD;
+			alu_control = ALU_ADD;
 			write_en    = '1;
 			alu_src     = '1;
 			dwe         = '0;
-			wb_src 		= '1;
+			wb_src 		= 3'd1;
 		end
 
 		I_type : begin
-			alu_control = (func3 == 3'b101)? alu_op_t'(
-							{func7[5],opcode[6:4],func3}) :
-							alu_op_t'({1'b0,opcode[6:4],func3});
+			alu_control = (func3==3'b101)? alu_op_t'({func7[5],func3})
+							:alu_op_t'({1'b0,func3});
 			write_en    = '1;
 			alu_src     = '1;
 			dwe         = '0;
-			wb_src 		= '0;
+			wb_src 		= 3'd0;
 		end
 	
 
 		B_type : begin
-			alu_control = alu_op_t'({1'b0,opcode[6:4],func3}); 
+			alu_control = alu_op_t'({1'b0,func3});
 			write_en    = '0;
 			alu_src     = '0;
 			dwe         = '0;
-			wb_src 		= '0;
+			wb_src 		= 3'd0;
 			branch 		= '1;
+		end
+
+
+		UL_type : begin      // rd = imm
+
+			alu_control = ALU_ADD;
+			write_en    = '1;
+			alu_src     = '0;
+			dwe         = '0;
+			wb_src 		= 3'd2;
+			branch 		= '0;
+
+		end
+
+		LA_type : begin    // rd = PC+ imm
+
+			alu_control = ALU_ADD;
+			write_en    = '1;
+			alu_src     = '0;
+			dwe         = '0;
+			wb_src 		= 3'd3;
+			branch 		= '0;
+
+		end
+
+		JALR_type :begin  	// 현재 pc의 다음을 저장, pc를 지정된 주소값으로 이동
+			alu_control = ALU_ADD;
+			write_en    = '1;
+			alu_src     = '1;
+			dwe         = '0;
+			wb_src 		= 3'd4;
+			branch 		= '0;
+			jalr_src 	= '1;
+			jal_src		= '1;
+		end
+
+
+		JAL_type :begin   // 현재 pc의 다음을 저장(pc +4) , 현재 명령어 위치에서 imm 만큼 위치한 명령어 실행
+			alu_control = ALU_ADD;
+			write_en    = '1;
+			alu_src     = '0;
+			dwe         = '0;
+			wb_src 		= 3'd4;
+			branch 		= '0;
+			jalr_src 	= '0;
+			jal_src		= '1;
 		end
 
 
@@ -152,11 +228,13 @@ module data_path#(
 
 	input logic [31:0] instr,
 	input logic alu_src,
-	input logic wb_src, // 1 이면 IL-type
+	input logic [2:0] wb_src, // 0 : S  1 : IL  2 : LUI 3 : AUIPC 
 	input logic write_en,
 	input logic clk,rst,
 	input logic [31:0] drdata,
-	
+	input logic jal_src,
+	input logic jalr_src,
+
 	input logic branch,
 
 	input alu_op_t  alu_control,
@@ -175,6 +253,9 @@ module data_path#(
 
 logic [31:0] RD1, RD2;
 logic [31:0] WD;
+logic [31:0] pc_mux_0;
+logic [31:0] pc_mux_1;
+
 logic [31:0] imm_extend;
 logic [31:0] alusrc_mux;
 logic [31:0] alu_result;
@@ -182,7 +263,7 @@ logic b_taken;
 
 logic pc_src;
 logic [31:0]  pc_branch;
-
+logic [31:0]  jalr_mux;
 
 
 
@@ -226,24 +307,50 @@ mux2x1 EXTEND_MUX(
 );
 
 
-mux2x1 DATA_MEM_MUX(
-
+mux5x1 DATA_MEM_MUX(
 
 	.sel     (wb_src),
 	.mux_0   (alu_result),
 	.mux_1   (drdata),
+	.mux_2	 (imm_extend),
+	.mux_3	 (pc_mux_1),
+	.mux_4	 (pc_mux_0),
 	.mux_out (WD)
+
 );
+
 
 
 mux2x1 PC_MUX(
-
-	.sel     (pc_src),
-	.mux_0   (32'd4),
-	.mux_1   (imm_extend),
+	.sel     (jal_src|pc_src),
+	.mux_0   (pc_mux_0),
+	.mux_1   (jalr_mux),
 	.mux_out (pc_branch)
-
 );
+
+pc_alu PC_ALU_0(
+	.alu_0(32'd4),
+	.alu_1(pc),
+	.alu_result(pc_mux_0)
+);
+
+
+
+pc_alu PC_ALU_1(
+	.alu_0(imm_extend),
+	.alu_1(pc),
+	.alu_result(pc_mux_1)
+);
+
+
+mux2x1 JALR_MUX(
+	.sel     (jalr_src),
+	.mux_0   (pc_mux_1),
+	.mux_1   ({alu_result[31:1],1'b0}),
+	.mux_out (jalr_mux)
+);
+
+
 
 
 
@@ -276,7 +383,7 @@ always_comb begin
 			imm_extend = 32'(signed'({instr[31:25],instr[11:7]}));
 		end
 
-		IL_type,I_type : begin
+		IL_type,I_type,JALR_type: begin
 			imm_extend = 32'(signed'(instr[31:20]));
 
 		end
@@ -284,18 +391,25 @@ always_comb begin
 		B_type : begin
 	
 			imm_extend = 32'(signed'({instr[31],instr[7],instr[30:25],instr[11:8],
-			1'b0}));
+			1'b0})); // B_type 은 imm[12:1], imm[0] = 1'b0 -> 13bit로 최대 
 
 		end
 
+		UL_type,LA_type: begin
 
+			imm_extend = 32'({instr[31:12],12'd0});
+
+		end
+
+		JAL_type : begin
+		
+			imm_extend = 32'(signed'({instr[31],instr[19:12],instr[20],instr[30:21],1'b0}));
+
+		end
 
 		endcase 
 
-
-
 end
-
 
 endmodule
 
@@ -318,17 +432,10 @@ module program_counter#(
 logic [31:0] pc_d;
 
 
-pc_alu U_ALU_PC(
-
-	.alu_0(pc_branch),
-	.alu_1(pc),
-	.alu_result(pc_d)
-
-);
-
 
 pc_register U_PC_REG(
 .pc_q(pc),
+.pc_d(pc_branch),
 .*
 );
 
@@ -393,8 +500,10 @@ logic [31:0] register [0:MEM_WIDTH-1];
 always@(posedge clk)begin
 
 	if(write_en)begin
+		if(WA !='0)begin
 		register[WA] <= WD;
 		end
+	end
 
 
 end
@@ -435,27 +544,34 @@ assign shamt = alu_1[4:0];
 always_comb begin
 
 	alu_result = '0;
-	b_taken    = '0;
 	case(alu_control)
-		ADD,ADDI     : alu_result = alu_0 + alu_1;
-		SUB          : alu_result = alu_0 - alu_1;
-		XOR,XORI     : alu_result = alu_0 ^ alu_1;
-		OR,ORI       : alu_result = alu_0 | alu_1;
-		AND,ANDI     : alu_result = alu_0 & alu_1;
-		SLL,SLLI     : alu_result = alu_0 << shamt;
-		SRL,SRLI     : alu_result = alu_0 >> shamt;
-		SRA,SRAI     : alu_result = $signed(alu_0) >>> shamt;
-		SLT,SLTI     : alu_result = ($signed(alu_0) < $signed(alu_1))? 32'd1 : 32'd0;
-        SLT_U,SLTI_U : alu_result = (alu_0 < alu_1)? 32'd1 : 32'd0;
-		BEQ          : b_taken    = (alu_0 == alu_1)? 1:0;
-		BNE          : b_taken    = (alu_0 != alu_1)? 1:0;
-		BLT          : b_taken    = ($signed(alu_0) < $signed(alu_1))? 1:0;
-		BGE          : b_taken    = ($signed(alu_0) >= $signed(alu_1))? 1:0;
-		BLT_U        : b_taken    = (alu_0 < alu_1)? 1:0;
-		BGE_U        : b_taken    = (alu_0 >=  alu_1)? 1:0;
+		ALU_ADD   : alu_result = alu_0 + alu_1;
+		ALU_SUB   : alu_result = alu_0 - alu_1;
+		ALU_XOR   : alu_result = alu_0 ^ alu_1;
+		ALU_OR    : alu_result = alu_0 | alu_1;
+		ALU_AND   : alu_result = alu_0 & alu_1;
+		ALU_SLL   : alu_result = alu_0 << shamt;
+		ALU_SRL   : alu_result = alu_0 >> shamt;
+		ALU_SRA   : alu_result = $signed(alu_0) >>> shamt;
+		ALU_SLT   : alu_result = ($signed(alu_0) < $signed(alu_1))? 32'd1 : 32'd0;
+        ALU_SLT_U : alu_result = (alu_0 < alu_1)? 32'd1 : 32'd0;
+	endcase
+end
+
+always_comb begin
 
 
-		default : alu_result = 'x;
+	b_taken = '0;
+	case(alu_control[2:0])
+
+		ALU_BEQ          : b_taken    = (alu_0 == alu_1)? 1:0;
+		ALU_BNE          : b_taken    = (alu_0 != alu_1)? 1:0;
+		ALU_BLT          : b_taken    = ($signed(alu_0) < $signed(alu_1))? 1:0;
+		ALU_BGE          : b_taken    = ($signed(alu_0) >= $signed(alu_1))? 1:0;
+		ALU_BLT_U        : b_taken    = (alu_0 < alu_1)? 1:0;
+		ALU_BGE_U        : b_taken    = (alu_0 >=  alu_1)? 1:0;
+
+
 
 	endcase	
 
@@ -483,8 +599,47 @@ module mux2x1(
 assign mux_out =  sel ? mux_1 : mux_0; 
 
 
-
 endmodule
+
+
+module mux5x1(
+	input  logic [2:0]  sel,
+	input  logic [31:0] mux_0,
+	input  logic [31:0] mux_1,
+	input  logic [31:0] mux_2,
+	input  logic [31:0] mux_3,
+	input  logic [31:0] mux_4,
+	output logic [31:0] mux_out
+
+
+);
+
+always_comb begin
+	mux_out = '0;
+	case(sel)
+		'd0 : mux_out = mux_0;
+		'd1 : mux_out = mux_1;
+		'd2 : mux_out = mux_2;
+		'd3 : mux_out = mux_3;
+		'd4 : mux_out = mux_4;
+	endcase 
+
+
+end
+
+
+
+endmodule 
+
+
+
+
+
+
+
+
+
+
 
 
 

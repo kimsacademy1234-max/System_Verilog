@@ -97,6 +97,8 @@ function automatic string disasm(inst_t ir);
 	logic               b30;
 	logic        [4:0]  rd, rs1, rs2;
 	logic signed [11:0] imm_i, imm_s;
+	logic signed [12:0] imm_b;
+	logic signed [20:0] imm_j;
 	string              n;
 
 	raw   = ir;
@@ -107,6 +109,8 @@ function automatic string disasm(inst_t ir);
 	rs2   = raw[24:20];
 	imm_i = raw[31:20];
 	imm_s = {raw[31:25], raw[11:7]};
+	imm_b = {raw[31], raw[7], raw[30:25], raw[11:8], 1'b0};
+	imm_j = {raw[31], raw[19:12], raw[20], raw[30:21], 1'b0};
 
 	case (raw[6:0])
 		R_type : begin
@@ -157,7 +161,22 @@ function automatic string disasm(inst_t ir);
 			endcase
 			return $sformatf("%-6s x%0d, %0d(x%0d)", n, rd, imm_i, rs1);
 		end
-		B_type  : return $sformatf("B(f3=%0d) x%0d, x%0d", f3, rs1, rs2);
+		B_type : begin
+			case (f3)
+				3'd0    : n = "BEQ";
+				3'd1    : n = "BNE";
+				3'd4    : n = "BLT";
+				3'd5    : n = "BGE";
+				3'd6    : n = "BLTU";
+				3'd7    : n = "BGEU";
+				default : n = "B??";
+			endcase
+			return $sformatf("%-6s x%0d, x%0d, %0d", n, rs1, rs2, imm_b);
+		end
+		UL_type : return $sformatf("%-6s x%0d, 0x%05h", "LUI",   rd, raw[31:12]);
+		LA_type : return $sformatf("%-6s x%0d, 0x%05h", "AUIPC", rd, raw[31:12]);
+		JAL_type  : return $sformatf("%-6s x%0d, %0d", "JAL", rd, imm_j);
+		JALR_type : return $sformatf("%-6s x%0d, %0d(x%0d)", "JALR", rd, imm_i, rs1);
 		default : return $sformatf("??? opcode=%b", raw[6:0]);
 	endcase
 endfunction
@@ -209,10 +228,13 @@ endtask
 initial begin
 	inst_t       ir;
 	logic [31:0] raw, pc_now, a, b, exp_val, got_val;
-	logic [31:0] imm_i, imm_s, addr;
+	logic [31:0] imm_i, imm_s, imm_b, imm_u, imm_j, addr;
+	logic [31:0] exp_pc;
+	logic        is_jump;
 	logic [2:0]  f3;
 	logic [4:0]  rd, rs1, rs2;
 	logic        is_store;
+	logic        is_branch, b_tk;
 	int          st_size;
 	string       asm_str;
 
@@ -249,9 +271,14 @@ initial begin
 		rs2      = raw[24:20];
 		imm_i    = {{20{raw[31]}}, raw[31:20]};
 		imm_s    = {{20{raw[31]}}, raw[31:25], raw[11:7]};
+		imm_b    = {{19{raw[31]}}, raw[31], raw[7], raw[30:25], raw[11:8], 1'b0};
+		imm_u    = {raw[31:12], 12'b0};
+		imm_j    = {{11{raw[31]}}, raw[31], raw[19:12], raw[20], raw[30:21], 1'b0};
 		a        = ref_reg[rs1];
 		b        = ref_reg[rs2];
-		is_store = 1'b0;
+		is_store  = 1'b0;
+		is_branch = 1'b0;
+		is_jump   = 1'b0;
 
 		case (raw[6:0])
 			R_type  : exp_val = ref_alu(f3, raw[31:25], a, b);
@@ -271,6 +298,44 @@ initial begin
 				exp_val  = (st_size == 1) ? {24'b0, b[7:0]}  :
 				           (st_size == 2) ? {16'b0, b[15:0]} : b;
 			end
+			B_type  : begin
+				// 기대값 = 다음 PC  (taken : PC + imm_b / not taken : PC + 4)
+				is_branch = 1'b1;
+				case (f3)
+					3'b000  : b_tk = (a == b);                     // BEQ
+					3'b001  : b_tk = (a != b);                     // BNE
+					3'b100  : b_tk = ($signed(a) <  $signed(b));   // BLT
+					3'b101  : b_tk = ($signed(a) >= $signed(b));   // BGE
+					3'b110  : b_tk = (a <  b);                     // BLTU
+					3'b111  : b_tk = (a >= b);                     // BGEU
+					default : b_tk = 1'bx;
+				endcase
+				b       = imm_b;
+				exp_val = b_tk ? (pc_now + imm_b) : (pc_now + 32'd4);
+			end
+			UL_type : begin                     // LUI   : rd = imm << 12  (rs1 없음 -> a 칸은 0)
+				a       = '0;
+				b       = imm_u;
+				exp_val = imm_u;
+			end
+			LA_type : begin                     // AUIPC : rd = PC + (imm << 12)  (a 칸 = PC)
+				a       = pc_now;
+				b       = imm_u;
+				exp_val = pc_now + imm_u;
+			end
+			JAL_type : begin                    // JAL  : rd = PC+4 / 다음 PC = PC + imm_j
+				is_jump = 1'b1;
+				a       = pc_now;
+				b       = imm_j;
+				exp_pc  = pc_now + imm_j;
+				exp_val = pc_now + 32'd4;
+			end
+			JALR_type : begin                   // JALR : rd = PC+4 / 다음 PC = (rs1 + imm_i) & ~1
+				is_jump = 1'b1;
+				b       = imm_i;
+				exp_pc  = (a + imm_i) & ~32'd1;
+				exp_val = pc_now + 32'd4;
+			end
 			default : begin
 				$display(" %h  %h  %-22s  (미지원 opcode, skip)", pc_now, ir, asm_str);
 				skip_cnt++;
@@ -282,7 +347,18 @@ initial begin
 		// --- posedge 지나서 다음 negedge : 결과 확인 ---
 		@(negedge clk);
 
-		if (is_store) begin
+		// 분기/점프 아닌 명령은 PC 가 +4 되어야 함 (정상이면 출력 없음)
+		if (!is_branch && !is_jump && DUT.pc !== pc_now + 32'd4) begin
+			$display(" %h  %h  %-22s  PC 증가 오류 : expect %h  got %h  <<< FAIL",
+			         pc_now, ir, asm_str, pc_now + 32'd4, DUT.pc);
+			fail_cnt++;
+		end
+
+		if (is_branch) begin
+			got_val = DUT.pc;
+			report(pc_now, ir, asm_str, a, b, b_tk ? "PC(T)" : "PC(N)", exp_val, got_val);
+		end
+		else if (is_store) begin
 			got_val = '0;
 			for (int k = 0; k < st_size; k++) begin
 				ref_mem[addr+k]     = b[8*k +: 8];
@@ -290,14 +366,21 @@ initial begin
 			end
 			report(pc_now, ir, asm_str, a, b, $sformatf("M[%0d]", addr), exp_val, got_val);
 		end
-		else if (rd == 0) begin
-			$display(" %h  %h  %-22s  %h  %h  (rd=x0, write 무시)", pc_now, ir, asm_str, a, b);
-			skip_cnt++;
-		end
 		else begin
-			got_val     = DUT.RV32I_CPU.U_DATA_PATH.REGISTER_FILE.register[rd];
-			ref_reg[rd] = exp_val;
-			report(pc_now, ir, asm_str, a, b, $sformatf("x%0d", rd), exp_val, got_val);
+			// 점프 : 다음 PC (목적지) 먼저 확인
+			if (is_jump)
+				report(pc_now, ir, asm_str, a, b, "PC(J)", exp_pc, DUT.pc);
+
+			// rd write 확인 (점프는 rd = PC+4)
+			if (rd == 0) begin
+				$display(" %h  %h  %-22s  %h  %h  (rd=x0, write 무시)", pc_now, ir, asm_str, a, b);
+				skip_cnt++;
+			end
+			else begin
+				got_val     = DUT.RV32I_CPU.U_DATA_PATH.REGISTER_FILE.register[rd];
+				ref_reg[rd] = exp_val;
+				report(pc_now, ir, asm_str, a, b, $sformatf("x%0d", rd), exp_val, got_val);
+			end
 		end
 	end
 
