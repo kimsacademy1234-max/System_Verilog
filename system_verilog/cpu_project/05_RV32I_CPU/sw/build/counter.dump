@@ -1,0 +1,35 @@
+
+counter.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <main-0x4>:
+   0:	10000113          	li	sp,256
+
+00000004 <main>:
+void main(void){
+   4:	fe010113          	addi	sp,sp,-32
+   8:	00112e23          	sw	ra,28(sp)
+   c:	00812c23          	sw	s0,24(sp)
+  10:	02010413          	addi	s0,sp,32
+	int a=0;
+  14:	fe042623          	sw	zero,-20(s0)
+	while (a<10){
+  18:	0100006f          	j	28 <main+0x24>
+		a=a+1;
+  1c:	fec42783          	lw	a5,-20(s0)
+  20:	00178793          	addi	a5,a5,1
+  24:	fef42623          	sw	a5,-20(s0)
+	while (a<10){
+  28:	fec42703          	lw	a4,-20(s0)
+  2c:	00900793          	li	a5,9
+  30:	fee7d6e3          	bge	a5,a4,1c <main+0x18>
+	}
+}
+  34:	00000013          	nop
+  38:	00000013          	nop
+  3c:	01c12083          	lw	ra,28(sp)
+  40:	01812403          	lw	s0,24(sp)
+  44:	02010113          	addi	sp,sp,32
+  48:	00008067          	ret

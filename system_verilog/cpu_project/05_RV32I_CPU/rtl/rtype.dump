@@ -1,0 +1,58 @@
+
+rtype.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <main-0x4>:
+   0:	10000113          	li	sp,256 # stack frame의 시작위치 지정
+
+00000004 <main>:
+
+
+void main(void){
+   4:	fe010113          	addi	sp,sp,-32
+   8:	00112e23          	sw	ra,28(sp)
+   c:	00812c23          	sw	s0,24(sp)
+  10:	02010413          	addi	s0,sp,32   
+	int a = 0;
+  14:	fe042623          	sw	zero,-20(s0)
+	int b = 0;
+  18:	fe042423          	sw	zero,-24(s0)
+	int c = 0;
+  1c:	fe042223          	sw	zero,-28(s0)
+
+
+	a = 256;
+  20:	10000793          	li	a5,256
+  24:	fef42623          	sw	a5,-20(s0)
+	b = 1024;
+  28:	40000793          	li	a5,1024
+  2c:	fef42423          	sw	a5,-24(s0)
+
+	a = a+b;
+  30:	fec42703          	lw	a4,-20(s0)
+  34:	fe842783          	lw	a5,-24(s0)
+  38:	00f707b3          	add	a5,a4,a5
+  3c:	fef42623          	sw	a5,-20(s0)
+	a = a-b;
+  40:	fec42703          	lw	a4,-20(s0)
+  44:	fe842783          	lw	a5,-24(s0)
+  48:	40f707b3          	sub	a5,a4,a5
+  4c:	fef42623          	sw	a5,-20(s0)
+	a = a^b;
+  50:	fec42703          	lw	a4,-20(s0)
+  54:	fe842783          	lw	a5,-24(s0)
+  58:	00f747b3          	xor	a5,a4,a5
+  5c:	fef42623          	sw	a5,-20(s0)
+	a = a << c;
+  60:	fe442783          	lw	a5,-28(s0)
+  64:	fec42703          	lw	a4,-20(s0)
+  68:	00f717b3          	sll	a5,a4,a5
+  6c:	fef42623          	sw	a5,-20(s0)
+}
+  70:	00000013          	nop
+  74:	01c12083          	lw	ra,28(sp)
+  78:	01812403          	lw	s0,24(sp)
+  7c:	02010113          	addi	sp,sp,32
+  80:	00008067          	ret

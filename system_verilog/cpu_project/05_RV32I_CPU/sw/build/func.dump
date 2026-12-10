@@ -1,0 +1,75 @@
+
+func.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <main-0x4>:
+   0:	10000113          	li	sp,256
+
+00000004 <main>:
+
+
+
+int adder (int a,int b); // 함수를 부르려고 하면 원형을 선언해야한다.
+
+void main(void){
+   4:	fe010113          	addi	sp,sp,-32
+   8:	00112e23          	sw	ra,28(sp)
+   c:	00812c23          	sw	s0,24(sp)
+  10:	02010413          	addi	s0,sp,32
+	int a=0;
+  14:	fe042623          	sw	zero,-20(s0)
+	int sum = 0;
+  18:	fe042423          	sw	zero,-24(s0)
+	int lui = 0;
+  1c:	fe042223          	sw	zero,-28(s0)
+	while (a<10){
+  20:	0200006f          	j	40 <main+0x3c>
+		a=a+1;
+  24:	fec42783          	lw	a5,-20(s0)
+  28:	00178793          	addi	a5,a5,1
+  2c:	fef42623          	sw	a5,-20(s0)
+		sum = adder(a,sum);
+  30:	fe842583          	lw	a1,-24(s0)
+  34:	fec42503          	lw	a0,-20(s0)
+  38:	034000ef          	jal	6c <adder>
+  3c:	fea42423          	sw	a0,-24(s0)
+	while (a<10){
+  40:	fec42703          	lw	a4,-20(s0)
+  44:	00900793          	li	a5,9
+  48:	fce7dee3          	bge	a5,a4,24 <main+0x20>
+	}
+
+
+	lui = 0x12345678;
+  4c:	123457b7          	lui	a5,0x12345
+  50:	67878793          	addi	a5,a5,1656 # 12345678 <_data_lma+0x123455d4>
+  54:	fef42223          	sw	a5,-28(s0)
+
+}
+  58:	00000013          	nop
+  5c:	01c12083          	lw	ra,28(sp)
+  60:	01812403          	lw	s0,24(sp)
+  64:	02010113          	addi	sp,sp,32
+  68:	00008067          	ret
+
+0000006c <adder>:
+
+int adder(int a, int b){
+  6c:	fe010113          	addi	sp,sp,-32
+  70:	00112e23          	sw	ra,28(sp)
+  74:	00812c23          	sw	s0,24(sp)
+  78:	02010413          	addi	s0,sp,32
+  7c:	fea42623          	sw	a0,-20(s0)
+  80:	feb42423          	sw	a1,-24(s0)
+	return a+b;
+  84:	fec42703          	lw	a4,-20(s0)
+  88:	fe842783          	lw	a5,-24(s0)
+  8c:	00f707b3          	add	a5,a4,a5
+};
+  90:	00078513          	mv	a0,a5
+  94:	01c12083          	lw	ra,28(sp)
+  98:	01812403          	lw	s0,24(sp)
+  9c:	02010113          	addi	sp,sp,32
+  a0:	00008067          	ret

@@ -1,0 +1,9 @@
+
+User Marker Report:
+Reference	Hidden	Name              	Time      	Delta to Cursor	Delta to Marker	Delta to Ref.	Color   	Line Style
+N     	N     	2                 	35000     	-20000    	35000     	-20000    	ID_YELLOW5	long_dashed
+N     	N     	8                 	95000     	40000     	95000     	40000     	ID_YELLOW5	long_dashed
+N     	N     	5                 	65000     	10000     	65000     	10000     	ID_YELLOW5	long_dashed
+N     	N     	4                 	55000     	0         	55000     	0         	ID_YELLOW5	long_dashed
+N     	N     	M1                	25000     	-30000    	25000     	-30000    	ID_YELLOW5	long_dashed
+
