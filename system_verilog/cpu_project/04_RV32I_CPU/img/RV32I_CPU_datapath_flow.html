@@ -234,6 +234,56 @@
     height: 2.5px;
   }
 
+  /* Docked Control Unit LUT (always visible above diagram) */
+  .lut-dock {
+    background: #ffffff;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 6px 14px 8px;
+    color: #0f172a;
+  }
+  .lut-dock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 7px;
+  }
+  .lut-dock-head .hint { font-weight: 500; color: #64748b; font-size: 12.5px; margin-left: 10px; }
+  .lut-dock-btns { display: flex; gap: 6px; }
+  .lut-dock-btn {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    border-radius: 5px;
+    padding: 4px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .lut-dock-btn:hover { background: #e2e8f0; }
+  .lut-dock.collapsed .lut-dock-wrap { display: none; }
+  .lut-dock.collapsed .lut-dock-head { margin-bottom: 0; }
+  .lut-dock-wrap { overflow-x: auto; }
+  .lut-dock .lut-table { margin-bottom: 0; }
+  .lut-dock .lut-table th, .lut-dock .lut-table td { border-color: #cbd5e1; padding: 7px 10px; font-size: 16px; }
+  .lut-dock .lut-table thead th { background: #f1f5f9; color: #1e293b; font-size: 14px; font-weight: 800; }
+  .lut-dock .lut-table thead th .sig-w { color: #64748b; font-size: 11.5px; }
+  .lut-dock .lut-table td.lut-type .sub { font-size: 13px; }
+  .lut-dock .lut-table tbody tr:hover { background: #f1f5f9; }
+  .lut-dock .lut-table tbody tr.lut-cur { background: #fef3c7; outline-color: #f59e0b; }
+  /* 타입 선택 시 해당 타입 1행만 표시 (전체 개요일 때만 전체 행) */
+  .lut-dock:not(.show-all) .lut-body tr:not(.lut-cur) { display: none; }
+  .lut-dock .lut-body tr { cursor: default; }
+  .lut-dock .lut-table td.lut-type { color: #0f172a; }
+  .lut-dock .lut-table td.lut-type .sub { display: inline; margin-left: 6px; color: #64748b; }
+  .lut-dock .lut-table td.lut-op { color: #dc2626; }
+  .lut-dock .lut-table td.v-on  { color: #b45309; background: #fffbeb; font-weight: 800; }
+  .lut-dock .lut-table td.v-off { color: #64748b; }
+  .lut-dock .lut-table td.v-x   { color: #94a3b8; }
+  .lut-dock .lut-table td.v-val { color: #0f172a; font-weight: 700; }
+  .lut-dock .lut-table td.v-pc  { color: #0369a1; }
+
   .svg-viewport {
     flex: 1;
     overflow: hidden;
@@ -646,6 +696,45 @@
     border-radius: 2px;
   }
 
+  /* Control Unit Look-up Table Modal */
+  .lut-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    font-family: "Consolas", "Malgun Gothic", monospace;
+  }
+  .lut-table th, .lut-table td {
+    border: 1px solid #334155;
+    text-align: center;
+    padding: 8px 8px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .lut-table thead th {
+    background: #1e293b;
+    color: #94a3b8;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .lut-table thead th .sig-w { display: block; color: #64748b; font-weight: 400; font-size: 10.5px; }
+  .lut-table tbody tr { cursor: pointer; transition: background 0.15s; }
+  .lut-table tbody tr:hover { background: rgba(148, 163, 184, 0.10); }
+  .lut-table tbody tr.lut-cur { background: rgba(251, 191, 36, 0.13); outline: 2px solid #fbbf24; outline-offset: -2px; }
+  .lut-table td.lut-type { text-align: left; font-weight: 800; color: #f8fafc; }
+  .lut-table td.lut-type .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .lut-table td.lut-type .sub { display: block; color: #64748b; font-weight: 400; font-size: 10px; margin-left: 15px; }
+  .lut-table td.lut-op { color: #f87171; }
+  .lut-table td.v-on  { color: #fbbf24; font-weight: 800; }
+  .lut-table td.v-off { color: #64748b; }
+  .lut-table td.v-x   { color: #475569; font-style: italic; }
+  .lut-table td.v-val { color: #e2e8f0; }
+  .lut-table td.v-pc  { color: #7dd3fc; }
+  .lut-sub-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .lut-sub-grid .fmt-table { margin-bottom: 0; }
+  .lut-sub-grid h4 { font-size: 12px; color: #e2e8f0; margin-bottom: 6px; }
+  .lut-note { font-size: 11px; color: #94a3b8; margin: -6px 0 12px; line-height: 1.6; }
+  .lut-note code { color: #fbbf24; }
+
   .principle-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -785,6 +874,7 @@
       <button id="btn-all-stages" class="ctrl-btn" title="현재 타입 전체 경로 한꺼번에 보기">전체 경로</button>
       <button id="btn-tour" class="ctrl-btn" title="모든 명령어 타입 자동 순회">🔄 자동 순회</button>
       <button id="btn-fmt-modal" class="ctrl-btn" title="R/I/S/B/U/J 32-bit 명령어 배치 비교 및 설계 근거">📐 포맷 배치 비교</button>
+      <button id="btn-lut-modal" class="ctrl-btn" title="opcode별 Control Unit 출력 신호 Look-up 테이블 (RV32I_CPU.sv)">📋 Control LUT</button>
       <select id="speed-select" class="speed-select" title="애니메이션 속도">
         <option value="0.6">0.6x 느리게</option>
         <option value="1" selected>1.0x 보통</option>
@@ -810,6 +900,35 @@
         <span class="legend-item"><span class="legend-line" id="legend-data-line" style="background:#e53935"></span>데이터 경로</span>
         <span class="legend-item"><span class="legend-line dashed"></span>제어 신호</span>
         <span class="legend-item"><span class="legend-line" style="background:#059669"></span>PC 갱신 경로</span>
+      </div>
+    </div>
+
+    <div class="lut-dock" id="lut-dock">
+      <div class="lut-dock-head">
+        <span>📋 Control Unit Look-up 테이블 (opcode → 제어 신호)<span class="hint">선택한 타입의 제어 신호만 표시 · 전체 비교는 '상세'</span></span>
+        <span class="lut-dock-btns">
+          <button class="lut-dock-btn" id="btn-lut-detail">상세 (MUX/ALU 인코딩)</button>
+          <button class="lut-dock-btn" id="btn-lut-toggle">▲ 접기</button>
+        </span>
+      </div>
+      <div class="lut-dock-wrap">
+        <table class="lut-table">
+          <thead><tr>
+            <th>Type</th>
+            <th>opcode<span class="sig-w">[6:0]</span></th>
+            <th>write_en<span class="sig-w">1b</span></th>
+            <th>alu_src<span class="sig-w">1b</span></th>
+            <th>alu_control<span class="sig-w">4b alu_op_t</span></th>
+            <th>wb_src<span class="sig-w">3b</span></th>
+            <th>dwe<span class="sig-w">1b</span></th>
+            <th>mem_control<span class="sig-w">6b</span></th>
+            <th>branch<span class="sig-w">1b</span></th>
+            <th>jal_src<span class="sig-w">1b</span></th>
+            <th>jalr_src<span class="sig-w">1b</span></th>
+            <th>Next PC</th>
+          </tr></thead>
+          <tbody class="lut-body"></tbody>
+        </table>
       </div>
     </div>
 
@@ -1183,7 +1302,10 @@
     <div class="sec-box">
       <div class="sec-title">
         <span>Control Unit 제어 신호 (RV32I_CPU.sv)</span>
-        <span style="color:#fbbf24;font-size:10.5px;">● 활성(1/특정값)</span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <span style="color:#fbbf24;font-size:10.5px;">● 활성(1/특정값)</span>
+          <button id="btn-open-lut-inline" class="mini-link-btn">LUT</button>
+        </span>
       </div>
       <div class="ctrl-grid" id="ctrl-grid"></div>
     </div>
@@ -1195,6 +1317,79 @@
       <div class="step-list" id="step-list"></div>
     </div>
   </aside>
+  <!-- Control Unit Look-up Table Modal -->
+  <div class="modal-backdrop" id="lut-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>📋 Control Unit Look-up 테이블 — opcode별 제어 신호 (RV32I_CPU.sv · control_unit)</h2>
+        <button class="ctrl-btn" id="btn-close-lut">✕ 닫기 (ESC)</button>
+      </div>
+      <p class="lut-note">
+        always_comb 기본값: <code>write_en=0, alu_control=ALU_ADD, alu_src=0, dwe=0, wb_src=0, branch=0, jal_src=0, jalr_src=0</code> ·
+        <code>mem_control = {opcode[6:4], func3}</code>는 opcode와 무관하게 항상 연결(Load/Store에서만 의미) ·
+        <span style="color:#475569;font-style:italic">X</span> = 해당 타입에서 결과에 영향 없음(Don't care) · 행 클릭 시 해당 타입 데이터패스로 이동
+      </p>
+      <table class="lut-table">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>opcode<span class="sig-w">[6:0]</span></th>
+            <th>write_en<span class="sig-w">1b</span></th>
+            <th>alu_src<span class="sig-w">1b</span></th>
+            <th>alu_control<span class="sig-w">4b alu_op_t</span></th>
+            <th>wb_src<span class="sig-w">3b</span></th>
+            <th>dwe<span class="sig-w">1b</span></th>
+            <th>mem_control<span class="sig-w">6b</span></th>
+            <th>branch<span class="sig-w">1b</span></th>
+            <th>jal_src<span class="sig-w">1b</span></th>
+            <th>jalr_src<span class="sig-w">1b</span></th>
+            <th>Next PC</th>
+          </tr>
+        </thead>
+        <tbody class="lut-body"></tbody>
+      </table>
+
+      <div class="lut-sub-grid">
+        <div>
+          <h4>wb_src — WB 5:1 MUX (DATA_MEM_MUX)</h4>
+          <table class="fmt-table">
+            <thead><tr><th>wb_src</th><th>선택 입력</th><th>사용 타입</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>alu_result</td><td>R / I</td></tr>
+              <tr><td>1</td><td>drdata</td><td>Load</td></tr>
+              <tr><td>2</td><td>imm_extend</td><td>LUI</td></tr>
+              <tr><td>3</td><td>PC + imm</td><td>AUIPC</td></tr>
+              <tr><td>4</td><td>PC + 4</td><td>JAL / JALR</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h4>alu_control — alu_op_t {f7[5], f3}</h4>
+          <table class="fmt-table">
+            <thead><tr><th>4'b</th><th>연산</th><th>4'b</th><th>연산</th></tr></thead>
+            <tbody>
+              <tr><td>0_000</td><td>ADD</td><td>1_000</td><td>SUB</td></tr>
+              <tr><td>0_001</td><td>SLL</td><td>0_101</td><td>SRL</td></tr>
+              <tr><td>0_010</td><td>SLT</td><td>1_101</td><td>SRA</td></tr>
+              <tr><td>0_011</td><td>SLTU</td><td>0_110</td><td>OR</td></tr>
+              <tr><td>0_100</td><td>XOR</td><td>0_111</td><td>AND</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h4>PC 선택 (PC_MUX / JALR_MUX)</h4>
+          <table class="fmt-table">
+            <thead><tr><th>조건</th><th>다음 PC</th></tr></thead>
+            <tbody>
+              <tr><td>jal_src | (branch &amp; b_taken) = 0</td><td>PC + 4</td></tr>
+              <tr><td>위 조건 = 1, jalr_src = 0</td><td>PC + imm</td></tr>
+              <tr><td>위 조건 = 1, jalr_src = 1</td><td>rs1 + imm (alu_result)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- Format Comparison Modal -->
   <div class="modal-backdrop" id="fmt-modal">
     <div class="modal-card">
@@ -1390,7 +1585,7 @@ const TYPES = [
       "<strong>부호 비트 instr[31] 통일:</strong> I/S/B/U/J 모든 즉시값의 MSB(부호 비트)가 항상 bit[31]에 고정되어 imm_Extend 부호 확장 회로와 지연 시간을 최소화합니다.",
       "<strong>즉시값 비트 정렬 공유:</strong> B/J-type 즉시값이 흩어져 보이는 이유는 하드웨어 MUX 입력 수를 줄이기 위해 I/S/U-type과 같은 비트 위치에 맞추어 배치했기 때문입니다."
     ],
-    ctrl: { write_en: "-", alu_src: "-", alu_control: "-", wb_src: "-", dwe: "-", mem_control: "-", branch: "-", jal: "-", jalr: "-" },
+    ctrl: { write_en: "-", alu_src: "-", alu_control: "-", wb_src: "-", dwe: "-", mem_control: "-", branch: "-", jal_src: "-", jalr_src: "-" },
     muxSel: {},
     stages: {
       1: { title: "IF — 명령어 인출", desc: "PC가 가리키는 주소로 Instruction ROM에서 32-bit 명령어를 읽어옵니다.", wires: [], blocks: [] },
@@ -1424,7 +1619,7 @@ const TYPES = [
       "<strong>funct3 + funct7 계층 분리:</strong> opcode[6:0]는 모두 011_0011로 공유하고, 8종 기본 연산은 funct3[14:12]로, ADD/SUB·SRL/SRA만 funct7[5](instr[30]) 1비트로 구분해 alu_control을 4비트({func7[5], func3})로 단순화했습니다.",
       "<strong>향후 확장 여지 확보:</strong> funct7의 나머지 6비트는 RV32M(곱셈/나눗셈, funct7=000_0001) 등 표준 확장 명령어 공간으로 예약되어 있습니다."
     ],
-    ctrl: { write_en: "1", alu_src: "0 (RD2)", alu_control: "{f7[5],f3}", wb_src: "0 (ALU)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    ctrl: { write_en: "1", alu_src: "0 (RD2)", alu_control: "{f7[5], f3}", wb_src: "0 (ALU)", dwe: "0", mem_control: "X", branch: "0", jal_src: "0", jalr_src: "0" },
     muxSel: { mx1: 0, mx2: 0, mx3: 0 },
     stages: {
       1: {
@@ -1487,7 +1682,7 @@ const TYPES = [
       "<strong>Shift 명령어와 R-type 디코더 공유:</strong> SLLI/SRLI/SRAI는 shamt 5비트([24:20])만 쓰므로 남는 [31:25]의 instr[30]을 R-type의 funct7[5]와 같은 비트 위치에 두어 SRLI/SRAI 디코딩 로직을 공유합니다.",
       "<strong>즉각적인 부호 확장:</strong> imm의 부호 비트(imm[11])가 instr[31]에 놓여 signed'(instr[31:20])만으로 별도 비트 재배치 없이 32비트로 확장됩니다."
     ],
-    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "f3=101?{f7[5],f3}:{0,f3}", wb_src: "0 (ALU)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "f3==101 ? {f7[5],f3} : {0,f3}", wb_src: "0 (ALU)", dwe: "0", mem_control: "X", branch: "0", jal_src: "0", jalr_src: "0" },
     muxSel: { mx1: 1, mx2: 0, mx3: 0 },
     stages: {
       1: {
@@ -1548,7 +1743,7 @@ const TYPES = [
       "<strong>I-type과 imm_Extend 회로 완전 공유:</strong> Load는 base 주소(rs1), 오프셋(imm[11:0]), 목적 레지스터(rd)가 필요해 I-type과 피연산자 구조가 동일합니다. 실제로 RV32I_CPU.sv:386에서 IL_type, I_type, JALR_type이 하나의 case 분기를 공유합니다.",
       "<strong>funct3로 크기·부호 체계화:</strong> 하위 2비트(funct3[1:0])는 접근 크기(00=1B, 01=2B, 10=4B), 최상위 비트(funct3[2])는 확장 방식(0=Signed, 1=Unsigned)으로 규칙적으로 배치해 DATA_MEMORY 디코딩을 단순화했습니다."
     ],
-    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "1 (DMEM)", dwe: "0", mem_control: "{000,f3}", branch: "0", jal: "0", jalr: "0" },
+    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "1 (DMEM)", dwe: "0", mem_control: "{000, f3}", branch: "0", jal_src: "0", jalr_src: "0" },
     muxSel: { mx1: 1, mx2: 1, mx3: 0 },
     stages: {
       1: {
@@ -1613,7 +1808,7 @@ const TYPES = [
       "<strong>I-type과 상위 7비트 정렬 일치:</strong> 상위 imm[11:5]가 I-type의 imm[11:5]와 정확히 같은 [31:25]에 놓이므로, imm_Extend에서 상위 비트 MUX가 필요 없고 부호 비트 instr[31] 위치도 동일하게 유지됩니다.",
       "<strong>하드웨어 주의점:</strong> WA 포트에 instr[11:7](=imm[4:0])이 직결되어 있으므로 Control Unit이 반드시 write_en=0으로 RegFile 쓰기를 차단해야 합니다."
     ],
-    ctrl: { write_en: "0", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "0 (X)", dwe: "1", mem_control: "{010,f3}", branch: "0", jal: "0", jalr: "0" },
+    ctrl: { write_en: "0", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "X", dwe: "1", mem_control: "{010, f3}", branch: "0", jal_src: "0", jalr_src: "0" },
     muxSel: { mx1: 1, mx3: 0 },
     stages: {
       1: {
@@ -1677,7 +1872,7 @@ const TYPES = [
       "<strong>imm[0]=0 생략으로 분기 범위 2배 확대:</strong> 명령어는 최소 2바이트(16-bit C확장 호환) 정렬이므로 항상 0인 imm[0]을 인코딩하지 않고, 그 빈자리(instr[7])에 imm[11]을, 부호 비트 자리(instr[31])에 imm[12]를 배치해 ±4KB(13-bit) 범위를 확보했습니다.",
       "<strong>부호 비트 instr[31] 불변 유지:</strong> 덕분에 모든 포맷의 Sign-extension 팬아웃이 instr[31] 한 비트로 통일됩니다."
     ],
-    ctrl: { write_en: "0", alu_src: "0 (RD2)", alu_control: "{0,f3}", wb_src: "0 (X)", dwe: "0", mem_control: "X", branch: "1", jal: "0", jalr: "0" },
+    ctrl: { write_en: "0", alu_src: "0 (RD2)", alu_control: "{0, f3}", wb_src: "X", dwe: "0", mem_control: "X", branch: "1", jal_src: "0", jalr_src: "0" },
     muxSel: { mx1: 0, mx4: 0, mx3: 1 },
     stages: {
       1: {
@@ -1741,7 +1936,7 @@ const TYPES = [
       "<strong>2-byte 정렬 활용:</strong> 항상 0인 imm[0]을 생략하고 instr[7]에 imm[11], instr[31]에 imm[12](부호 비트)를 배치해 12비트로 13-bit(±4KB) 분기 오프셋을 표현합니다.",
       "<strong>Not-Taken 시 동작:</strong> 오프셋 계산과 무관하게 comp가 b_taken=0을 내보내므로 PC_MUX가 PC+4를 선택합니다."
     ],
-    ctrl: { write_en: "0", alu_src: "0 (RD2)", alu_control: "{0,f3}", wb_src: "0 (X)", dwe: "0", mem_control: "X", branch: "1", jal: "0", jalr: "0" },
+    ctrl: { write_en: "0", alu_src: "0 (RD2)", alu_control: "{0, f3}", wb_src: "X", dwe: "0", mem_control: "X", branch: "1", jal_src: "0", jalr_src: "0" },
     muxSel: { mx1: 0, mx3: 0 },
     stages: {
       1: {
@@ -1802,7 +1997,7 @@ const TYPES = [
       "<strong>시프트/배선 비용 제로:</strong> instr[31:12]가 이미 결과의 상위 20비트 위치에 그대로 놓여 있으므로 imm_Extend는 하위에 12'd0만 붙이면 됩니다({instr[31:12], 12'd0}).",
       "<strong>rd[11:7] 위치 고정:</strong> rs1/rs2/funct3를 제거해 20비트를 확보하면서도 rd 위치는 모든 포맷과 동일하게 유지했습니다."
     ],
-    ctrl: { write_en: "1", alu_src: "0 (X)", alu_control: "ALU_ADD (X)", wb_src: "2 (LUI imm)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    ctrl: { write_en: "1", alu_src: "X", alu_control: "X", wb_src: "2 (Imm)", dwe: "0", mem_control: "X", branch: "0", jal_src: "0", jalr_src: "0" },
     muxSel: { mx2: 2, mx3: 0 },
     stages: {
       1: {
@@ -1860,7 +2055,7 @@ const TYPES = [
       "<strong>LUI와 100% 동일 포맷으로 PC-상대 32-bit 주소 지정:</strong> AUIPC + ADDI/LW/JALR 조합으로 현재 PC 기준 ±2GB(32-bit 전체) 내 임의 주소에 접근하는 위치 독립 코드(PIC)를 2명령어로 구성합니다.",
       "<strong>전용 PC Adder(ADD1) 재사용:</strong> Branch/JAL에서 쓰는 pc + imm_extend 가산기(PC_ALU_1)를 그대로 재사용해 WB MUX(3)로 연결하므로 추가 가산기 없이 구현됩니다."
     ],
-    ctrl: { write_en: "1", alu_src: "0 (X)", alu_control: "ALU_ADD (X)", wb_src: "3 (PC+Imm)", dwe: "0", mem_control: "X", branch: "0", jal: "0", jalr: "0" },
+    ctrl: { write_en: "1", alu_src: "X", alu_control: "X", wb_src: "3 (PC+Imm)", dwe: "0", mem_control: "X", branch: "0", jal_src: "0", jalr_src: "0" },
     muxSel: { mx2: 3, mx3: 0 },
     stages: {
       1: {
@@ -1919,7 +2114,7 @@ const TYPES = [
       "<strong>타 포맷과의 정교한 비트 정렬:</strong> ① 부호 비트 imm[20] → instr[31] 고정, ② imm[19:12] → <strong>U-type과 같은 [19:12]</strong>, ③ imm[10:1] → <strong>I-type과 같은 [30:21]</strong>, ④ 남는 1비트 자리 instr[20]에 imm[11] 배치!",
       "<strong>±1MB 점프 범위 확보:</strong> 항상 0인 imm[0]을 생략하여 20비트 공간으로 21-bit signed(±1MB) 장거리 함수 호출을 지원하며, rd[11:7]에 PC+4를 저장합니다."
     ],
-    ctrl: { write_en: "1", alu_src: "0 (X)", alu_control: "ALU_ADD (X)", wb_src: "4 (PC+4)", dwe: "0", mem_control: "X", branch: "0", jal: "1", jalr: "0" },
+    ctrl: { write_en: "1", alu_src: "X", alu_control: "X", wb_src: "4 (PC+4)", dwe: "0", mem_control: "X", branch: "0", jal_src: "1", jalr_src: "0" },
     muxSel: { mx2: 4, mx4: 0, mx3: 1 },
     stages: {
       1: {
@@ -1982,7 +2177,7 @@ const TYPES = [
       "<strong>imm_Extend & ALU 재사용:</strong> I-type과 같은 imm[11:0]([31:20])을 쓰므로 별도 즉시값 생성기 없이 기존 ALU(rs1 + imm)를 그대로 사용합니다.",
       "<strong>LSB(& ~1) 마스킹:</strong> JAL/Branch와 달리 imm[0]을 생략하지 않고 12-bit 바이트 오프셋을 그대로 더한 뒤, JALR_MUX에서 최하위 비트만 0으로 클리어({alu_result[31:1], 1'b0})해 2-byte 정렬을 보장합니다."
     ],
-    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "4 (PC+4)", dwe: "0", mem_control: "X", branch: "0", jal: "1", jalr: "1" },
+    ctrl: { write_en: "1", alu_src: "1 (Imm)", alu_control: "ALU_ADD", wb_src: "4 (PC+4)", dwe: "0", mem_control: "X", branch: "0", jal_src: "1", jalr_src: "1" },
     muxSel: { mx1: 1, mx2: 4, mx4: 1, mx3: 1 },
     stages: {
       1: {
@@ -2434,6 +2629,7 @@ function hexToTint(hex, alpha) {
 // ============================================================================
 function updateInfoPanel() {
   const tp = currentType;
+  highlightLut();
   document.getElementById("type-card").style.borderLeftColor = tp.color;
   document.getElementById("info-title").textContent = tp.label;
   document.getElementById("info-title").style.color = tp.color === "#334155" ? "#f8fafc" : "#ffffff";
@@ -2463,7 +2659,9 @@ function updateInfoPanel() {
   // Control Unit Grid
   const ctrlGrid = document.getElementById("ctrl-grid");
   ctrlGrid.innerHTML = Object.entries(tp.ctrl).map(([k, v]) => {
-    const isOn = v !== "0" && v !== "-" && !v.endsWith("(X)") && v !== "X";
+    // LUT과 동일 규칙: X/- 는 비활성, 1-bit 신호는 1일 때만 활성, 다중 비트 신호는 값이 있으면 활성
+    const multiBit = ["alu_control", "wb_src", "mem_control"].includes(k);
+    const isOn = v !== "-" && v !== "X" && (multiBit || v.startsWith("1"));
     return `
       <div class="ctrl-cell ${isOn ? "is-on" : ""}">
         <span class="c-key">${k}</span>
@@ -2545,6 +2743,7 @@ window.addEventListener("mouseup", () => { dragging = false; });
 window.addEventListener("keydown", e => {
   if (e.code === "Escape") {
     document.getElementById("fmt-modal").classList.remove("open");
+    document.getElementById("lut-modal").classList.remove("open");
     return;
   }
   if (e.code === "Space") {
@@ -2565,6 +2764,75 @@ document.getElementById("btn-close-modal").addEventListener("click", () => fmtMo
 fmtModal.addEventListener("click", e => {
   if (e.target === fmtModal) fmtModal.classList.remove("open");
 });
+
+// Control Unit Look-up Table (values from rtl/RV32I_CPU.sv control_unit)
+const CTRL_LUT = [
+  { id: "R",     name: "R-type",  sub: "ADD/SUB/SLL/…/AND", op: "011_0011", we: "1", asrc: "0 (RD2)", alu: "{f7[5], f3}",                       wb: "0 (ALU)",    dwe: "0", mem: "X",                 br: "0", jal: "0", jalr: "0", pc: "PC + 4" },
+  { id: "I",     name: "I-type",  sub: "ADDI/SLTI/…/SRAI",  op: "001_0011", we: "1", asrc: "1 (Imm)", alu: "f3==101 ? {f7[5],f3} : {0,f3}",     wb: "0 (ALU)",    dwe: "0", mem: "X",                 br: "0", jal: "0", jalr: "0", pc: "PC + 4" },
+  { id: "IL",    name: "IL-type", sub: "LB/LH/LW/LBU/LHU",  op: "000_0011", we: "1", asrc: "1 (Imm)", alu: "ALU_ADD",                          wb: "1 (DMEM)",   dwe: "0", mem: "{000, f3}",         br: "0", jal: "0", jalr: "0", pc: "PC + 4" },
+  { id: "S",     name: "S-type",  sub: "SB/SH/SW",          op: "010_0011", we: "0", asrc: "1 (Imm)", alu: "ALU_ADD",                          wb: "X",          dwe: "1", mem: "{010, f3}",         br: "0", jal: "0", jalr: "0", pc: "PC + 4" },
+  { id: "B_T",   name: "B-type",  sub: "BEQ/BNE/BLT/BGE/…", op: "110_0011", we: "0", asrc: "0 (RD2)", alu: "{0, f3}",                          wb: "X",          dwe: "0", mem: "X",                 br: "1", jal: "0", jalr: "0", pc: "b_taken ? PC + imm : PC + 4" },
+  { id: "LUI",   name: "U-type",  sub: "LUI",               op: "011_0111", we: "1", asrc: "X",       alu: "X",                                wb: "2 (Imm)",    dwe: "0", mem: "X",                 br: "0", jal: "0", jalr: "0", pc: "PC + 4" },
+  { id: "AUIPC", name: "U-type",  sub: "AUIPC",             op: "001_0111", we: "1", asrc: "X",       alu: "X",                                wb: "3 (PC+Imm)", dwe: "0", mem: "X",                 br: "0", jal: "0", jalr: "0", pc: "PC + 4" },
+  { id: "JAL",   name: "J-type",  sub: "JAL",               op: "110_1111", we: "1", asrc: "X",       alu: "X",                                wb: "4 (PC+4)",   dwe: "0", mem: "X",                 br: "0", jal: "1", jalr: "0", pc: "PC + imm" },
+  { id: "JALR",  name: "JL-type", sub: "JALR",              op: "110_0111", we: "1", asrc: "1 (Imm)", alu: "ALU_ADD",                          wb: "4 (PC+4)",   dwe: "0", mem: "X",                 br: "0", jal: "1", jalr: "1", pc: "rs1 + imm" },
+];
+
+function lutCls(v, isBit) {
+  if (v === "X") return "v-x";
+  if (isBit) return v.startsWith("1") ? "v-on" : "v-off";
+  return "v-val";
+}
+
+function renderLut() {
+  const rowsHtml = CTRL_LUT.map(r => {
+    const t = TYPES.find(x => x.id === r.id);
+    const color = t ? t.color : "#94a3b8";
+    const cell = (v, bit) => `<td class="${lutCls(v, bit)}">${v}</td>`;
+    return `<tr data-id="${r.id}">
+      <td class="lut-type"><span class="dot" style="background:${color}"></span>${r.name}<span class="sub">${r.sub}</span></td>
+      <td class="lut-op">${r.op}</td>
+      ${cell(r.we, true)}${cell(r.asrc, true)}${cell(r.alu, false)}${cell(r.wb, false)}
+      ${cell(r.dwe, true)}${cell(r.mem, false)}${cell(r.br, true)}${cell(r.jal, true)}${cell(r.jalr, true)}
+      <td class="v-pc">${r.pc}</td>
+    </tr>`;
+  }).join("");
+  document.querySelectorAll(".lut-body").forEach(body => {
+    body.innerHTML = rowsHtml;
+    body.querySelectorAll("tr").forEach(tr => {
+      tr.addEventListener("click", () => {
+        lutModal.classList.remove("open");
+        selectType(tr.dataset.id, true);
+      });
+    });
+  });
+  highlightLut();
+}
+
+function highlightLut() {
+  const cur = currentType.id === "B_NT" ? "B_T" : currentType.id;
+  document.querySelectorAll(".lut-body tr").forEach(tr => {
+    tr.classList.toggle("lut-cur", tr.dataset.id === cur);
+  });
+  const dock = document.getElementById("lut-dock");
+  if (dock) dock.classList.toggle("show-all", cur === "ALL");
+}
+
+const lutModal = document.getElementById("lut-modal");
+const openLut = () => { highlightLut(); lutModal.classList.add("open"); };
+document.getElementById("btn-lut-modal").addEventListener("click", openLut);
+document.getElementById("btn-open-lut-inline").addEventListener("click", openLut);
+document.getElementById("btn-close-lut").addEventListener("click", () => lutModal.classList.remove("open"));
+lutModal.addEventListener("click", e => {
+  if (e.target === lutModal) lutModal.classList.remove("open");
+});
+document.getElementById("btn-lut-detail").addEventListener("click", openLut);
+document.getElementById("btn-lut-toggle").addEventListener("click", e => {
+  const dock = document.getElementById("lut-dock");
+  const collapsed = dock.classList.toggle("collapsed");
+  e.currentTarget.textContent = collapsed ? "▼ 펼치기" : "▲ 접기";
+});
+renderLut();
 
 // Initialize
 updateInfoPanel();

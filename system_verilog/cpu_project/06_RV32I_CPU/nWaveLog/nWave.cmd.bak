@@ -1,0 +1,78 @@
+wvSetPosition -win $_nWave1 {("G1" 0)}
+wvOpenFile -win $_nWave1 \
+           {/home/hedu20/Ahnsung/systemverilog/06_RV32I_CPU/novas.fsdb}
+wvRestoreSignal -win $_nWave1 "signal.rc" -overWriteAutoAlias on -appendSignals \
+           on
+verdiSetActWin -win $_nWave1
+wvResizeWindow -win $_nWave1 -891 319 952 1645
+wvSetCursor -win $_nWave1 636206.233796 -snap {("REGISTER_FILE" 0)}
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoom -win $_nWave1 308099.942236 405881.268461
+wvResizeWindow -win $_nWave1 0 0 1699 898
+wvScrollDown -win $_nWave1 1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoom -win $_nWave1 224377.858177 480809.696093
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvResizeWindow -win $_nWave1 -107 353 952 1645
+wvResizeWindow -win $_nWave1 0 0 1699 898
+wvResizeWindow -win $_nWave1 -107 353 952 1645
+wvResizeWindow -win $_nWave1 0 0 1699 898
+wvResizeWindow -win $_nWave1 -26 112 952 1645
+wvResizeWindow -win $_nWave1 0 0 1699 898
+wvZoom -win $_nWave1 220606.801737 399731.982634
+wvZoom -win $_nWave1 233827.328836 395454.753278
+wvSetCursor -win $_nWave1 234762.943449 -snap {("Control_unit" 0)}
+wvSetCursor -win $_nWave1 241429.197569 -snap {("Control_unit" 0)}
+wvSetCursor -win $_nWave1 243768.234102 -snap {("imm_extends" 1)}
+wvSetCursor -win $_nWave1 245171.656022 -snap {("imm_extends" 1)}
+wvSetCursor -win $_nWave1 235698.558063 -snap {("imm_extends" 0)}
+wvSetCursor -win $_nWave1 234762.943449 -snap {("PC_COUNTER" 1)}
+wvSetMarker -win $_nWave1 233827.328836
+wvSetMarker -win $_nWave1 233827.328836
+wvSetCursor -win $_nWave1 236985.028156 -snap {("debug" 0)}
+wvSetCursor -win $_nWave1 234879.895276 -snap {("debug" 1)}
+wvSetCursor -win $_nWave1 235347.702583 -snap {("PC_COUNTER" 0)}
+wvSetMarker -win $_nWave1 234178.184316
+wvSetMarker -win $_nWave1 234529.039796
+wvSetCursor -win $_nWave1 239791.871996 -snap {("PC_COUNTER" 0)}
+wvSetCursor -win $_nWave1 243885.185929 -snap {("PC_COUNTER" 1)}
+wvSetCursor -win $_nWave1 244586.896889 -snap {("PC_COUNTER" 1)}
+wvSetMarker -win $_nWave1 234178.184316
+wvSetCursor -win $_nWave1 234178.184316 -snap {("PC_COUNTER" 0)}
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvSetMarker -win $_nWave1 -keepViewRange -name "function start" 248329.355
+wvSetCursor -win $_nWave1 248212.403515 -snap {("PC_COUNTER" 0)}
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvSetMarker -win $_nWave1 -keepViewRange -name "function start" 234762.943
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvZoom -win $_nWave1 233827.328836 235815.509889
+wvUnselectUserMarker -win $_nWave1
+wvUnselectUserMarker -win $_nWave1
+wvUnselectUserMarker -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvSelectUserMarker -win $_nWave1 -name "function start"
+wvSetMarker -win $_nWave1 -keepViewRange -name "function start" 233325.248
+wvZoom -win $_nWave1 233256.194337 233486.374488
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoom -win $_nWave1 233312.656762 234874.284182
+wvExit

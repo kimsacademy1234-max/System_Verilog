@@ -1,0 +1,8 @@
+0.7
+2020.2
+Nov 18 2020
+09:47:47
+D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv,1797173507,systemVerilog,,D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/dmem_b.sv,,DATA_MEMORY,,,,,,,,
+D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/dmem_b.sv,1797174200,systemVerilog,,D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/tb_mem.sv,,DMEM_B,,,,,,,,
+D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/rv32i_pkg.sv,1797173507,systemVerilog,D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv;D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/dmem_b.sv;D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/tb_mem.sv,D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv,,rv32i_pkg,,,,,,,,
+D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/tb_mem.sv,1797174200,systemVerilog,,,,tb_mem,,,,,,,,

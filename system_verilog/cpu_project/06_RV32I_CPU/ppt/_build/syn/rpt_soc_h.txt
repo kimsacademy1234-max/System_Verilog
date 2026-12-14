@@ -1,0 +1,46 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date         : Sun Dec 13 23:55:33 2026
+| Host         : DESKTOP-7CFQ9ND running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -file rpt_soc_h.txt
+| Design       : soc_async
+| Device       : 7a35tcpg236-1
+| Design State : Synthesized
+------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++---------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+|       Instance      |      Module     | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++---------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+| soc_async           |           (top) |      11492 |      11444 |      48 |    0 | 2080 |      0 |      0 |          0 |
+|   (soc_async)       |           (top) |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|   U_CPU             |       RV32I_CPU |        765 |        717 |      48 |    0 |   32 |      0 |      0 |          0 |
+|     (U_CPU)         |       RV32I_CPU |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|     U_CONTROL       |    control_unit |         13 |         13 |       0 |    0 |    0 |      0 |      0 |          0 |
+|     U_DATA_PATH     |       data_path |        752 |        704 |      48 |    0 |   32 |      0 |      0 |          0 |
+|       (U_DATA_PATH) |       data_path |          1 |          1 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       ALU           |             alu |        456 |        456 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       DATA_MEM_MUX  |          mux5x1 |         64 |         64 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       EXTEND_MUX    |       mux2x1__1 |         16 |         16 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       JALR_MUX      |          mux2x1 |         16 |         16 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       PC_ALU_0      |       pc_alu__1 |          1 |          1 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       PC_ALU_1      |          pc_alu |         32 |         32 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       PC_MUX        |       mux2x1__2 |         16 |         16 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       REGISTER_FILE |   register_file |        113 |         65 |      48 |    0 |    0 |      0 |      0 |          0 |
+|       U_IMM_EXTEND  |     imm_extends |         37 |         37 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       U_PC_COUNT    | program_counter |          0 |          0 |       0 |    0 |   32 |      0 |      0 |          0 |
+|         U_PC_REG    |     pc_register |          0 |          0 |       0 |    0 |   32 |      0 |      0 |          0 |
+|   U_DMEM            |     DATA_MEMORY |      10669 |      10669 |       0 |    0 | 2048 |      0 |      0 |          0 |
+|   U_IMEM            | INSTRUCTION_MEM |         58 |         58 |       0 |    0 |    0 |      0 |      0 |          0 |
++---------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+
+

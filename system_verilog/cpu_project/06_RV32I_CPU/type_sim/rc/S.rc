@@ -1,0 +1,26 @@
+Magic 271485
+Revision Verdi_W-2024.09-SP2
+viewPort 0 0 1699 898 214 77
+openDirFile -d / "" "/home/hedu20/Ahnsung/systemverilog/06_type_cap_v4/novas.fsdb"
+signalSpacing 5
+zoom 365000.000000 405000.000000
+cursor 365000.000000
+marker 365000.000000
+top 0
+markerPos 30
+activeDirFile "" "/home/hedu20/Ahnsung/systemverilog/06_type_cap_v4/novas.fsdb"
+addGroup "S 365~405ns"
+addSignal  -h 15 /tb_RV32I_TOP/clk
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_DATA_PATH/U_PC_COUNT/pc[31:0]
+addSignal -c ID_GREEN7 -ls solid -lw 1 -UNSIGNED -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_CONTROL/dbg_mem_control[5:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/daddr[31:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/dwdata[31:0]
+addSignal  -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_CONTROL/dwe
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[0][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[1][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[2][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[3][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[252][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[253][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[254][7:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/U_DATA_MEMORY/data_mem[255][7:0]

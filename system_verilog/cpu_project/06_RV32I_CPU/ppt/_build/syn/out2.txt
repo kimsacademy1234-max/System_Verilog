@@ -1,0 +1,477 @@
+
+****** Vivado v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source run2.tcl
+# set P xc7a35tcpg236-1
+# proc go {top files args} { global P
+#   create_project -in_memory -part $P
+#   read_verilog -sv $files
+#   synth_design -top $top -part $P -mode out_of_context {*}$args
+#   report_utilization -hierarchical -file rpt_${top}_h.txt
+#   report_utilization -file rpt_${top}.txt
+#   foreach c {FDRE FDCE FDPE FDSE RAMB18E1 RAMB36E1} { puts "RES $top $c [llength [get_cells -hier -quiet -filter "REF_NAME==$c"]]" }
+#   puts "RES $top LUTRAM [llength [get_cells -hier -quiet -filter {REF_NAME=~RAM*[MXDS] && REF_NAME!~RAMB*}]]"
+#   puts "RES $top LUT [llength [get_cells -hier -quiet -filter {REF_NAME=~LUT*}]]"
+#   close_project }
+# go ram_bank {mem_alt.sv}
+Command: synth_design -top ram_bank -part xc7a35tcpg236-1 -mode out_of_context
+Starting synth_design
+Attempting to get a license for feature 'Synthesis' and/or device 'xc7a35t'
+INFO: [Common 17-349] Got license for feature 'Synthesis' and/or device 'xc7a35t'
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+INFO: [Synth 8-7078] Launching helper process for spawning children vivado processes
+INFO: [Synth 8-7075] Helper process launched with PID 20396
+---------------------------------------------------------------------------------
+Starting Synthesize : Time (s): cpu = 00:00:03 ; elapsed = 00:00:03 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+INFO: [Synth 8-6157] synthesizing module 'ram_bank' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/mem_alt.sv:10]
+INFO: [Synth 8-6155] done synthesizing module 'ram_bank' (1#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/mem_alt.sv:10]
+---------------------------------------------------------------------------------
+Finished Synthesize : Time (s): cpu = 00:00:03 ; elapsed = 00:00:04 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Constraint Validation : Time (s): cpu = 00:00:04 ; elapsed = 00:00:05 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Loading Part and Timing Information
+---------------------------------------------------------------------------------
+Loading part: xc7a35tcpg236-1
+---------------------------------------------------------------------------------
+INFO: [Device 21-403] Loading part xc7a35tcpg236-1
+Finished Loading Part and Timing Information : Time (s): cpu = 00:00:04 ; elapsed = 00:00:05 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 2 : Time (s): cpu = 00:00:04 ; elapsed = 00:00:05 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+No constraint files found.
+---------------------------------------------------------------------------------
+Start RTL Component Statistics 
+---------------------------------------------------------------------------------
+Detailed RTL Component Info : 
+---------------------------------------------------------------------------------
+Finished RTL Component Statistics 
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Part Resource Summary
+---------------------------------------------------------------------------------
+Part Resources:
+DSPs: 90 (col length:60)
+BRAMs: 100 (col length: RAMB18 60 RAMB36 30)
+---------------------------------------------------------------------------------
+Finished Part Resource Summary
+---------------------------------------------------------------------------------
+No constraint files found.
+---------------------------------------------------------------------------------
+Start Cross Boundary and Area Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Cross Boundary and Area Optimization : Time (s): cpu = 00:00:07 ; elapsed = 00:00:08 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+
+Distributed RAM: Preliminary Mapping	Report (see note below)
++------------+------------+-----------+----------------------+---------------+
+|Module Name | RTL Object | Inference | Size (Depth x Width) | Primitives    | 
++------------+------------+-----------+----------------------+---------------+
+|ram_bank    | B[0].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
+|ram_bank    | B[1].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
+|ram_bank    | B[2].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
+|ram_bank    | B[3].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
++------------+------------+-----------+----------------------+---------------+
+
+Note: The table above is a preliminary report that shows the Distributed RAMs at the current stage of the synthesis flow. Some Distributed RAMs may be reimplemented as non Distributed RAM primitives later in the synthesis flow. Multiple instantiated RAMs are reported only once.
+---------------------------------------------------------------------------------
+Finished ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+No constraint files found.
+---------------------------------------------------------------------------------
+Start Timing Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Timing Optimization : Time (s): cpu = 00:00:07 ; elapsed = 00:00:08 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+
+Distributed RAM: Final Mapping	Report
++------------+------------+-----------+----------------------+---------------+
+|Module Name | RTL Object | Inference | Size (Depth x Width) | Primitives    | 
++------------+------------+-----------+----------------------+---------------+
+|ram_bank    | B[0].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
+|ram_bank    | B[1].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
+|ram_bank    | B[2].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
+|ram_bank    | B[3].m_reg | Implied   | 64 x 8               | RAM64X1S x 8	 | 
++------------+------------+-----------+----------------------+---------------+
+
+---------------------------------------------------------------------------------
+Finished ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Technology Mapping
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Technology Mapping : Time (s): cpu = 00:00:07 ; elapsed = 00:00:08 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished IO Insertion : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Instances
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Instances : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Rebuilding User Hierarchy
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Rebuilding User Hierarchy : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Ports
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Ports : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Nets
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Nets : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Writing Synthesis Report
+---------------------------------------------------------------------------------
+
+Report BlackBoxes: 
++-+--------------+----------+
+| |BlackBox name |Instances |
++-+--------------+----------+
++-+--------------+----------+
+
+Report Cell Usage: 
++------+---------+------+
+|      |Cell     |Count |
++------+---------+------+
+|1     |RAM64X1S |    32|
++------+---------+------+
+
+Report Instance Areas: 
++------+---------+-------+------+
+|      |Instance |Module |Cells |
++------+---------+-------+------+
+|1     |top      |       |    32|
++------+---------+-------+------+
+---------------------------------------------------------------------------------
+Finished Writing Synthesis Report : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+Synthesis finished with 0 errors, 0 critical warnings and 0 warnings.
+Synthesis Optimization Runtime : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+Synthesis Optimization Complete : Time (s): cpu = 00:00:09 ; elapsed = 00:00:11 . Memory (MB): peak = 1105.812 ; gain = 0.000
+INFO: [Project 1-571] Translating synthesized netlist
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1105.812 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 32 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+INFO: [Project 1-570] Preparing netlist for logic optimization
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1105.812 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+  A total of 32 instances were transformed.
+  RAM64X1S => RAM64X1S (RAMS64E): 32 instances
+
+INFO: [Common 17-83] Releasing license: Synthesis
+14 Infos, 0 Warnings, 0 Critical Warnings and 0 Errors encountered.
+synth_design completed successfully
+synth_design: Time (s): cpu = 00:00:12 ; elapsed = 00:00:15 . Memory (MB): peak = 1105.812 ; gain = 0.000
+RES ram_bank FDRE 0
+RES ram_bank FDCE 0
+RES ram_bank FDPE 0
+RES ram_bank FDSE 0
+RES ram_bank RAMB18E1 0
+RES ram_bank RAMB36E1 0
+RES ram_bank LUTRAM 0
+RES ram_bank LUT 0
+# create_project -in_memory -part $P
+# read_verilog -sv {rv32i_pkg.sv RV32I_CPU.sv INSTRUCTION_MEM.sv DATA_MEMORY.sv soc_async.sv}
+# synth_design -top soc_async -part $P -mode out_of_context -flatten_hierarchy none
+Command: synth_design -top soc_async -part xc7a35tcpg236-1 -mode out_of_context -flatten_hierarchy none
+Starting synth_design
+Attempting to get a license for feature 'Synthesis' and/or device 'xc7a35t'
+INFO: [Common 17-349] Got license for feature 'Synthesis' and/or device 'xc7a35t'
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+---------------------------------------------------------------------------------
+Starting Synthesize : Time (s): cpu = 00:00:03 ; elapsed = 00:00:03 . Memory (MB): peak = 1105.812 ; gain = 0.000
+---------------------------------------------------------------------------------
+INFO: [Synth 8-6157] synthesizing module 'soc_async' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/soc_async.sv:2]
+INFO: [Synth 8-6157] synthesizing module 'RV32I_CPU' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:5]
+INFO: [Synth 8-6157] synthesizing module 'control_unit' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:60]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:99]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:169]
+INFO: [Synth 8-6155] done synthesizing module 'control_unit' (1#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:60]
+INFO: [Synth 8-6157] synthesizing module 'data_path' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:271]
+	Parameter MEM_WIDTH bound to: 32 - type: integer 
+INFO: [Synth 8-6157] synthesizing module 'program_counter' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:516]
+	Parameter MEM_WIDTH bound to: 32 - type: integer 
+INFO: [Synth 8-6157] synthesizing module 'pc_register' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:544]
+INFO: [Synth 8-6155] done synthesizing module 'pc_register' (2#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:544]
+INFO: [Synth 8-6155] done synthesizing module 'program_counter' (3#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:516]
+INFO: [Synth 8-6157] synthesizing module 'imm_extends' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:462]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:476]
+INFO: [Synth 8-6155] done synthesizing module 'imm_extends' (4#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:462]
+INFO: [Synth 8-6157] synthesizing module 'register_file' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:576]
+	Parameter MEM_WIDTH bound to: 32 - type: integer 
+INFO: [Synth 8-6155] done synthesizing module 'register_file' (5#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:576]
+INFO: [Synth 8-6157] synthesizing module 'alu' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:620]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:644]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:663]
+INFO: [Synth 8-6155] done synthesizing module 'alu' (6#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:620]
+INFO: [Synth 8-6157] synthesizing module 'mux2x1' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:682]
+INFO: [Synth 8-6155] done synthesizing module 'mux2x1' (7#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:682]
+INFO: [Synth 8-6157] synthesizing module 'mux5x1' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:701]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:715]
+INFO: [Synth 8-6155] done synthesizing module 'mux5x1' (8#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:701]
+INFO: [Synth 8-6157] synthesizing module 'pc_alu' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:559]
+INFO: [Synth 8-6155] done synthesizing module 'pc_alu' (9#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:559]
+INFO: [Synth 8-6155] done synthesizing module 'data_path' (10#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:271]
+INFO: [Synth 8-6155] done synthesizing module 'RV32I_CPU' (11#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/RV32I_CPU.sv:5]
+INFO: [Synth 8-6157] synthesizing module 'INSTRUCTION_MEM' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/INSTRUCTION_MEM.sv:4]
+INFO: [Synth 8-3876] $readmem data file 'func.rom' is read successfully [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/INSTRUCTION_MEM.sv:98]
+INFO: [Synth 8-6155] done synthesizing module 'INSTRUCTION_MEM' (12#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/INSTRUCTION_MEM.sv:4]
+INFO: [Synth 8-6157] synthesizing module 'DATA_MEMORY' [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv:4]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv:30]
+INFO: [Synth 8-155] case statement is not full and has no default [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv:62]
+Reason is one or more of the following :
+	1: RAM has multiple writes via different ports in same process. If RAM inferencing intended, write to one port per process. 
+	2: Unable to determine number of words or word size in RAM. 
+	3: No valid read/write found for RAM. 
+RAM "data_mem_reg" dissolved into registers
+INFO: [Synth 8-6155] done synthesizing module 'DATA_MEMORY' (13#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv:4]
+INFO: [Synth 8-6155] done synthesizing module 'soc_async' (14#1) [D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/soc_async.sv:2]
+---------------------------------------------------------------------------------
+Finished Synthesize : Time (s): cpu = 00:00:04 ; elapsed = 00:00:05 . Memory (MB): peak = 1135.078 ; gain = 29.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Constraint Validation : Time (s): cpu = 00:00:04 ; elapsed = 00:00:05 . Memory (MB): peak = 1153.996 ; gain = 48.184
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Loading Part and Timing Information
+---------------------------------------------------------------------------------
+Loading part: xc7a35tcpg236-1
+---------------------------------------------------------------------------------
+Finished Loading Part and Timing Information : Time (s): cpu = 00:00:04 ; elapsed = 00:00:05 . Memory (MB): peak = 1153.996 ; gain = 48.184
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 2 : Time (s): cpu = 00:00:10 ; elapsed = 00:00:11 . Memory (MB): peak = 1163.160 ; gain = 57.348
+---------------------------------------------------------------------------------
+No constraint files found.
+---------------------------------------------------------------------------------
+Start RTL Component Statistics 
+---------------------------------------------------------------------------------
+Detailed RTL Component Info : 
++---Adders : 
+	   2 Input   32 Bit       Adders := 3     
+	   3 Input   32 Bit       Adders := 1     
++---XORs : 
+	   2 Input     32 Bit         XORs := 1     
++---Registers : 
+	               32 Bit    Registers := 1     
+	                8 Bit    Registers := 256   
++---RAMs : 
+	             1024 Bit	(32 X 32 bit)          RAMs := 1     
++---Muxes : 
+	   6 Input 2048 Bit        Muxes := 1     
+	   2 Input   32 Bit        Muxes := 7     
+	   6 Input   32 Bit        Muxes := 1     
+	   2 Input    8 Bit        Muxes := 398   
+	   3 Input    8 Bit        Muxes := 104   
+	   2 Input    4 Bit        Muxes := 1     
+	  10 Input    4 Bit        Muxes := 1     
+	  10 Input    3 Bit        Muxes := 1     
+	   6 Input    3 Bit        Muxes := 1     
+	   3 Input    2 Bit        Muxes := 8     
+	   6 Input    1 Bit        Muxes := 1     
+	  10 Input    1 Bit        Muxes := 6     
+---------------------------------------------------------------------------------
+Finished RTL Component Statistics 
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Part Resource Summary
+---------------------------------------------------------------------------------
+Part Resources:
+DSPs: 90 (col length:60)
+BRAMs: 100 (col length: RAMB18 60 RAMB36 30)
+---------------------------------------------------------------------------------
+Finished Part Resource Summary
+---------------------------------------------------------------------------------
+No constraint files found.
+---------------------------------------------------------------------------------
+Start Cross Boundary and Area Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Cross Boundary and Area Optimization : Time (s): cpu = 00:00:36 ; elapsed = 00:00:40 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+
+ROM: Preliminary Mapping	Report
++----------------+------------+---------------+----------------+
+|Module Name     | RTL Object | Depth x Width | Implemented As | 
++----------------+------------+---------------+----------------+
+|INSTRUCTION_MEM | p_0_out    | 128x31        | LUT            | 
+|INSTRUCTION_MEM | p_0_out    | 128x31        | LUT            | 
++----------------+------------+---------------+----------------+
+
+
+Distributed RAM: Preliminary Mapping	Report (see note below)
++--------------------------------+--------------+-----------+----------------------+--------------+
+|Module Name                     | RTL Object   | Inference | Size (Depth x Width) | Primitives   | 
++--------------------------------+--------------+-----------+----------------------+--------------+
+|U_CPU/U_DATA_PATH/REGISTER_FILE | register_reg | Implied   | 32 x 32              | RAM32M x 12	 | 
++--------------------------------+--------------+-----------+----------------------+--------------+
+
+Note: The table above is a preliminary report that shows the Distributed RAMs at the current stage of the synthesis flow. Some Distributed RAMs may be reimplemented as non Distributed RAM primitives later in the synthesis flow. Multiple instantiated RAMs are reported only once.
+---------------------------------------------------------------------------------
+Finished ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+No constraint files found.
+---------------------------------------------------------------------------------
+Start Timing Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Timing Optimization : Time (s): cpu = 00:00:37 ; elapsed = 00:00:40 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+
+Distributed RAM: Final Mapping	Report
++--------------------------------+--------------+-----------+----------------------+--------------+
+|Module Name                     | RTL Object   | Inference | Size (Depth x Width) | Primitives   | 
++--------------------------------+--------------+-----------+----------------------+--------------+
+|U_CPU/U_DATA_PATH/REGISTER_FILE | register_reg | Implied   | 32 x 32              | RAM32M x 12	 | 
++--------------------------------+--------------+-----------+----------------------+--------------+
+
+---------------------------------------------------------------------------------
+Finished ROM, RAM, DSP, Shift Register and Retiming Reporting
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Technology Mapping
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Technology Mapping : Time (s): cpu = 00:00:39 ; elapsed = 00:00:43 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished IO Insertion : Time (s): cpu = 00:00:42 ; elapsed = 00:00:46 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Instances
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Instances : Time (s): cpu = 00:00:42 ; elapsed = 00:00:46 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:44 ; elapsed = 00:00:48 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Writing Synthesis Report
+---------------------------------------------------------------------------------
+
+Report BlackBoxes: 
++-+--------------+----------+
+| |BlackBox name |Instances |
++-+--------------+----------+
++-+--------------+----------+
+
+Report Cell Usage: 
++------+-------+------+
+|      |Cell   |Count |
++------+-------+------+
+|1     |CARRY4 |    50|
+|2     |LUT1   |     1|
+|3     |LUT2   |   216|
+|4     |LUT3   |   621|
+|5     |LUT4   |   562|
+|6     |LUT5   |  2450|
+|7     |LUT6   |  8425|
+|8     |MUXF7  |  1111|
+|9     |MUXF8  |   544|
+|10    |RAM32M |    12|
+|11    |FDCE   |    32|
+|12    |FDRE   |  2048|
++------+-------+------+
+---------------------------------------------------------------------------------
+Finished Writing Synthesis Report : Time (s): cpu = 00:00:44 ; elapsed = 00:00:48 . Memory (MB): peak = 1465.023 ; gain = 359.211
+---------------------------------------------------------------------------------
+Synthesis finished with 0 errors, 0 critical warnings and 0 warnings.
+Synthesis Optimization Runtime : Time (s): cpu = 00:00:44 ; elapsed = 00:00:48 . Memory (MB): peak = 1465.023 ; gain = 359.211
+Synthesis Optimization Complete : Time (s): cpu = 00:00:44 ; elapsed = 00:00:48 . Memory (MB): peak = 1465.023 ; gain = 359.211
+INFO: [Project 1-571] Translating synthesized netlist
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.107 . Memory (MB): peak = 1465.023 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 1717 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+WARNING: [Netlist 29-101] Netlist 'soc_async' is not ideal for floorplanning, since the cellview 'DATA_MEMORY' contains a large number of primitives.  Please consider enabling hierarchy in synthesis if you want to do floorplanning.
+INFO: [Project 1-570] Preparing netlist for logic optimization
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 1465.023 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+  A total of 12 instances were transformed.
+  RAM32M => RAM32M (RAMD32(x6), RAMS32(x2)): 12 instances
+
+INFO: [Common 17-83] Releasing license: Synthesis
+46 Infos, 1 Warnings, 0 Critical Warnings and 0 Errors encountered.
+synth_design completed successfully
+synth_design: Time (s): cpu = 00:00:46 ; elapsed = 00:00:51 . Memory (MB): peak = 1465.023 ; gain = 359.211
+# report_utilization -hierarchical -file rpt_soc_h.txt
+# report_utilization -file rpt_soc.txt
+# create_clock -period 10 [get_ports clk]
+# report_timing -max_paths 1 -file rpt_soc_t.txt
+INFO: [Timing 38-91] UpdateTimingParams: Speed grade: -1, Delay Type: max.
+INFO: [Timing 38-191] Multithreading enabled for timing update using a maximum of 2 CPUs
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+WARNING: [Timing 38-242] The property HD.CLK_SRC of clock port "clk" is not set. In out-of-context mode, this prevents timing estimation for clock delay/skew
+Resolution: Set the HD.CLK_SRC property of the out-of-context port to the location of the clock buffer instance in the top-level design
+INFO: [Timing 38-78] ReportTimingParams: -max_paths 1 -nworst 1 -delay_type max -sort_by slack.
+report_timing: Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 1531.469 ; gain = 66.445
+# report_ram_utilization -file rpt_soc_ram.txt
+report_ram_utilization: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1531.469 ; gain = 0.000
+INFO: [Common 17-206] Exiting Vivado at Sun Dec 13 23:55:41 2026...

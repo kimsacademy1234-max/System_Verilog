@@ -1,0 +1,20 @@
+Magic 271485
+Revision Verdi_W-2024.09-SP2
+viewPort 0 0 1699 898 214 77
+openDirFile -d / "" "/home/hedu20/Ahnsung/systemverilog/06_type_cap_v4/novas.fsdb"
+signalSpacing 5
+zoom 665000.000000 715000.000000
+cursor 665000.000000
+marker 665000.000000
+top 0
+markerPos 30
+activeDirFile "" "/home/hedu20/Ahnsung/systemverilog/06_type_cap_v4/novas.fsdb"
+addGroup "LUI 665~715ns"
+addSignal  -h 15 /tb_RV32I_TOP/clk
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_DATA_PATH/U_PC_COUNT/pc[31:0]
+addSignal -c ID_BLUE7 -ls solid -lw 1 -UNSIGNED -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_CONTROL/opcode[6:0]
+addSignal -c ID_RED7 -ls solid -lw 1 -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_DATA_PATH/U_IMM_EXTEND/imm_extend[31:0]
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_CONTROL/wb_src[2:0]
+addSignal -c ID_YELLOW5 -ls solid -lw 1 -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_DATA_PATH/REGISTER_FILE/WD[31:0]
+addSignal  -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_CONTROL/write_en
+addSignal -UNSIGNED -HEX -h 15 /tb_RV32I_TOP/DUT/RV32I_CPU/U_DATA_PATH/REGISTER_FILE/register[15][31:0]

@@ -1,0 +1,38 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date         : Mon Dec 14 12:56:45 2026
+| Host         : DESKTOP-7CFQ9ND running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -file ev/user/h.txt
+| Design       : RV32I_TOP
+| Device       : 7a35tcpg236-1
+| Design State : Synthesized
+------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++---------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+|       Instance      |      Module     | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++---------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+| RV32I_TOP           |           (top) |      10896 |      10848 |      48 |    0 | 2080 |      0 |      0 |          0 |
+|   (RV32I_TOP)       |           (top) |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|   U_DATA_MEMORY     |     DATA_MEMORY |       2895 |       2895 |       0 |    0 | 2048 |      0 |      0 |          0 |
+|   U_RV32I_CPU       |       RV32I_CPU |       8001 |       7953 |      48 |    0 |   32 |      0 |      0 |          0 |
+|     U_DATA_PATH     |       data_path |       8001 |       7953 |      48 |    0 |   32 |      0 |      0 |          0 |
+|       (U_DATA_PATH) |       data_path |          1 |          1 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       ALU           |             alu |         11 |         11 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       PC_ALU_0      |          pc_alu |         11 |         11 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       PC_ALU_1      |        pc_alu_0 |          3 |          3 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       REGISTER_FILE |   register_file |         85 |         37 |      48 |    0 |    0 |      0 |      0 |          0 |
+|       U_PC_COUNT    | program_counter |       7891 |       7891 |       0 |    0 |   32 |      0 |      0 |          0 |
+|         U_PC_REG    |     pc_register |       7891 |       7891 |       0 |    0 |   32 |      0 |      0 |          0 |
++---------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+
+
