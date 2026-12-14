@@ -1,7 +1,0 @@
-INFO: [VRFC 10-2263] Analyzing SystemVerilog file "D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/rv32i_pkg.sv" into library work
-INFO: [VRFC 10-2263] Analyzing SystemVerilog file "D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/DATA_MEMORY.sv" into library work
-INFO: [VRFC 10-311] analyzing module DATA_MEMORY
-INFO: [VRFC 10-2263] Analyzing SystemVerilog file "D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/dmem_b.sv" into library work
-INFO: [VRFC 10-311] analyzing module DMEM_B
-INFO: [VRFC 10-2263] Analyzing SystemVerilog file "D:/26_AI_CAMP_2/System_Verilog/system_verilog/cpu_project/06_RV32I_CPU/ppt/_build/syn/tb_mem.sv" into library work
-INFO: [VRFC 10-311] analyzing module tb_mem
