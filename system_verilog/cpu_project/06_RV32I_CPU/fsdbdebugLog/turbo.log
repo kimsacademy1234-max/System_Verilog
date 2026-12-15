@@ -1,3 +1,0 @@
-Command Line: /tools/synopsys/verdi/W-2024.09-SP2/platform/LINUXAMD64/bin/fsdbdebug -show_var_list novas.fsdb
-uname(Linux kccisynop2 5.14.0-427.13.1.el9_4.x86_64 #1 SMP PREEMPT_DYNAMIC Wed Apr 10 10:29:16 EDT 2024 x86_64)
-au time 0.010188 0.005097 0.005093 delta 46759936 46759936 total 192958464 192958464

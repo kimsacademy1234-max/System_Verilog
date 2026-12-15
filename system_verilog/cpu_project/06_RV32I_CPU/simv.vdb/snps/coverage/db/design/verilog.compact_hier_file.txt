@@ -1,4 +1,0 @@
-\$unit::./rtl/DATA_MEMORY.sv::./rtl/INSTRUCTION_MEM.sv...@4233681981 02
-tb_RV32I_TOP4070
-uvm_custom_install_recording4070
-uvm_custom_install_verdi_recording4070
