@@ -1,0 +1,4 @@
+wvOpenFile -win $_nWave1 \
+           {/home/hedu20/Ahnsung/systemverilog/06_type_cap/rc/novas.fsdb}
+verdiSetActWin -win $_nWave1
+wvExit

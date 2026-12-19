@@ -1,0 +1,173 @@
+
+type_test.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <main-0x4>:
+   0:	10000113          	li	sp,256
+
+00000004 <main>:
+int far  __attribute__((section(".far")));      // 0x1234_5000
+
+int get(void);
+
+__attribute__((section(".text.main"), used))
+void main(void){
+   4:	fc010113          	addi	sp,sp,-64
+   8:	02112e23          	sw	ra,60(sp)
+   c:	02812c23          	sw	s0,56(sp)
+  10:	04010413          	addi	s0,sp,64
+	int a = -16, b = 2, r;
+  14:	ff000793          	li	a5,-16
+  18:	fef42423          	sw	a5,-24(s0)
+  1c:	00200793          	li	a5,2
+  20:	fef42223          	sw	a5,-28(s0)
+	signed char   c  = -1;
+  24:	fff00793          	li	a5,-1
+  28:	fef401a3          	sb	a5,-29(s0)
+	unsigned char uc = 0xFF;
+  2c:	fff00793          	li	a5,-1
+  30:	fef40123          	sb	a5,-30(s0)
+	int   w;
+	short h;
+	char  d;
+	int   v = 0x12345678;
+  34:	123457b7          	lui	a5,0x12345
+  38:	67878793          	addi	a5,a5,1656 # 12345678 <far+0x2345674>
+  3c:	fcf42e23          	sw	a5,-36(s0)
+	int   i = 0;
+  40:	fe042623          	sw	zero,-20(s0)
+	int  *p;
+	int (*fp)(void);
+
+	// R
+	r = a + b;
+  44:	fe842703          	lw	a4,-24(s0)
+  48:	fe442783          	lw	a5,-28(s0)
+  4c:	00f707b3          	add	a5,a4,a5
+  50:	fcf42c23          	sw	a5,-40(s0)
+	r = a - b;
+  54:	fe842703          	lw	a4,-24(s0)
+  58:	fe442783          	lw	a5,-28(s0)
+  5c:	40f707b3          	sub	a5,a4,a5
+  60:	fcf42c23          	sw	a5,-40(s0)
+	r = a >> b;
+  64:	fe442783          	lw	a5,-28(s0)
+  68:	fe842703          	lw	a4,-24(s0)
+  6c:	40f757b3          	sra	a5,a4,a5
+  70:	fcf42c23          	sw	a5,-40(s0)
+	// I
+	r = a + 5;
+  74:	fe842783          	lw	a5,-24(s0)
+  78:	00578793          	addi	a5,a5,5
+  7c:	fcf42c23          	sw	a5,-40(s0)
+	r = a & 15;
+  80:	fe842783          	lw	a5,-24(s0)
+  84:	00f7f793          	andi	a5,a5,15
+  88:	fcf42c23          	sw	a5,-40(s0)
+	r = a >> 2;
+  8c:	fe842783          	lw	a5,-24(s0)
+  90:	4027d793          	srai	a5,a5,0x2
+  94:	fcf42c23          	sw	a5,-40(s0)
+	// LUI
+	w = 0x12345678;
+  98:	123457b7          	lui	a5,0x12345
+  9c:	67878793          	addi	a5,a5,1656 # 12345678 <far+0x2345674>
+  a0:	fcf42a23          	sw	a5,-44(s0)
+	w = 0x12345ABC;
+  a4:	123467b7          	lui	a5,0x12346
+  a8:	abc78793          	addi	a5,a5,-1348 # 12345abc <far+0x2345ab8>
+  ac:	fcf42a23          	sw	a5,-44(s0)
+	w = 0x80000000;
+  b0:	800007b7          	lui	a5,0x80000
+  b4:	fcf42a23          	sw	a5,-44(s0)
+	// IL
+	r = c;
+  b8:	fe340783          	lb	a5,-29(s0)
+  bc:	fcf42c23          	sw	a5,-40(s0)
+	r = uc;
+  c0:	fe244783          	lbu	a5,-30(s0)
+  c4:	fcf42c23          	sw	a5,-40(s0)
+	r = w;
+  c8:	fd442783          	lw	a5,-44(s0)
+  cc:	fcf42c23          	sw	a5,-40(s0)
+	// S
+	w = v;
+  d0:	fdc42783          	lw	a5,-36(s0)
+  d4:	fcf42a23          	sw	a5,-44(s0)
+	h = v;
+  d8:	fdc42783          	lw	a5,-36(s0)
+  dc:	fcf41923          	sh	a5,-46(s0)
+	d = v;
+  e0:	fdc42783          	lw	a5,-36(s0)
+  e4:	fcf408a3          	sb	a5,-47(s0)
+	// B
+	if (a == b) r = 1;
+  e8:	fe842703          	lw	a4,-24(s0)
+  ec:	fe442783          	lw	a5,-28(s0)
+  f0:	00f71663          	bne	a4,a5,fc <main+0xf8>
+  f4:	00100793          	li	a5,1
+  f8:	fcf42c23          	sw	a5,-40(s0)
+	if (a <  b) r = 2;
+  fc:	fe842703          	lw	a4,-24(s0)
+ 100:	fe442783          	lw	a5,-28(s0)
+ 104:	00f75663          	bge	a4,a5,110 <main+0x10c>
+ 108:	00200793          	li	a5,2
+ 10c:	fcf42c23          	sw	a5,-40(s0)
+	do { i++; } while (i < b);
+ 110:	fec42783          	lw	a5,-20(s0)
+ 114:	00178793          	addi	a5,a5,1 # 80000001 <far+0x6ffffffd>
+ 118:	fef42623          	sw	a5,-20(s0)
+ 11c:	fec42703          	lw	a4,-20(s0)
+ 120:	fe442783          	lw	a5,-28(s0)
+ 124:	fef746e3          	blt	a4,a5,110 <main+0x10c>
+	// JAL
+	if (a < b) r = 1;
+ 128:	fe842703          	lw	a4,-24(s0)
+ 12c:	fe442783          	lw	a5,-28(s0)
+ 130:	00f75863          	bge	a4,a5,140 <main+0x13c>
+ 134:	00100793          	li	a5,1
+ 138:	fcf42c23          	sw	a5,-40(s0)
+ 13c:	00c0006f          	j	148 <main+0x144>
+	else       r = 2;
+ 140:	00200793          	li	a5,2
+ 144:	fcf42c23          	sw	a5,-40(s0)
+	r = get();
+ 148:	038000ef          	jal	180 <get>
+ 14c:	fca42c23          	sw	a0,-40(s0)
+	// JALR
+	fp = get;
+ 150:	18000793          	li	a5,384
+ 154:	fcf42623          	sw	a5,-52(s0)
+	r  = fp();
+ 158:	fcc42783          	lw	a5,-52(s0)
+ 15c:	000780e7          	jalr	a5
+ 160:	fca42c23          	sw	a0,-40(s0)
+	// AUIPC
+	p = &g;
+ 164:	100007b7          	lui	a5,0x10000
+ 168:	00078793          	mv	a5,a5
+ 16c:	fcf42423          	sw	a5,-56(s0)
+	p = &far;
+ 170:	100007b7          	lui	a5,0x10000
+ 174:	00478793          	addi	a5,a5,4 # 10000004 <far>
+ 178:	fcf42423          	sw	a5,-56(s0)
+
+	while (1);
+ 17c:	0000006f          	j	17c <main+0x178>
+
+00000180 <get>:
+}
+
+int get(void){ return 7; }
+ 180:	ff010113          	addi	sp,sp,-16
+ 184:	00112623          	sw	ra,12(sp)
+ 188:	00812423          	sw	s0,8(sp)
+ 18c:	01010413          	addi	s0,sp,16
+ 190:	00700793          	li	a5,7
+ 194:	00078513          	mv	a0,a5
+ 198:	00c12083          	lw	ra,12(sp)
+ 19c:	00812403          	lw	s0,8(sp)
+ 1a0:	01010113          	addi	sp,sp,16
+ 1a4:	00008067          	ret

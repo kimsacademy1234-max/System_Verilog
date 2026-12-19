@@ -19,11 +19,11 @@ T = {
          '#585B70','#F38BA8','#A6E3A1','#F9E2AF','#89B4FA','#F5C2E7','#94E2D5','#A6ADC8'],
    vim='colorscheme catppuccin_mocha',
    tmux=dict(bar='#45475A', text='#CDD6F4', dim='#9399B2', left='#89B4FA', cur='#CBA6F7', on='#1E1E2E', box='#585B70', msg='#F9E2AF', border='#9399B2')),
- 'tokyonight': dict(title='Tokyo Night', bg='#1A1B26', fg='#C0CAF5', cursor='#C0CAF5', sel='#33467C',
+ 'tokyonight': dict(title='Tokyo Night', bg='#0F1017', fg='#C0CAF5', cursor='#C0CAF5', sel='#33467C',
    ansi=['#15161E','#F7768E','#9ECE6A','#E0AF68','#7AA2F7','#BB9AF7','#7DCFFF','#A9B1D6',
          '#414868','#F7768E','#9ECE6A','#E0AF68','#7AA2F7','#BB9AF7','#7DCFFF','#C0CAF5'],
    vim="let g:tokyonight_style = 'night'\nlet g:tokyonight_enable_italic = 0\ncolorscheme tokyonight",
-   tmux=dict(bar='#16161E', text='#A9B1D6', dim='#565F89', left='#7AA2F7', cur='#BB9AF7', on='#15161E', box='#292E42', msg='#E0AF68')),
+   tmux=dict(bar='#0F1017', text='#A9B1D6', dim='#7982A9', left='#7AA2F7', cur='#BB9AF7', on='#0F1017', box='#292E42', msg='#E0AF68', border='#565F89')),
  'onedark': dict(title='One Dark', bg='#282C34', fg='#ABB2BF', cursor='#528BFF', sel='#3E4451',
    ansi=['#282C34','#E06C75','#98C379','#E5C07B','#61AFEF','#C678DD','#56B6C2','#ABB2BF',
          '#5C6370','#E06C75','#98C379','#E5C07B','#61AFEF','#C678DD','#56B6C2','#FFFFFF'],
@@ -76,6 +76,7 @@ def write_vim(t):
     s = (f"\" 자동 생성 파일 (theme 명령) : {t['title']}\n"
          "augroup BlackBackground\n    autocmd!\naugroup END\n"
          "set background=dark\n"
+         f"let g:theme_bg = '{t['bg'].lower()}'\n"
          f"{t['vim']}\n"
          f"let g:terminal_ansi_colors = [{ansi}]\n")
     os.makedirs(os.path.dirname(VIM_OUT), exist_ok=True)

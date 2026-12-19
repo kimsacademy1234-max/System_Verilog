@@ -1,0 +1,27 @@
+
+main.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <main-0x4>:
+   0:	10000113          	li	sp,256
+
+00000004 <main>:
+void main(void) {
+   4:	fe010113          	addi	sp,sp,-32
+   8:	00112e23          	sw	ra,28(sp)
+   c:	00812c23          	sw	s0,24(sp)
+  10:	02010413          	addi	s0,sp,32
+    int a = 0;
+  14:	fe042623          	sw	zero,-20(s0)
+    a = a + 1;
+  18:	fec42783          	lw	a5,-20(s0)
+  1c:	00178793          	addi	a5,a5,1
+  20:	fef42623          	sw	a5,-20(s0)
+}
+  24:	00000013          	nop
+  28:	01c12083          	lw	ra,28(sp)
+  2c:	01812403          	lw	s0,24(sp)
+  30:	02010113          	addi	sp,sp,32
+  34:	00008067          	ret

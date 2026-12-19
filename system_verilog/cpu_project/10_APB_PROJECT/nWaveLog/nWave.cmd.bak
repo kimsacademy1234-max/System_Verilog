@@ -1,0 +1,7 @@
+wvSetPosition -win $_nWave1 {("G1" 0)}
+wvOpenFile -win $_nWave1 \
+           {/home/hedu20/Ahnsung/systemverilog/10_APB_PROJECT/novas.fsdb}
+wvRestoreSignal -win $_nWave1 "signal.rc" -overWriteAutoAlias on -appendSignals \
+           on
+wvResizeWindow -win $_nWave1 4 20 1699 898
+verdiSetActWin -win $_nWave1

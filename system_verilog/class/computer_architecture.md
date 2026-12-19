@@ -1,12 +1,14 @@
 # 컴퓨터 구조 수업 정리
 
-> 수업 중 받아 적은 메모를 검토·정정해서 정리. 고친 부분은 `메모: … → 정정`으로 표시. 원본 메모는 맨 아래 [원본 메모](#원본-메모)에 그대로 보존.
+> 수업 중 받아 적은 메모를 검토·정정해서 정리. 고친 부분은 `메모: … → 정정`으로 표시.
 
 | 날짜 | 주제 |
 |---|---|
 | [1201 (화)](#1201-화--컴퓨터-구조-개요--cisc-vs-risc--캐시-계층--risc-v) | 아키텍처 흐름 (CISC → RISC → GPU/가속기) · CISC vs RISC · ISA vs 마이크로아키텍처 · CPI · 폰노이만 vs 하버드 · VLIW · ARM Cortex A/R/M · L1/L2/L3 지연 차이 · **RISC-V** (모듈러 ISA · 플래그 없음 · 벡터 확장 · 장단점 · 툴체인 · ABI/레지스터 · single-cycle 흐름) |
 | [1207 (월)](#1207-월--rv32i-설계-계획--b-type--즉시값-비트-배치) | 설계 계획 (RV32I single-cycle → SoC) · RV32I 포맷 6가지 · B-type 동작·funct3 · imm 범위 (±4 KiB, 2 byte 단위) · **imm 배치가 뒤죽박죽인 이유** (레지스터 필드 고정 · MUX 입력 감소 · 부호 비트 inst[31] 고정) · 인코딩 예제 · 데이터패스 체크리스트 |
 | [1209 (수)](#1209-수--메모리-구조--스택-프레임--risc-v-호출-규약과-c-어셈블리-추적) | **메모리 레이아웃** (`.text`/`.rodata`/`.data`/`.bss`/Heap/Stack/Reserved · 시뮬레이션 vs 실제 SoC) · **Stack vs Heap** (왜 마주 보며 자라나 · LIFO · `sp` vs `PC`) · **스택 프레임 구조** (`sp` vs `fp` · Prologue/Epilogue) · **RISC-V 호출 규약** (Caller/Callee-saved · Leaf vs Non-leaf · 16B 정렬) · **C → RV32I 어셈블리 추적** (`sw ra, 28(sp)`의 이유 · `-O0` vs `-O2` · 중첩 호출) · 내 CPU에서 C 코드 돌리기 체크리스트 (Startup·링커·Little-Endian) |
+| [1217 (목)](#1217-목--amba-버스-개요와-apb-버스-완전-정복-입문) | **버스가 왜 필요한가** (Master/Slave · MMIO) · **AMBA 3형제 비교** (AXI / AHB / APB 계층 구조) · **APB 구조** (단일 Master · Decoder · MUX) · **APB 신호선** (`PSEL`/`PENABLE`/`PWRITE`/`PREADY`/`PSLVERR`/`PSTRB`) · **3상태 FSM** (`IDLE → SETUP → ACCESS`) · **ARM 스펙 타이밍 다이어그램** · **APB 프로토콜 상세 규칙** (신호 안정성 · 연속 전송 Back-to-Back · 에러 응답 · APB4 `PSTRB`/`PPROT` · SVA 검증 규칙) · **RV32I + APB Master / Interconnect / Slave 전체 RTL 템플릿** |
+| [1218 (금)](#1218-금--파이프라이닝-pipelining--해저드hazard와-해결-기법) | **파이프라이닝 원리** (Latency vs Throughput · 클럭 단축) · **RV32I 5단 파이프라인** (`IF/ID/EX/MEM/WB` · 파이프라인 레지스터 4개 · `rd` 전파) · **해저드 3종** (구조적 · 데이터 · 제어) · **데이터 해저드 해결** (Forwarding 조건식 · `EX>MEM` 우선순위 · `rd!=0` · Load-Use 1-cycle Stall/Bubble) · **제어 해저드 해결** (Flush · ID 분기 판정 · 정적/동적 분기 예측 BHT/BTB) · **실제 CPI 계산 & RV32I 파이프라인/APB 연동 체크리스트** |
 
 ---
 
@@ -1283,164 +1285,745 @@ void main(void) {
 
 ---
 
-## 원본 메모
+# 1217 (목) — AMBA 버스 개요와 APB 버스 완전 정복 (입문)
 
-<details>
-<summary>수업 중 받아 적은 원본 (펼치기)</summary>
+> **핵심 한 줄** : **AMBA**는 칩 안의 CPU와 주변장치(RAM·GPIO·UART·Timer 등)를 레고 블록처럼 꽂아 쓰기 위한 **표준 버스(도로+신호등) 규격**이다. 그중 **APB**는 가장 단순·저전력인 주변장치용 버스로, **단일 Master**가 **`IDLE → SETUP(1 cycle) → ACCESS(PREADY=1까지)`** 의 2단계 노크로 읽기·쓰기를 수행한다.
+
+| # | 목차 |
+|---|------|
+| 1 | 버스가 왜 필요한가? — SoC의 도로망과 Master / Slave |
+| 2 | AMBA 버스란? — AXI / AHB / APB 3형제 한눈에 |
+| 3 | APB 버스 전체 구조 — Master · Decoder · Slave · MUX & MMIO |
+| 4 | APB 신호선 완전 정리 (이름 규칙 + APB2 / APB3 / APB4) |
+| 5 | APB 동작 원리 — 3상태 FSM (`IDLE → SETUP → ACCESS`) |
+| 6 | 타이밍 다이어그램으로 이해하는 Write / Read (ARM AMBA APB3 스펙 기준) |
+| 7 | APB 프로토콜 상세 규칙 (신호 안정성 · 연속 전송 · 에러 응답 · APB4 · 검증) |
+| 8 | 내 RV32I CPU에 APB 붙이기 — Master · Decoder/MUX · Slave 전체 RTL |
+
+---
+
+## 1. 버스가 왜 필요한가? — SoC의 도로망과 Master / Slave
+
+CPU 하나만 달랑 있으면 아무것도 못 한다. LED를 켜려면 **GPIO**, 글자를 보내려면 **UART**, 시간을 재려면 **Timer**, 숫자를 띄우려면 **FND**, 값을 저장하려면 **RAM** 같은 **주변장치(Peripheral)** 를 붙여야 비로소 **SoC (System on Chip)** 가 된다.
+
+### 1-1. 버스 없이 1:1 직결하면 생기는 문제
 
 ```
-# 컴퓨터 구조
-
-컴퓨터 아키텍처 흐름
-
-CISC -> RISC -> GPU
-
-CISC : Complex instruction set computer
-
-복합 명령어 -> 모든 명령어 set을 가지고 있음
-명령어별로 사이클이 다름 -> 아키텍처가 복잡해짐
--> 명령어를 단일 사이클로 할 수는 없을까?
-
-Intel x86
-
-RISC : Reduced instruction set computer
-
-자주 쓰는 명령어 20% 미만
-구조 단순
-ARM Core
-mips
-
-TPU : 추론 칩
-예측 분기 branch에 고속 연산
-
-SOC 칩을 개발하고 이해할 수 있는 능력
-왜 이런식으로 동작하는지
-
-명령어 Set에 따라서 달라짐
-
-8bit 16bit ...
-
-RISC -> 빠른 명령어 모바일
-
-CISC RISC 사용하는 이유?
-
-마이크로 아키텍처 비교
-
-CPI ( 인스트럭션당 사이클)
-
-폰노이만 -> 인스트럭션을 불러오는 동안 메모리에서 값을 읽거나 쓸 수 없음
-
-하버드 -> 인스트럭션 한개당 데이터 한개 한 사이클당 처리가 가능하다
-이 외의 추가적인 비교도 장표로 정리할 것
-
-VLIW -> 이건 뭔가
-
-Arm core M => embeded
-         R
-         A
-         ..
--> 시리즈별로 하는일이 다름 이것도 메모
-
-cpu
-
-L1 L2 L3  처리시간이 각각 차이가 있는 이유가 궁금
-
-RISC - V 
-
-기본 정수 ISA를 작게 유지, 모듈러 ISA 구조를 채책
-
-명령어 세트에 곱셈 원자적 연산 부동소수점 압축 명령어 벡터 등의 표준 확장을 선택적으로 조합하여 커스텀 명령어용 OPCODE 
-공간도 예약되어있음.
-
-커스텀 명령어용 opcode공간도 예약되어 있지미만별도로 컴파일러 설계가 필요해서 범용성이 떨어진다.
-
-레지스터에 빠르게 접근 할 수 있는load store 구조 채택
-
-판단이나 분기를 위한 상태 코드가 없음 -> overflow가 났든 상관이 없다. 소프트웨어가 처리하도록
-왜>? 하드웨어 구조가 커지고 복잡해지기 때문에 
-대신비겨흐 조건부 점프가 대신한다.
-
-
-
-
-
-
-SIMD 구조 -> single instruction multiple data -> SIMD 벡터 명령어 세트의 경우에는 가변 길이 벡터를 사용
-
-
-
-RISC 5 기본 아키텍처
-
-단점 -> 범용적인 컴파일러가 없어서 호환성이 떨어진다
-
-ABI 
-
-	 컴파일러  컴파일러 
-C 언어 -> asm -> inst set -> instruction rom 
-
-
-
-cpu 32개의 register_file -> ABI -> (x0 x1 x2 x3 ,,) 
-		
-필요한 값은 컴파일러가 주고 cpu 내부 32개의 regfile에 저장되고 data ram에 저장이 된다 -> 이게 한 사이클 
-
-────────── 1207 추가 ──────────
-
-설계 계획 
-
-
-1. RV32 CPU 설계  -> Single cycle  1 cycle /1 instruction => 1 개인 발표 예정 
-											   ↓
-											 SOC 구성 peri -> 팀 발표
-
-1207  b_type 설계
-
-쟁점 : 왜? b_type iSA의 imm은 복잡한 배치도를 갖는가?
-
-imm [12:1] -> 12bit +- 2k ( ~2047 ~ 2048 )  4간격으로 증가함 즉 imm은 4의 배수여야 한다
-
-육안상으로는 보기 어려운 imm 배치를 왜 혼란스럽게 했는가?
-첫번째 , imm RISC -V 배치 문제가 있다. 로직 변환 이후 register bit의 muxer 개수가 줄어든다 -> 무슨 소리인지 모르겠음
-두번째 extention 값은 값 복사 fanout , 출력값이 흔들린다 bit 31이 charge pump 역할을 하면서 로직 사이즈를 획기적으로 줄일 수 있다. -> 이부분 정말 이해가 안되거든 ㅅ정리좀 해줘
-
-────────── 1209 추가 ──────────
-
-1209 수업
--> 내가 수업 받은 내용이라 빈약한 부분 혹은 보충할 부분이 있다면 너가 채워줬으면 좋겠어.
--> 컴퓨터 구조에서 필수적으로 알아야 하는 부분 말이야.
--
-
-실제 c 코드를 컴파일해서 어셈블리어로 변환하여 cpu 돌려보기 
-
-memory allocation 
-
-
-시뮬레이션 전용으로 할 때는 인스트럭션 메모리와 데이터 메모리를 따로 두었음 ->
-실제로는 메모리에도 할당 된 공간이 존재  stack -> heap -> static data(전역 변수) -> Test(instruction memory) 
--> reserved 
-
-stack frame 구조  stack pointer가 최상위에 존재 -> 이유 ?  아래에서 위로 채우는 방식으로 할경우 메모리를 효율적으로 사용할 수 없음 heap 에서는 메모리가 아래에서 위로, stack은 위에서 아래로 채운다
-
-stack은 LIFO 구조 -> 밀어넣고 처음 밀어낸 값이 나중에 나온다. stack pointer를 최상위 주소값에 설정해놓고 pc를 줄이는 방식으로 메모리에 넣음 -> sp 를 하는 이유? cpu register와 메모리 매칭을 시킨다.
-
-메모리 스택은 기본적으로 function scope 구조로 되어 있고, 하나의 함수가 실행 될때마다 stack을 할당 받는다.
-즉 c언어 함수가 시작 될때마다 stack frame을 잡고 변수 할당하고, 입 축력 argument를 잡는다.(stack frame 내부 계층에서 어던 값이 할당되고 각 위치별로 어떤 걸 저장하는지) 
-
-
-RISC -V register map에는 ABI가 있어서 각 레지스터별로 usage가 다르다.
-
-
-예를 들어 다음과 같은 구조가 있다고 할 때 컴파일러는 이렇게 변환한다. 
-\
-
-void main(void){
-	int a = 0;
-	a = a + 1 ;
-}
-
-addi sp,sp,-32  -> 현재 스택 포인터의 위치에서 -32 칸 내려간다
-sw   ra,28(sp)d ->  스택포인터에서 28칸위의 mem 주소에 현재 register의 ra 값을 집어 넣는다 ->(이거 x인데 저장을 하는 이유가 궁금)
--> 나머지너가 채워 넣을 것. 최대한 그림이랑 섞어서 해주면 이해가 쉬울 것 같아.
+[버스 없이 1:1 직결]                          [표준 버스(Bus) 사용]
+  CPU ─── 선 묶음 A ───▶ RAM                   CPU (Master)
+  CPU ─── 선 묶음 B ───▶ GPIO                       │
+  CPU ─── 선 묶음 C ───▶ UART                  ═════╪═══════════════════  ← 공용 버스 (표준 규격)
+  CPU ─── 선 묶음 D ───▶ Timer                      ├──▶ RAM   (Slave 0)
+  CPU ─── 선 묶음 E ───▶ FND                        ├──▶ GPIO  (Slave 1)
+  (장치마다 CPU 핀·프로토콜을 매번 수정해야 함!)       ├──▶ UART  (Slave 2)
+                                                    └──▶ Timer (Slave 3)
+                                               (규격만 맞추면 레고처럼 추가/교체!)
 ```
 
-</details>
+- **버스 (Bus)** = 칩 내부의 **공용 도로(배선)** + **교통 신호 규칙(프로토콜)**.
+- CPU 쪽도, 주변장치 쪽도 **버스 규격 하나만 지키면** 서로 내부를 몰라도 바로 연결된다 (IP 재사용성 ↑).
+
+### 1-2. Master vs Slave (누가 먼저 말을 거는가?)
+
+| 용어 (최신 표기) | 역할 | 대표 예시 | 비유 |
+|---|---|---|---|
+| **Master** *(Requester)* | **먼저 요청**을 보냄 ("이 주소에 써라 / 읽어와라") | CPU (RV32I), DMA | 손님 (주문하는 쪽) |
+| **Slave** *(Completer)* | Master의 요청을 받아 **처리하고 응답**함 | RAM, GPIO, UART, Timer, FND | 점원 (주문 받아 처리) |
+
+---
+
+## 2. AMBA 버스란? — AXI / AHB / APB 3형제 한눈에
+
+**AMBA (Advanced Microcontroller Bus Architecture)** 는 ARM이 만든 **온칩(On-Chip) 버스 표준**이다. ARM이 만들었지만 오픈 규격이라 **RISC-V SoC에서도 사실상 업계 표준**처럼 쓰인다.
+
+칩 안에는 엄청 빠른 부품(CPU·DDR·GPU)도 있고, 느리고 단순한 부품(LED·스위치·UART)도 있다. 모든 부품에 비싼 고속도로를 깔면 면적·전력이 낭비되므로 AMBA는 **성능별로 버스 계층**을 나눠 둔다.
+
+### 2-1. SoC 안에서의 AMBA 계층 구조
+
+```
+  ┌──────────┐     ┌──────────┐
+  │   CPU    │     │   DMA    │     ◀ 고성능 Master들
+  └────┬─────┘     └────┬─────┘
+       │                │
+ ══════╪════════════════╪══════════  ◀ 고속 버스 : AXI (8차선 고속도로) 또는 AHB (4차선 국도)
+       │                │
+  ┌────┴─────┐     ┌────┴─────┐
+  │ Main RAM │     │  Bridge  │     ◀ 고속 버스 ↔ 저속 버스 통역기 (APB의 유일한 Master!)
+  └──────────┘     └────┬─────┘
+                        │
+ ═══════════════════════╪══════════  ◀ 저속 버스 : APB (신호 단순한 동네 도로)
+       ┌────────┬───────┼───────┐
+       ▼        ▼       ▼       ▼
+    [GPIO]   [UART]  [Timer]  [FND]  ◀ 저속·저전력 주변장치 Slave들
+```
+
+> **실습 구성 참고** : 우리 RV32I SoC 실습에서는 복잡한 AXI/AHB를 생략하고 **RV32I CPU → APB Master(인터페이스) → APB Bus → RAM / GPIO / FND / UART** 형태로 바로 연결해서 시작하는 경우가 많다. (원리는 Bridge가 APB Master 역할을 하는 것과 100% 동일!)
+
+### 2-2. AXI vs AHB vs APB 비교
+
+| 항목 | **AXI** (고속도로) | **AHB** (국도) | **APB** (동네 도로 — **우리가 쓸 버스!**) |
+|---|---|---|---|
+| 주 용도 | 고성능 CPU, DDR, GPU, AI 가속기 | MCU 코어, 내부 SRAM, DMA | **GPIO, UART, Timer, FND, I2C, SPI 레지스터 제어** |
+| 속도 / 대역폭 | 매우 높음 (Read/Write 채널 분리, 동시 전송) | 높음 (파이프라인, 1 cycle/전송) | 낮음 (**비파이프라인, 최소 2 cycle/전송**) |
+| Master 수 | 다수 (Multi-Master, 중재기 필요) | 다수 (Multi-Master, 중재기 필요) | **딱 1개 (Single Master → 중재기 불필요!)** |
+| Burst (연속 전송) | 지원 (고급 Burst + Out-of-Order) | 지원 | **미지원** (한 번에 1 주소씩만) |
+| 하드웨어 크기 / 전력 | 매우 큼 | 중간 | **매우 작고 단순함** (입문·SoC 주변장치 최적) |
+
+→ **왜 APB를 쓰나?** LED 켜거나 UART 설정 레지스터 1개 바꾸는 데는 초당 수십 GB 대역폭이 필요 없다. 신호 몇 개만으로 **가장 적은 게이트·전력**으로 깔끔하게 붙일 수 있는 게 APB의 존재 이유!
+
+---
+
+## 3. APB 버스 전체 구조 — Master · Decoder · Slave · MUX & MMIO
+
+### 3-1. APB 배선도 (1 Master : N Slaves)
+
+APB는 **Master가 1개**뿐이라 구조가 아주 깔끔하다. 핵심 블록은 **① Master, ② Address Decoder, ③ Slaves, ④ Read MUX** 딱 4가지!
+
+```
+                         ┌───────────────────────┐
+                         │      APB Master       │ (RV32I CPU 또는 Bridge)
+                         └─┬───┬───┬───┬────▲──▲─┘
+             PADDR ────────┤   │   │   │    │  │
+             PWRITE ───────┼───┤   │   │    │  │
+             PWDATA ───────┼───┼───┤   │    │  │
+             PENABLE ──────┼───┼───┼───┤    │  │
+                           │   │   │   │    │  │  PRDATA, PREADY
+                           ▼   │   │   │    │  │
+                   ┌─────────┐ │   │   │  ┌─┴──┴─┐
+                   │ Address │ │   │   │  │ Read │ ◀── Decoder 선택 신호로
+                   │ Decoder │ │   │   │  │ MUX  │     선택된 Slave 응답만 통과!
+                   └─┬──┬──┬─┘ │   │   │  └▲─▲─▲─┘
+            PSEL0 ───┘  │  │   │   │   │   │ │ │
+            PSEL1 ──────┘  │   │   │   │   │ │ │
+            PSEL2 ─────────┘   │   │   │   │ │ │
+                               ▼   ▼   ▼   │ │ │
+     ┌─────────────────────────────────────┼─┼─┼───┐
+     │  (PADDR, PWRITE, PWDATA, PENABLE 은 │ │ │   │  ← 모든 Slave에 공통 방송!
+     │   모든 Slave에 똑같이 연결됨)        │ │ │   │
+     ▼                                     │ │ │   ▼
+┌──────────┐          ┌──────────┐         │ │ │  ┌──────────┐
+│ Slave 0  │──PRDATA0─┼────────────────────┘ │ │  │ Slave 2  │
+│ (RAM)    │──PREADY0─┼──────────────────────┘ │  │ (UART)   │
+│ 0x1000_0 │          │ Slave 1  │──PRDATA1/   │  │ 0x1000_2 │
+└──────────┘          │ (GPIO)   │  PREADY1────┘  └──────────┘
+                      │ 0x1000_1 │
+                      └──────────┘
+```
+
+**동작 핵심 3줄 요약:**
+1. **`PADDR`, `PWRITE`, `PWDATA`, `PENABLE`** 은 모든 Slave에 **똑같이 방송(Broadcast)** 된다.
+2. **Address Decoder**가 `PADDR` 상위 비트를 보고 **딱 1개의 Slave에게만 `PSELx = 1`** 을 준다. (나머지 Slave는 `PSEL = 0`이므로 완전히 무시!)
+3. 선택된 Slave가 돌려주는 **`PRDATAx`, `PREADYx`** 만 **MUX**가 골라서 Master에게 전달한다.
+
+### 3-2. MMIO (Memory-Mapped I/O) — C 코드가 하드웨어를 움직이는 원리
+
+1209 수업에서 배운 메모리 주소 공간의 일부를 **주변장치 레지스터에 할당**해 두는 방식을 **MMIO**라고 한다.
+
+| 주소 대역 (예시) | `PSEL` | 연결된 Slave | C 코드에서 접근하는 법 |
+|---|---|---|---|
+| `0x1000_0000` ~ `0x1000_0FFF` | `PSEL0` | Data RAM | 일반 변수·스택 (`sw`, `lw`) |
+| `0x1000_1000` ~ `0x1000_1FFF` | `PSEL1` | GPIO (LED / Switch) | `*(volatile int*)0x10001000 = 0xFF;` |
+| `0x1000_2000` ~ `0x1000_2FFF` | `PSEL2` | FND (7-Segment) | `*(volatile int*)0x10002000 = 1234;` |
+| `0x1000_3000` ~ `0x1000_3FFF` | `PSEL3` | UART | `*(volatile int*)0x10003000 = 'A';` |
+
+→ CPU 입장에서는 RAM에 쓰나 LED에 쓰나 **똑같은 `sw` 명령어 한 줄!** Address Decoder가 주소(`0x1000_1000`)를 보고 `PSEL1 = 1`을 켜 주기 때문에 LED가 켜진다.
+> **C 주의 (`volatile`)** : MMIO 포인터에는 반드시 `volatile`을 붙여야 컴파일러 최적화(`-O2`)가 "이 주소는 안 읽히네?" 하고 쓰기 명령어를 삭제하는 참사를 막는다.
+
+---
+
+## 4. APB 신호선 완전 정리 (이름 규칙 + 버전 차이)
+
+모든 APB 신호 이름은 **`P`(Peripheral)** 로 시작한다. 아래 9개만 알면 APB3 설계 끝!
+
+| 신호 이름 | 방향 | 비트 폭 | 역할 (입문자 한 줄 설명) |
+|---|---|---|---|
+| **`PCLK`** | 공통 입력 | 1 | APB 클럭 — **모든 신호는 `PCLK` 상승 엣지(posedge) 기준** |
+| **`PRESETn`** | 공통 입력 | 1 | 리셋 (**끝의 `n` = Active-Low**, `0`일 때 리셋!) |
+| **`PADDR`** | Master → Slave | 32 | 읽거나 쓸 **주소** (Decoder와 Slave 내부 레지스터 선택에 사용) |
+| **`PSELx`** | Decoder → Slave x | 1 | **"너 선택됐어!"** (Slave x에게만 `1`, 나머지는 `0`) |
+| **`PENABLE`** | Master → Slave | 1 | **"지금 실행해!"** (`0` = SETUP 준비 단계, `1` = ACCESS 실행 단계) |
+| **`PWRITE`** | Master → Slave | 1 | 방향 선택 (`1` = **Write 쓰기**, `0` = **Read 읽기**) |
+| **`PWDATA`** | Master → Slave | 32 | Write 할 때 Master가 Slave로 보내는 **쓰기 데이터** |
+| **`PRDATA`** | Slave → Master | 32 | Read 할 때 Slave가 Master로 돌려주는 **읽기 데이터** |
+| **`PREADY`** | Slave → Master | 1 | *(APB3)* **"나 처리 끝났어!"** (`1` = 완료, `0` = 잠깐 기다려 Wait!) |
+| `PSLVERR` | Slave → Master | 1 | *(APB3, 선택)* 전송 에러 알림 (`0` = 정상, `1` = 에러 — 입문 실습에선 `0` 고정 가능) |
+
+### 참고 : APB 버전별 추가된 신호 (헷갈리지 말 것!)
+
+| 버전 | 구성 신호 | 특징 |
+|---|---|---|
+| **APB2** | `PADDR`, `PSEL`, `PENABLE`, `PWRITE`, `PWDATA`, `PRDATA` | Wait State 불가 (무조건 2 cycle 고정) |
+| **APB3** *(가장 보편적)* | APB2 + **`PREADY`**, **`PSLVERR`** | 느린 Slave가 `PREADY=0`으로 **Wait State** 삽입 가능 |
+| **APB4** | APB3 + **`PSTRB[3:0]`**, `PPROT[2:0]` | `PSTRB` = 4바이트 중 **어느 바이트만 쓸지** 마스크 → RV32I의 `sb`(1B) / `sh`(2B) / `sw`(4B) 구현에 딱 맞음! |
+
+---
+
+## 5. APB 동작 원리 — 3상태 FSM (`IDLE → SETUP → ACCESS`)
+
+APB의 핵심은 **"노크하고(SETUP) → 문 연다(ACCESS)"** 의 2단계 전송이다.
+
+### 5-1. 상태 천이도 (Master FSM)
+
+```
+                      전송 요청 없음 (transfer = 0)
+                           ┌────────┐
+                           ▼        │
+                    ┌──────────────┐│
+                    │     IDLE     ├┘
+                    │ PSEL    = 0  │
+                    │ PENABLE = 0  │
+                    └──────┬───────┘
+                           │ 전송 요청 발생 (transfer = 1)
+                           ▼
+                    ┌──────────────┐
+       ┌───────────▶│    SETUP     │  ◀ 항상 딱 1 cycle 만 머무름!
+       │            │ PSEL    = 1  │    (주소 PADDR, PWRITE, PWDATA 세팅)
+       │            │ PENABLE = 0  │
+       │            └──────┬───────┘
+       │                   │ 다음 클럭 엣지에서 무조건 이동
+       │                   ▼
+       │            ┌──────────────┐
+       │            │    ACCESS    │◀──┐
+       │            │ PSEL    = 1  │   │ PREADY = 0 (Wait State: 대기!)
+       │            │ PENABLE = 1  ├───┘ ※ 모든 제어/주소/쓰기데이터 유지!
+       │            └──┬────────┬──┘
+       │               │        │
+       └───────────────┘        │ PREADY = 1 & 다음 요청 없음
+      PREADY = 1 &              ▼
+      연속 요청 있음         (IDLE 로 복귀)
+```
+
+### 5-2. 상태별 신호값 요약표
+
+| 상태 | `PSELx` | `PENABLE` | 머무는 시간 | 하는 일 |
+|---|---|---|---|---|
+| **IDLE** | `0` | `0` | 요청 올 때까지 | 버스 대기 상태 |
+| **SETUP** | `1` | `0` | **무조건 1 cycle** | `PADDR`, `PWRITE`, (Write 시 `PWDATA`) 세팅 → Slave에게 "준비해!" 신호 |
+| **ACCESS** | `1` | `1` | **`PREADY = 1` 될 때까지** (최소 1 cycle) | 실제 읽기/쓰기 실행! **`PSEL & PENABLE & PREADY`가 모두 `1`인 상승 엣지**에서 전송 완료 |
+
+> **절대 규칙 (APB 스펙 핵심)** : `SETUP`에서 세팅한 **`PADDR`, `PWRITE`, `PSELx`, `PWDATA`** 는 `ACCESS` 단계가 끝날 때(`PREADY == 1`인 클럭 엣지)까지 **절대 값이 바뀌면 안 된다!**
+
+---
+
+## 6. 타이밍 다이어그램으로 이해하는 Write / Read (ARM AMBA APB3 스펙 기준)
+
+모든 신호 변화와 샘플링은 **`PCLK` 상승 엣지 (`T0, T1, T2, …`)** 기준! *(ARM IHI 0024 공식 스펙 표기법 그대로)*
+
+### 6-1. Write 전송 (No Wait — 가장 기본 2 cycle)
+
+![AMBA APB3 Write Transfer (No Wait States)](./images/apb3_write_no_wait.jpg)
+
+- **`T1` (SETUP 진입)** : Master가 `PSELx = 1`, `PWRITE = 1`, `PADDR = ADDR 1`, `PWDATA = DATA 1` 세팅 (`PENABLE = 0` 유지, 딱 1 cycle).
+- **`T2` (ACCESS 진입)** : `PENABLE`이 `1`로 상승. `PADDR`·`PWRITE`·`PWDATA`는 그대로 유지되고, Slave는 `PREADY = 1` 응답.
+- **`T3` 상승 엣지 (전송 완료!)** : `PSELx=1 && PENABLE=1 && PWRITE=1 && PREADY=1` → Slave가 이 순간 `PWDATA`를 내부 레지스터에 저장하고, 이후 `IDLE` 복귀.
+
+### 6-2. Read 전송 (No Wait — 가장 기본 2 cycle)
+
+![AMBA APB3 Read Transfer (No Wait States)](./images/apb3_read_no_wait.jpg)
+
+- **`T1` (SETUP 진입)** : Master가 `PSELx = 1`, `PWRITE = 0 (Read)`, `PADDR = ADDR 1` 세팅 (`PENABLE = 0`).
+- **`T2` (ACCESS 진입)** : `PENABLE`이 `1`로 상승. Slave가 해당 주소의 데이터를 `PRDATA`로 내보내고 `PREADY = 1` 응답.
+- **`T3` 상승 엣지 (전송 완료!)** : `PSELx=1 && PENABLE=1 && !PWRITE && PREADY=1` → Master가 이 순간 `PRDATA`를 샘플링해 가져감.
+
+### 6-3. Wait State가 있는 전송 (`PREADY = 0` 으로 2 cycle 연장)
+
+느린 Slave(예: 내부 연산이나 메모리 접근에 시간이 더 걸리는 장치)가 아직 준비가 안 됐으면 `ACCESS` 구간에서 **`PREADY = 0`** 을 내보내 전송을 연장한다.
+
+![AMBA APB3 Write Transfer with Wait States (PREADY = 0)](./images/apb3_write_wait_states.jpg)
+
+- **`T1 ~ T2` (SETUP)** : 기본과 동일하게 주소·데이터·제어 신호 세팅.
+- **`T2 ~ T4` (ACCESS — Wait 2 cycles)** : `PENABLE = 1`이지만 Slave가 `PREADY = 0`을 유지 → Master는 **`PADDR`, `PWRITE`, `PSELx`, `PENABLE`, `PWDATA`를 흔들리지 않게 그대로 고정**한 채 대기!
+- **`T4 ~ T5` (ACCESS — Ready)** : Slave가 준비를 마치고 `PREADY = 1` 인가 → **`T5` 상승 엣지**에서 비로소 전송 완료 후 `IDLE` 복귀.
+
+→ Wait State 덕분에 빠른 Slave는 **2 cycle**, 느린 Slave는 **3, 4, … cycle** 로 자기 속도에 맞춰 안전하게 응답할 수 있다. *(Read 전송의 Wait State도 `PREADY = 0` 구간 동안 `PADDR`·`PSELx`·`PENABLE`을 유지하다가 `PREADY = 1` 엣지에서 `PRDATA`를 읽는 원리가 완전히 동일!)*
+
+---
+
+## 7. APB 프로토콜 상세 규칙 (ARM IHI 0024 스펙 심화)
+
+앞에서 본 `IDLE → SETUP → ACCESS` 큰 그림에 더해, 실제 RTL 설계·시뮬레이션·검증에서 반드시 지켜야 하는 **공식 스펙 세부 규칙** 5가지다.
+
+### 7-1. 신호별 유효 구간 & 안정성(Stability) 규칙
+
+APB에서 가장 흔한 프로토콜 위반은 **"값이 바뀌면 안 되는 구간에 신호가 흔들리는 것"** 이다. 각 신호의 수명과 규칙을 한 표로 정리하면:
+
+| 신호 | 언제 유효해야 하나? | 유지(안정) 규칙 | `IDLE`일 때 권장 상태 |
+|---|---|---|---|
+| **`PSELx`** | `SETUP` 시작(`T1`) ~ `ACCESS` 완료(`T3`/`T5`) | `SETUP`~`ACCESS` 내내 **`1` 유지** (동시에 2개 이상 `PSELx=1` 금지 — One-hot!) | `0` |
+| **`PENABLE`** | `ACCESS` 구간만 `1` | `SETUP` 1 cycle 동안 `0` → `ACCESS`에서 `1` 유지 → 완료 엣지 직후 `0` | `0` |
+| **`PADDR`** | `SETUP` 시작 ~ `ACCESS` 완료 | 전송 도중 **절대 변경 금지** | **이전 값 유지** *(불필요한 토글 ↓ → 동적 전력 절감!)* |
+| **`PWRITE`** | `SETUP` 시작 ~ `ACCESS` 완료 | 전송 도중 **절대 변경 금지** | **이전 값 유지** *(동적 전력 절감)* |
+| **`PWDATA`** | Write 시 `SETUP` 시작 ~ `ACCESS` 완료 | Write 전송 도중 **절대 변경 금지** (Read 시 Don't-Care) | 이전 값 유지 |
+| **`PSTRB`** *(APB4)* | `SETUP` 시작 ~ `ACCESS` 완료 | Write 시 전송 도중 유지 / **Read(`PWRITE=0`) 시 반드시 `4'b0000`!** | `4'b0000` |
+| **`PREADY`** | **`ACCESS` 구간**에서만 의미 있음 | `IDLE`/`SETUP`에서는 Don't-Care. `ACCESS`에서 `0`이면 Wait, `1`이면 완료 | `1` 또는 `0` 무관 (단순 Slave는 `1` 고정) |
+| **`PRDATA`** | Read 시 **`PREADY=1`인 `ACCESS` 완료 엣지** | `PREADY=0`인 Wait 구간엔 유효하지 않아도 됨 → `PREADY=1`인 사이클에만 정확히 출력 | Don't-Care |
+| **`PSLVERR`** | **`PSELx & PENABLE & PREADY`가 모두 `1`인 마지막 사이클** | 그 외 사이클에서는 무시됨 (`0` 구동 권장) | `0` |
+
+> **저전력 설계 팁 (1201 3-3-1절 연결)** : 공식 ARM APB 스펙은 `IDLE` 상태에서 `PADDR`, `PWRITE`, `PWDATA`를 굳이 `0`으로 리셋하지 말고 **직전 값을 유지**하라고 권장한다. 스위칭 활동도($\alpha$)를 줄여 동적 전력($P_{dyn} = \alpha C V^2 f$)을 아끼기 위함!
+
+### 7-2. 연속 전송 (Back-to-Back Transfer)과 최대 대역폭
+
+전송이 끝나는 엣지(`ACCESS`에서 `PREADY=1`)에 바로 다음 요청이 대기 중이면 **`IDLE`을 거치지 않고 곧바로 `SETUP`으로 진입**할 수 있다.
+
+```
+         T0     T1       T2        T3       T4        T5       T6
+        IDLE  SETUP1  ACCESS1   SETUP2   ACCESS2    IDLE
+PSEL0   ______/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\__________________________   (Slave 0 접근 후 해제)
+PSEL1   __________________________ /‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\_____   (바로 Slave 1 선택!)
+PENABLE ______________/‾‾‾‾‾‾‾‾‾\__________/‾‾‾‾‾‾‾‾‾\______   (1 cycle 쉬고 다시 1!)
+PADDR   ------<   ADDR 1 (S0)   ><   ADDR 2 (S1)    >-------
+                                ▲                    ▲
+                            전송 1 완료          전송 2 완료
+```
+
+- **같은 Slave 연속 접근** : `PSELx`는 `1`을 계속 유지하고, **`PENABLE`만 `1 → 0`(SETUP 1 cycle) → `1`(ACCESS)** 로 떨어졌다 올라옴.
+- **다른 Slave로 전환** : `PSEL0`가 `0`으로 내려가면서 동시에 `PSEL1`이 `1`로 올라가고, `PENABLE`은 `0`으로 1 cycle(`SETUP`) 거쳐서 `1`(`ACCESS`)이 됨.
+- **최대 처리량 (Peak Throughput)** : 파이프라인이 없기 때문에 아무리 빨라도 **2 cycle당 1 전송 (0.5 word/cycle)** 이 APB의 이론적 한계다. (그래서 고속 RAM·DMA에는 AHB/AXI를 쓰고, 레지스터 제어용 주변장치에만 APB를 씀!)
+
+### 7-3. 에러 응답 (`PSLVERR`) 규칙
+
+APB3에서 추가된 `PSLVERR`은 Slave가 *"이 요청은 잘못됐어!"* 라고 알리는 신호다.
+
+- **유효 시점** : 오직 **`PSELx == 1 && PENABLE == 1 && PREADY == 1`** 인 **전송 완료 엣지**에서만 의미가 있다. (`PREADY == 0`인 Wait 중에는 `PSLVERR`이 `1`이어도 무시됨!)
+- **대표 발생 상황**:
+  1. 읽기 전용(RO) 상태 레지스터에 Write를 시도했을 때
+  2. Slave 내부에 존재하지 않는 오프셋 주소에 접근했을 때
+  3. 가득 찬 FIFO에 Write하거나, 비어 있는 FIFO를 Read했을 때
+  4. 권한이 없는 보안/커널 영역에 접근했을 때 (`PPROT` 위반)
+- **에러 후 동작** : 에러가 떠도 **해당 APB 트랜잭션 자체는 정상적으로 종료**되고 `IDLE`(또는 다음 `SETUP`)로 넘어간다. CPU에 예외(Bus Fault 인터럽트)를 걸지, 무시할지는 시스템 설계자가 결정한다.
+
+### 7-4. APB4 확장 상세 — `PSTRB[3:0]` (RV32I `sb`/`sh`/`sw` 완벽 대응) & `PPROT[2:0]`
+
+RV32I에서 메모리에 쓰는 명령어는 3가지(`sw` 4B, `sh` 2B, `sb` 1B)다. APB3는 32-bit 전체(`PWDATA[31:0]`)만 전달하므로 바이트 단위 쓰기가 불편하지만, **APB4의 `PSTRB[3:0]`** 를 붙이면 깔끔하게 해결된다!
+
+- **`PSTRB[n]` = `PWDATA[8n+7 : 8n]` 바이트의 쓰기 허용 비트** (`n = 0, 1, 2, 3`)
+
+| RV32I 명령어 | 크기 | `PADDR[1:0]` | `PSTRB[3:0]` | 실제로 덮어써지는 바이트 |
+|---|---|---|---|---|
+| **`sw`** | 4 byte (Word) | `2'b00` | **`4'b1111`** | `[31:24]`, `[23:16]`, `[15:8]`, `[7:0]` 전부 |
+| **`sh`** | 2 byte (Half) | `2'b00` | **`4'b0011`** | 하위 2바이트 `[15:0]` |
+| **`sh`** | 2 byte (Half) | `2'b10` | **`4'b1100`** | 상위 2바이트 `[31:16]` |
+| **`sb`** | 1 byte (Byte) | `2'b00` / `01` / `10` / `11` | **`4'b0001` / `0010` / `0100` / `1000`** | 해당 바이트 1칸만! |
+| **모든 Read (`lw`/`lh`/`lb`)** | — | — | **`4'b0000` (필수!)** | **스펙 규칙: `PWRITE == 0`일 때 Master는 반드시 `PSTRB = 4'b0000` 구동** |
+
+- **`PPROT[2:0]` (권한·보안 정보, 참고용)**:
+
+| 비트 | `0`일 때 | `1`일 때 |
+|---|---|---|
+| `PPROT[0]` | Normal (일반 유저 모드) | Privileged (OS 커널/관리자 모드) |
+| `PPROT[1]` | Secure (보안 영역) | Non-secure (비보안 영역) |
+| `PPROT[2]` | Data 접근 (`lw`/`sw`) | Instruction 접근 (명령어 Fetch) |
+
+### 7-5. APB 프로토콜 핵심 검증 규칙 (파형 디버깅 / SVA 체크리스트)
+
+직접 설계한 APB Master·Slave를 시뮬레이션(또는 UVM/SVA)으로 검증할 때 아래 6가지만 통과하면 프로토콜 버그의 95%는 잡힌다.
+
+| # | 검증 항목 | 만족해야 할 조건 (개념식) |
+|---|---|---|
+| 1 | **PSEL 원핫 (One-hot)** | 어떤 클럭에서도 동시에 2개 이상의 `PSELx`가 `1`이 되면 안 됨 (`$onehot0(PSEL)`) |
+| 2 | **SETUP은 반드시 1 cycle** | `PSEL && !PENABLE` 다음 클럭에는 **반드시** `PSEL && PENABLE`이 되어야 함 |
+| 3 | **PENABLE 단독 금지** | `PSEL == 0`인데 `PENABLE == 1`인 경우는 절대 불가 |
+| 4 | **완료 직후 PENABLE 해제** | `PSEL && PENABLE && PREADY` 다음 클럭에는 `PENABLE`이 반드시 `0`으로 내려가야 함 |
+| 5 | **전송 중 신호 고정** | `PSEL && !PENABLE`부터 `PREADY == 1`까지 `PADDR`, `PWRITE`, `PSEL`, (Write 시 `PWDATA`/`PSTRB`)는 `$stable()` 유지 |
+| 6 | **Read 시 PSTRB = 0** | *(APB4)* `PSEL && !PWRITE`일 때 `PSTRB == 4'b0000` |
+
+---
+
+## 8. 내 RV32I CPU에 APB 붙이기 — Master · Decoder/MUX · Slave 전체 RTL
+
+### 8-1. 핵심 함정 : Single-cycle CPU(1 cycle) vs APB(최소 2 cycle)
+
+1201·1207에서 만든 Single-cycle RV32I는 `lw`/`sw`를 **1 cycle**에 끝내는 구조지만, APB는 **`SETUP`(1) + `ACCESS`(1+) = 최소 2 cycle**이 필요하다!
+
+```
+  [RV32I CPU] ──(transfer, write, addr, wdata)──▶ [APB Master] ──▶ APB Bus
+              ◀──(ready / stall, rdata)──────────
+```
+
+- **해결 방법 (2가지 중 선택)**:
+  1. **CPU Stall 방식 (Single-cycle 확장)**: `lw`/`sw` 명령어가 나오면 APB Master에 요청을 보내고, APB 전송이 끝날 때까지(`ready == 1`이 올 때까지) **PC 업데이트와 RegFile 쓰기를 멈춤(Stall)**!
+  2. **Multi-cycle CPU 방식 (추천 — SoC 실습 정석)**: FSM의 `MEM` 상태에서 APB Master를 구동하고 `ready == 1`이 돌아올 때 다음 상태(`WB` 또는 `IF`)로 넘어감!
+
+### 8-2. APB Master (CPU ↔ APB 브리지) SystemVerilog 템플릿
+
+CPU의 요청(`transfer`, `write`, `addr`, `wdata`)을 받아 **`IDLE → SETUP → ACCESS`** 로 변환해 주는 Master 기본 골격이다.
+
+```systemverilog
+module apb_master (
+    input  logic        PCLK,
+    input  logic        PRESETn,
+    // CPU 쪽 인터페이스
+    input  logic        transfer,   // 1 = CPU가 lw/sw 요청
+    input  logic        write,      // 1 = sw(Write), 0 = lw(Read)
+    input  logic [31:0] addr,
+    input  logic [31:0] wdata,
+    output logic [31:0] rdata,
+    output logic        ready,      // 1 = 전송 완료 (CPU Stall 해제!)
+    // APB 버스 쪽 인터페이스
+    output logic [31:0] PADDR,
+    output logic        PWRITE,
+    output logic        PSEL,       // Decoder로 전달되는 마스터 선택 신호
+    output logic        PENABLE,
+    output logic [31:0] PWDATA,
+    input  logic [31:0] PRDATA,
+    input  logic        PREADY
+);
+    typedef enum logic [1:0] { IDLE, SETUP, ACCESS } state_t;
+    state_t state, next_state;
+
+    // 1. 상태 레지스터 + 주소/데이터 래치 (전송 중 흔들림 방지!)
+    always_ff @(posedge PCLK or negedge PRESETn) begin
+        if (!PRESETn) begin
+            state  <= IDLE;
+            PADDR  <= 32'h0;
+            PWRITE <= 1'b0;
+            PWDATA <= 32'h0;
+        end else begin
+            state <= next_state;
+            if (state == IDLE && transfer) begin
+                PADDR  <= addr;
+                PWRITE <= write;
+                PWDATA <= wdata;
+            end
+        end
+    end
+
+    // 2. 다음 상태 결정
+    always_comb begin
+        next_state = state;
+        case (state)
+            IDLE:   if (transfer) next_state = SETUP;
+            SETUP:                next_state = ACCESS; // 무조건 1 cycle 후 ACCESS!
+            ACCESS: if (PREADY)   next_state = IDLE;   // 완료 시 IDLE 복귀 (단일 명령 중복 실행 방지)
+            default:              next_state = IDLE;
+        endcase
+    end
+
+    // 3. 출력 생성
+    assign PSEL    = (state == SETUP) || (state == ACCESS);
+    assign PENABLE = (state == ACCESS);
+    assign ready   = (state == ACCESS) && PREADY;
+    assign rdata   = PRDATA;
+endmodule
+```
+
+> **왜 `ACCESS`에서 바로 `SETUP`이 아니라 `IDLE`로 돌아가나?**
+> Single-cycle CPU가 `!ready`로 Stall 되어 있으면 `ACCESS` 구간에도 현재 명령어의 `transfer`가 계속 `1`이다. 바로 `SETUP`으로 가면 **같은 `lw`/`sw`를 두 번 실행하는 버그**가 생길 수 있으므로, 입문용 CPU 브리지에서는 `ACCESS → IDLE`로 한 번 쉬고 다음 명령어를 받는 구조가 훨씬 안전하다! *(별도 요청 큐가 있는 고속 Bridge에서만 `ACCESS → SETUP` 연속 전송 사용.)*
+
+### 8-3. Address Decoder + Read MUX SystemVerilog 템플릿
+
+```systemverilog
+module apb_interconnect (
+    input  logic [31:0] PADDR,
+    input  logic        PSEL_M,      // apb_master의 PSEL
+    // Slave별 선택 신호 (One-hot)
+    output logic        PSEL0_RAM,   // 0x1000_0000 ~ 0x1000_0FFF (4KB)
+    output logic        PSEL1_GPIO,  // 0x1000_1000 ~ 0x1000_1FFF (4KB)
+    output logic        PSEL2_FND,   // 0x1000_2000 ~ 0x1000_2FFF (4KB)
+    output logic        PSEL3_UART,  // 0x1000_3000 ~ 0x1000_3FFF (4KB)
+    // 각 Slave의 응답 입력
+    input  logic [31:0] PRDATA0, PRDATA1, PRDATA2, PRDATA3,
+    input  logic        PREADY0, PREADY1, PREADY2, PREADY3,
+    // apb_master로 돌아가는 최종 응답
+    output logic [31:0] PRDATA_M,
+    output logic        PREADY_M
+);
+    // 1. Address Decoder : PADDR[31:12]로 4KB 영역 판별
+    always_comb begin
+        PSEL0_RAM  = 1'b0;
+        PSEL1_GPIO = 1'b0;
+        PSEL2_FND  = 1'b0;
+        PSEL3_UART = 1'b0;
+        if (PSEL_M) begin
+            case (PADDR[31:12])
+                20'h1000_0: PSEL0_RAM  = 1'b1;
+                20'h1000_1: PSEL1_GPIO = 1'b1;
+                20'h1000_2: PSEL2_FND  = 1'b1;
+                20'h1000_3: PSEL3_UART = 1'b1;
+                default: ;  // 미할당 주소
+            endcase
+        end
+    end
+
+    // 2. Read Data & Ready MUX (선택된 Slave의 응답만 Master로 통과)
+    always_comb begin
+        case (1'b1)
+            PSEL0_RAM:  begin PRDATA_M = PRDATA0; PREADY_M = PREADY0; end
+            PSEL1_GPIO: begin PRDATA_M = PRDATA1; PREADY_M = PREADY1; end
+            PSEL2_FND:  begin PRDATA_M = PRDATA2; PREADY_M = PREADY2; end
+            PSEL3_UART: begin PRDATA_M = PRDATA3; PREADY_M = PREADY3; end
+            default:    begin PRDATA_M = 32'h0;   PREADY_M = 1'b1;    end // 미할당 주소 Hang 방지!
+        endcase
+    end
+endmodule
+```
+
+### 8-4. 입문자용 최소 APB Slave 템플릿 (SystemVerilog — LED 제어 예제)
+
+가장 단순한 Wait 없는 APB3 Slave (`PREADY = 1` 고정) 구조다. 이 틀만 이해하면 GPIO·FND·Timer·UART 전부 똑같이 만들 수 있다!
+
+```systemverilog
+module apb_led_slave (
+    input  logic        PCLK,
+    input  logic        PRESETn,    // Active-Low 리셋!
+    input  logic [31:0] PADDR,
+    input  logic        PSEL,       // Address Decoder가 나한테만 1을 줌
+    input  logic        PENABLE,
+    input  logic        PWRITE,
+    input  logic [31:0] PWDATA,
+    output logic [31:0] PRDATA,
+    output logic        PREADY,
+    output logic [7:0]  led_out     // 실제 보드 LED 핀으로 나가는 출력
+);
+    logic [7:0] slv_reg0;           // 주소 offset 0x00 : LED 제어 레지스터
+
+    assign PREADY  = 1'b1;          // 항상 즉시 준비 완료 (No Wait, 2 cycle 완료)
+    assign led_out = slv_reg0;
+
+    // 1. Write 동작 : PSEL & PENABLE & PWRITE 가 모두 1일 때만 저장!
+    always_ff @(posedge PCLK or negedge PRESETn) begin
+        if (!PRESETn) begin
+            slv_reg0 <= 8'h00;
+        end else if (PSEL && PENABLE && PWRITE) begin
+            case (PADDR[3:2])       // 워드 단위 offset (0x00 -> 0, 0x04 -> 1 ...)
+                2'd0: slv_reg0 <= PWDATA[7:0];
+                default: ;
+            endcase
+        end
+    end
+
+    // 2. Read 동작 : PSEL & !PWRITE 일 때 레지스터 값을 PRDATA로 출력
+    always_comb begin
+        PRDATA = 32'h0;
+        if (PSEL && !PWRITE) begin
+            case (PADDR[3:2])
+                2'd0:    PRDATA = {24'h0, slv_reg0};
+                default: PRDATA = 32'h0;
+            endcase
+        end
+    end
+endmodule
+```
+
+### 8-5. APB RTL 설계 시 자주 틀리는 실수 5가지
+
+| # | 흔한 실수 | 왜 문제인가 / 올바른 방법 |
+|---|---|---|
+| 1 | Write 조건을 `if (PSEL && PWRITE)`로만 씀 | `SETUP`에서도 쓰고 `ACCESS`에서도 또 씀 (2번 쓰기 발생 — FIFO/카운터 망가짐!) → 반드시 **`if (PSEL && PENABLE && PWRITE)`** (Wait 있는 Slave면 `&& PREADY` 포함) |
+| 2 | `ACCESS` 도중에 `PADDR`/`PWDATA`가 바뀜 | CPU가 stall 안 돼서 다음 명령어로 넘어가면 APB 주소·데이터가 흔들림 → APB Master가 `SETUP` 진입 시 **주소·데이터·Write 신호를 내부 레지스터에 래치**해 두고 `ACCESS` 끝까지 유지 |
+| 3 | Read MUX를 안 만들고 모든 Slave의 `PRDATA`를 묶음 | 멀티 드라이버 충돌(`X` 출력)! → Decoder의 선택 신호로 **선택된 Slave의 `PRDATAx`, `PREADYx`만 MUX**해서 Master로 연결 |
+| 4 | `PRESETn`을 Active-High(`if (PRESETn)`)로 착각 | AMBA 표준은 **`n` = Active-Low** (`if (!PRESETn)`). 반대로 짜면 평소에 계속 리셋 상태에 갇힘 |
+| 5 | 미할당 주소 접근 시 `PREADY`가 `0`으로 고정됨 | 아무 `PSELx`도 안 켜졌는데 `PREADY = 0`이면 버스가 영원히 행(Hang)! → Read MUX의 `default`는 **`PREADY = 1'b1`**, `PRDATA = 32'h0`으로 안전하게 처리 |
+
+---
+
+# 1218 (금) — 파이프라이닝 (Pipelining) · 해저드(Hazard)와 해결 기법
+
+> **핵심 한 줄** : 파이프라이닝은 명령어 1개를 빨리 끝내는 기술(Latency ↓)이 아니라, **명령어 실행을 5단계(`IF·ID·EX·MEM·WB`)로 쪼개 겹쳐 실행**해 **매 클럭마다 1개씩 완료시키는 처리량(Throughput ↑) 극대화 기술**이다. 대신 겹치면서 생기는 **해저드(구조적·데이터·제어)** 를 **Forwarding · Stall(Bubble) · Flush · 분기 예측**으로 해결해야 한다.
+
+| # | 목차 |
+|---|------|
+| 1 | 파이프라이닝이 왜 필요한가? — Single-cycle의 한계 (Latency vs Throughput) |
+| 2 | RV32I 5단계 파이프라인 구조 (`IF / ID / EX / MEM / WB`) & 파이프라인 레지스터 |
+| 3 | 파이프라인의 적 : 해저드(Hazard) 3종 한눈에 |
+| 4 | 해저드 ① 구조적 해저드 (Structural Hazard)와 해결책 |
+| 5 | 해저드 ② 데이터 해저드 (Data Hazard) — Forwarding & Load-Use Stall |
+| 6 | 해저드 ③ 제어 해저드 (Control Hazard) — Flush & 분기 예측 |
+| 7 | 실제 CPI 계산 & RV32I 파이프라인 RTL 구현 체크리스트 |
+
+---
+
+## 1. 파이프라이닝이 왜 필요한가? — Single-cycle의 한계
+
+1201·1207에서 만든 Single-cycle RV32I는 모든 명령어를 **1 cycle**에 끝내기 때문에, 클럭 주기를 **가장 느린 명령어(`lw`)** 에 맞춰야 한다.
+
+각 단계 지연 시간이 다음과 같다고 가정해 보자:
+
+| 단계 | IF (ROM 읽기) | ID (RegFile 읽기) | EX (ALU 연산) | MEM (RAM 접근) | WB (RegFile 쓰기) | 합계 |
+|---|---|---|---|---|---|---|
+| 지연 시간 | `200 ps` | `100 ps` | `200 ps` | `200 ps` | `100 ps` | **`800 ps`** |
+
+- **Single-cycle** : `lw`가 `800 ps` 걸리므로 클럭 주기 = **`800 ps`** (`1.25 GHz`). `MEM`을 안 쓰는 `add`도 똑같이 `800 ps`를 낭비!
+- **5-stage Pipeline** : 단계 사이에 **레지스터(FF)** 를 넣어 5등분하면, 클럭 주기는 **가장 느린 1단계(`200 ps`)** 에만 맞추면 됨 (**`200 ps` = `5 GHz`**, 최대 **4배** 빨라짐!).
+
+### 1-1. Latency(지연 시간) vs Throughput(처리량) — 절대 헷갈리지 말 것!
+
+```
+[Single-cycle: 800 ps × 3개 = 2400 ps]
+  Inst 1: |==== 800 ps ====|
+  Inst 2:                  |==== 800 ps ====|
+  Inst 3:                                   |==== 800 ps ====|
+
+[5-stage Pipeline: 클럭 주기 200 ps]
+  Inst 1: |IF |ID |EX |MEM|WB |            ◀ 명령어 1개 Latency = 5 × 200 = 1000 ps (오히려 길어짐!)
+  Inst 2:     |IF |ID |EX |MEM|WB |        ◀ 200 ps 뒤에 바로 완료!
+  Inst 3:         |IF |ID |EX |MEM|WB |    ◀ 또 200 ps 뒤에 완료! (총 1400 ps)
+          0  200 400 600 800 1000 1200 1400 ps
+```
+
+| 구분 | Single-cycle | Multi-cycle | **5-stage Pipeline** |
+|---|---|---|---|
+| 클럭 주기 ($T_{clk}$) | 가장 느린 명령어 전체 (`800 ps`) | 가장 느린 1단계 (`200 ps`) | 가장 느린 1단계 (`200 ps` + FF 오버헤드) |
+| 명령어 1개 Latency | `800 ps` | `600 ~ 1000 ps` | `1000 ps` (5 cycle) |
+| 이상적 CPI | `1` | `3 ~ 5` | **`≈ 1`** (해저드 없으면 매 cycle 1개 완료!) |
+| 대량 명령어 처리량 (Throughput) | `1 / 800 ps` | `1 / 800 ps` 수준 | **`1 / 200 ps`** (이론상 최대 $N$단 배수, 실제는 균형·FF 지연·해저드 때문에 미만) |
+
+> **왜 무한정 100단으로 못 쪼개나?** ① 단계별 시간이 완전히 똑같이 안 나눠짐 ② 파이프라인 레지스터(FF)의 setup/clock-to-Q 지연이 단계마다 누적 ③ 파이프라인이 깊어질수록 분기 미스·데이터 해저드 페널티(Flush/Stall)가 눈덩이처럼 커짐!
+
+---
+
+## 2. RV32I 5단계 파이프라인 구조 & 파이프라인 레지스터
+
+### 2-1. 5단계 역할
+
+| 단계 | 약자 | 하는 일 | 주요 사용 하드웨어 |
+|---|---|---|---|
+| **1단계** | **IF** (Instruction Fetch) | `PC` 주소로 명령어 32bit 읽기, `PC ← PC + 4` | PC, Instruction ROM(I-Cache), `+4` 가산기 |
+| **2단계** | **ID** (Instruction Decode) | 명령어 해독, `rs1`/`rs2` 값 읽기, `imm` 생성, **모든 제어 신호 생성** | Control Unit, RegFile (Read), Imm Gen |
+| **3단계** | **EX** (Execute) | ALU 연산, `lw`/`sw` 주소 계산(`rs1 + imm`), 분기 조건·목적지(`PC + imm`) 계산 | ALU, Branch 가산기/비교기, Forwarding MUX |
+| **4단계** | **MEM** (Memory Access) | `lw`면 Data RAM 읽기, `sw`면 Data RAM 쓰기 *(R/I-type 연산은 그냥 통과)* | Data RAM(D-Cache) 또는 APB Bus |
+| **5단계** | **WB** (Write Back) | 최종 결과(ALU 결과 또는 RAM 읽기 값 또는 `PC+4`)를 `RegFile[rd]`에 저장 | WB MUX, RegFile (Write) |
+
+### 2-2. 5개 명령어가 동시에 겹쳐 흐르는 모습 (Clock Cycle Diagram)
+
+```
+Clock  │  CC1  │  CC2  │  CC3  │  CC4  │  CC5  │  CC6  │  CC7  │
+───────┼───────┼───────┼───────┼───────┼───────┼───────┼───────┤
+Inst 1 │  IF   │  ID   │  EX   │  MEM  │  WB   │       │       │  ◀ CC5에서 5개 명령어가
+Inst 2 │       │  IF   │  ID   │  EX   │  MEM  │  WB   │       │    각기 다른 하드웨어를
+Inst 3 │       │       │  IF   │  ID   │  EX   │  MEM  │  WB   │    동시에 사용 (Full!)
+Inst 4 │       │       │       │  IF   │  ID   │  EX   │  MEM  │
+Inst 5 │       │       │       │       │  IF   │  ID   │  EX   │
+```
+
+### 2-3. 파이프라인 레지스터 4개 (`IF/ID`, `ID/EX`, `EX/MEM`, `MEM/WB`)
+
+매 클럭마다 새 명령어가 뒤에 들어오므로, 앞 명령어의 중간 결과와 제어 신호를 **단계 경계마다 Flip-Flop에 저장**해서 다음 단계로 넘겨야 한다.
+
+![RV32I 5-Stage Pipelined CPU Datapath](./images/pipeline_5stage_datapath.jpg)
+
+| 레지스터 | 저장해서 다음 단계로 넘기는 핵심 값 | 제어 신호 전달 |
+|---|---|---|
+| **`IF/ID`** | `inst[31:0]`, `pc`, `pc_plus_4` | *(아직 디코딩 전)* |
+| **`ID/EX`** | `pc`, `rs1_data`, `rs2_data`, `imm`, **`rs1`, `rs2`, `rd`** | **`EX` + `MEM` + `WB` 제어 신호 전부** |
+| **`EX/MEM`** | `alu_result`, `rs2_data`*(store용)*, `branch_target`, `zero`, **`rd`** | **`MEM` + `WB` 제어 신호** (`EX` 신호는 소비 끝) |
+| **`MEM/WB`** | `mem_rdata`, `alu_result`, `pc_plus_4`, **`rd`** | **`WB` 제어 신호** (`RegWrite`, `MemToReg`) |
+
+> **초보자 단골 치명 버그 — `rd` 주소를 끝까지 데려가야 한다!**
+> `WB` 단계에서 `RegFile[rd]`에 쓸 때 `IF/ID`의 `inst[11:7]`을 그대로 연결하면, **지금 `WB` 중인 Inst 1이 아니라 3개 뒤에 들어온 Inst 4의 `rd`에 결과를 덮어써 버림!** 반드시 `rd`를 **`ID/EX → EX/MEM → MEM/WB`까지 파이프라인 레지스터에 태워 끝까지 전달**해야 한다.
+
+---
+
+## 3. 파이프라인의 적 : 해저드(Hazard) 3종 한눈에
+
+해저드(Hazard)란 **파이프라인에서 다음 명령어를 다음 클럭에 바로 실행할 수 없는 충돌 상황**이다.
+
+| 해저드 종류 | 발생 원인 | 핵심 해결 기법 |
+|---|---|---|
+| **① 구조적 해저드** (Structural) | 두 명령어가 같은 클럭에 **같은 하드웨어 자원**(메모리·RegFile)을 동시에 쓰려 함 | **I-Mem / D-Mem 분리** (수정된 하버드), RegFile Read/Write 분리(또는 내부 Bypass) |
+| **② 데이터 해저드** (Data) | 앞 명령어가 아직 안 끝낸 레지스터 값을 뒷 명령어가 바로 읽으려 함 (RAW) | **Forwarding (Bypassing)** + Load-Use 시 **1-cycle Stall(Bubble)** |
+| **③ 제어 해저드** (Control) | 분기(`beq` 등)·점프 목적지가 확정되기 전에 다음 명령어를 이미 Fetch해 버림 | **Flush (폐기)**, `ID` 단계 조기 판정, **분기 예측 (Static / Dynamic)** |
+
+---
+
+## 4. 해저드 ① 구조적 해저드 (Structural Hazard)
+
+1. **메모리 동시 접근 충돌** : `CC4`에서 Inst 1이 `MEM`(`lw`/`sw`) 단계로 메모리에 접근하는데, 동시에 Inst 4가 `IF` 단계로 명령어를 읽어와야 함.
+   - **해결** : 폰노이만 단일 메모리로는 매 `lw`/`sw`마다 Stall 발생 → **Instruction ROM(I-Cache)과 Data RAM(D-Cache)을 분리**(수정된 하버드, 1201 5-3절)하면 구조적 해저드 완전 제거!
+2. **Register File 동시 읽기/쓰기 충돌** : `CC5`에서 Inst 1은 `WB`(쓰기), Inst 4는 `ID`(읽기)를 같은 클럭에 수행.
+   - **해결** :
+     - **읽기 포트 2개 + 쓰기 포트 1개**를 독립적으로 두고,
+     - **같은 레지스터(`WB.rd == ID.rs1/rs2`)에 동시에 쓰고 읽을 때**는 ① **WB-to-ID 내부 포워딩(조합 Bypass)**: `if (wb_we && wb_rd != 0 && wb_rd == rs1) rs1_data = wb_wdata;` 로 최신 값을 바로 넘겨주거나, ② **전반부(negedge) 쓰기 / 후반부(posedge) 읽기** 방식을 사용! *(실제 FPGA/ASIC에서는 클럭 엣지를 통일하는 **① 조합 Bypass**가 타이밍 분석에 훨씬 깔끔!)*
+
+---
+
+## 5. 해저드 ② 데이터 해저드 (Data Hazard)
+
+앞 명령어가 쓸 레지스터를 뒷 명령어가 바로 읽는 **RAW (Read After Write)** 가 5단 In-order 파이프라인의 핵심 데이터 해저드다. *(WAR·WAW는 명령어 순서가 뒤바뀌는 Out-of-Order CPU에서 발생.)*
+
+![Data Hazard Solutions: Forwarding vs Load-Use Stall](./images/pipeline_forwarding_stall.jpg)
+
+### 5-1. 해결책 ① Forwarding / Bypassing (지름길 연결 — Stall 0!)
+
+위 그림 **1번(상단)** 처럼 `add x1, x2, x3`의 계산 결과는 `WB`(`CC5`)까지 기다릴 필요 없이 **`EX`가 끝나는 `CC3` 말(`EX/MEM` 레지스터)** 에 이미 완성되어 있다!
+따라서 RegFile을 거치지 않고 **`EX/MEM`과 `MEM/WB`의 결과를 ALU 입력 앞의 3:1 MUX로 바로 당겨오는 지름길**을 만들면 `sub x4, x1, x5`가 **Stall 0**으로 바로 이어서 실행된다.
+
+**Forwarding Unit 정확한 조건식 (RTL 구현 시 필수!)**
+
+| 포워딩 경로 | MUX 선택 (`ForwardA`) | 조건식 (rs1 기준, rs2도 동일) |
+|---|---|---|
+| **EX Hazard** (`EX/MEM → EX`, **1순위!**) | `2'b10` | `EX_MEM.RegWrite && (EX_MEM.rd != 5'd0) && (EX_MEM.rd == ID_EX.rs1)` |
+| **MEM Hazard** (`MEM/WB → EX`, **2순위**) | `2'b01` | `MEM_WB.RegWrite && (MEM_WB.rd != 5'd0) && !(EX Hazard 조건) && (MEM_WB.rd == ID_EX.rs1)` |
+| 정상 (포워딩 없음) | `2'b00` | `ID_EX.rs1_data` 그대로 사용 |
+
+> **절대 빼먹으면 안 되는 2가지 조건**
+> 1. **`rd != 5'd0`** : `x0`은 항상 `0`이어야 함! `addi x0, x2, 5` 같은 명령어의 ALU 결과(`5`)를 포워딩하면 `x0`이 `5`로 오염되는 치명 버그 발생!
+> 2. **EX Hazard가 MEM Hazard보다 우선 (`!(EX Hazard)`)** : 아래처럼 같은 레지스터 `x1`을 연속으로 덮어쓸 때(**Double Data Hazard**), `sub`는 `MEM/WB`의 옛날 `x1`이 아니라 **가장 최신인 `EX/MEM`의 `x1`** 을 받아야 함!
+>    ```asm
+>    add x1, x1, x2   # MEM/WB에 있는 옛날 x1
+>    add x1, x1, x3   # EX/MEM에 있는 최신 x1  ◀ 이걸 받아야 함!
+>    sub x4, x1, x5   # EX 단계
+>    ```
+
+### 5-2. 해결책 ② Load-Use Data Hazard → 1-cycle Stall (Bubble 삽입)
+
+위 그림 **2번(하단)** 처럼 포워딩으로도 **시간을 거슬러 올라갈 수 없는 딱 1가지 경우**가 `lw` 바로 다음 줄에 그 레지스터를 쓰는 **Load-Use Hazard**다!
+- `lw x1, 0(x2)`의 값은 `MEM` 끝(`CC4` 말)에야 RAM에서 나오는데, `add x3, x1, x4`는 `CC4` 시작(`EX`)에 필요 → **1 cycle 거품(Bubble/NOP)** 을 끼워 `add`를 `ID (Stall)`로 1클럭 미룬 뒤, `CC5` 시작에 **`MEM/WB → EX` 포워딩**으로 이어받는다.
+
+**Hazard Detection Unit 감지 조건 및 Stall 3종 동작 (RTL 필수!)**
+- **감지 조건** (`ID` 단계에서 검사):
+  ```systemverilog
+  assign load_use_stall = ID_EX.MemRead && (ID_EX.rd != 5'd0) &&
+                          ((ID_EX.rd == IF_ID.rs1) || (ID_EX.rd == IF_ID.rs2));
+  ```
+- **`load_use_stall == 1`일 때 반드시 동시에 해야 하는 3가지**:
+  1. **`PCWrite = 0`** : `PC`를 멈춰서 다음 명령어 Fetch 동결
+  2. **`IF_ID_Write = 0`** : `IF/ID` 레지스터를 멈춰서 `add`를 `ID` 단계에 1 cycle 붙잡아 둠
+  3. **`ID/EX` 제어 신호 = `0` (Bubble/NOP 삽입)** : `RegWrite = 0`, `MemWrite = 0`, `MemRead = 0`, `Branch = 0`으로 밀어 넣어 아무 상태도 바꾸지 않는 거품을 `EX`로 흘려보냄!
+
+> **컴파일러의 도움 (Instruction Scheduling)** : 컴파일러가 `lw`와 `add` 사이에 **서로 관계없는 다른 명령어 1개**를 끼워 넣어 순서를 재배치하면 Load-Use Stall이 **0 cycle**로 사라진다!
+
+---
+
+## 6. 해저드 ③ 제어 해저드 (Control Hazard)
+
+분기(`beq`, `bne`, `blt` …)나 점프(`jal`, `jalr`) 명령어가 **실제로 점프할지 말지(Taken / Not-Taken)** 결정되기 전에, 파이프라인은 이미 다음 주소(`PC+4`, `PC+8`)의 명령어를 `IF`/`ID`로 가져와 버린다.
+
+![Control Hazard: Branch Taken & 2-Cycle Pipeline Flush](./images/pipeline_control_hazard_flush.jpg)
+
+### 제어 해저드 해결 기법 4단계 (단순 → 고성능)
+
+| 단계 | 기법 | 동작 원리 | 페널티 / 특징 |
+|---|---|---|---|
+| **①** | **Flush (기본, Always Not-Taken)** | 일단 `PC+4`를 계속 가져오다가, `EX`에서 분기 Taken이 확정되면 `IF/ID`·`ID/EX`를 `NOP`으로 덮어쓰고(Flush) `PC ← target` | Taken 시 **2 cycle 손실**, Not-Taken 시 **0 cycle** *(실습 RV32I 파이프라인 기본 구현!)* |
+| **②** | **ID 단계 조기 분기 판정** | `ID` 단계에 전용 비교기(`==`)와 `PC + imm` 가산기를 둬서 1단계 빨리 판정 | 페널티 **2 cycle → 1 cycle** 감소 *(단, `ID` 단계용 Forwarding/Stall 추가 필요)* |
+| **③** | **정적 분기 예측 (Static)** | **BTFNT** (*Backward Taken, Forward Not-Taken*) : `imm < 0`(뒤로 점프, 반복문 `for`/`while`, 1207 6-2절)은 Taken 예측, `imm > 0`(앞으로 점프, `if`)은 Not-Taken 예측 | 하드웨어 아주 단순, 반복문에서 높은 적중률 |
+| **④** | **동적 분기 예측 (Dynamic)** | 실행 이력을 기록하는 **BHT (2-bit 포화 카운터)** + 목적지 주소를 캐시하는 **BTB (Branch Target Buffer)** 로 `IF` 단계에서 즉시 예측 점프 | 현대 CPU 기본, 적중률 **95% 이상**! (틀렸을 때만 Flush) |
+
+> **왜 1-bit가 아니라 2-bit 포화 카운터(BHT)를 쓰나?**
+> 10번 도는 반복문(`T, T, …, T, N`)을 다시 실행할 때, 1-bit 예측기는 마지막 탈출(`N`) 때문에 다음 반복문 진입 첫 번째까지 틀려 **2번 미스**한다. **2-bit 카운터(`Strongly Taken ↔ Weakly Taken ↔ Weakly Not-Taken ↔ Strongly Not-Taken`)** 는 한 번 `N`이 나와도 `Weakly Taken`으로만 내려가므로 다음 반복문 진입을 정확히 맞혀 **미스가 1번으로 절반 감소**!
+
+---
+
+## 7. 실제 CPI 계산 & RV32I 파이프라인 RTL 체크리스트
+
+### 7-1. 실제 파이프라인 CPI 계산 예제
+
+이상적 CPI는 `1`이지만, 해저드 페널티가 더해진다:
+```
+실제 CPI = 1 + (Load-Use 비율 × 1 cycle) + (분기 명령어 비율 × 미스율 × Flush 페널티)
+```
+- 예: 전체 명령어 중 `lw` 뒤 바로 쓰는 경우가 `10%`, 분기 명령어 `20%` 중 예측 미스 `30%`, Flush 페널티 `2 cycle`이라면:
+  $$\text{CPI} = 1 + (0.10 \times 1) + (0.20 \times 0.30 \times 2) = 1 + 0.10 + 0.12 = \mathbf{1.22}$$
+- 그래도 클럭 주기가 Single-cycle 대비 ~4배 짧아졌으므로 전체 실행 속도는 **3배 이상 빨라짐**!
+
+### 7-2. Single-cycle RV32I → 5-stage Pipeline 전환 시 RTL 체크리스트
+
+| # | 반드시 확인할 항목 | 놓치면 생기는 버그 |
+|---|---|---|
+| 1 | **`rd`를 `ID/EX → EX/MEM → MEM/WB` 끝까지 전달** | `WB`에서 엉뚱한 나중 명령어의 레지스터를 덮어씀 |
+| 2 | **Forwarding 조건에 `rd != 0` + `EX > MEM` 우선순위** | `x0` 오염, 또는 연속 갱신(Double Data Hazard) 시 옛날 값 읽음 |
+| 3 | **WB-to-ID RegFile Bypass** | 3칸 떨어진 명령어가 같은 클럭에 Write/Read할 때 옛날 값 읽음 |
+| 4 | **Load-Use Stall 3종 세트** (`PCWrite=0`, `IF_ID_Write=0`, `ID/EX` NOP) | 하나라도 빠지면 명령어가 중복 실행되거나 사라짐 |
+| 5 | **Control Hazard Flush** (`taken` 시 `IF/ID`, `ID/EX` NOP 클리어) | 분기 뒤 따라오던 명령어가 실행되어 메모리/레지스터 망가짐 *(Flush가 Stall보다 우선순위 주의!)* |
+| 6 | **1217 APB 버스 연동 시 Global Stall (Pipeline Freeze)** | `MEM` 단계에서 APB가 최소 2 cycle(`PREADY=0` Wait 포함) 걸릴 때 **`!apb_ready` 동안 `PC`와 4개 파이프라인 레지스터 전체를 동시에 동결(Freeze)** 해야 데이터가 꼬이지 않음! |

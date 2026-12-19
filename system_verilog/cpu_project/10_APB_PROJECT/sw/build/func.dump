@@ -1,0 +1,167 @@
+
+func.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00000000 <main-0x8>:
+   0:	10000137          	lui	sp,0x10000
+   4:	10010113          	addi	sp,sp,256 # 10000100 <_data_lma+0xfffff50>
+
+00000008 <main>:
+			 //call by pointer // call by value
+int bubble_sort(int*arr,int num);
+void swap(int *a, int *b); 
+
+
+void main(void){
+   8:	fd010113          	addi	sp,sp,-48
+   c:	02112623          	sw	ra,44(sp)
+  10:	02812423          	sw	s0,40(sp)
+  14:	03010413          	addi	s0,sp,48
+	int data[6] = {5,3,1,2,4};    // 각 요소당 4byte
+  18:	fc042a23          	sw	zero,-44(s0)
+  1c:	fc042c23          	sw	zero,-40(s0)
+  20:	fc042e23          	sw	zero,-36(s0)
+  24:	fe042023          	sw	zero,-32(s0)
+  28:	fe042223          	sw	zero,-28(s0)
+  2c:	fe042423          	sw	zero,-24(s0)
+  30:	00500793          	li	a5,5
+  34:	fcf42a23          	sw	a5,-44(s0)
+  38:	00300793          	li	a5,3
+  3c:	fcf42c23          	sw	a5,-40(s0)
+  40:	00100793          	li	a5,1
+  44:	fcf42e23          	sw	a5,-36(s0)
+  48:	00200793          	li	a5,2
+  4c:	fef42023          	sw	a5,-32(s0)
+  50:	00400793          	li	a5,4
+  54:	fef42223          	sw	a5,-28(s0)
+	int lui  	= 0;
+  58:	fe042623          	sw	zero,-20(s0)
+							      //  c  언어에서 앞에 생략되면 기본적으로 자료형이 signed 이다 
+	
+	bubble_sort(data,5); //data 배열의 주소값을 전달함. 몇개있는지 모르기 때문에
+  5c:	fd440793          	addi	a5,s0,-44
+  60:	00500593          	li	a1,5
+  64:	00078513          	mv	a0,a5
+  68:	014000ef          	jal	7c <bubble_sort>
+						//size  도 알려줘야 한다
+						// 배열일 경우 이름이 곧 주소가 된다.
+	lui = 0x12345678;
+  6c:	123457b7          	lui	a5,0x12345
+  70:	67878793          	addi	a5,a5,1656 # 12345678 <_data_lma+0x123454c8>
+  74:	fef42623          	sw	a5,-20(s0)
+	while(1); //항상 참 pc값이 계속 이 자리에서 멈춰있음	
+  78:	0000006f          	j	78 <main+0x70>
+
+0000007c <bubble_sort>:
+
+
+	}
+
+int bubble_sort(int*arr,int num){
+  7c:	fd010113          	addi	sp,sp,-48
+  80:	02112623          	sw	ra,44(sp)
+  84:	02812423          	sw	s0,40(sp)
+  88:	03010413          	addi	s0,sp,48
+  8c:	fca42e23          	sw	a0,-36(s0)
+  90:	fcb42c23          	sw	a1,-40(s0)
+
+
+	for(int j=0; j<num-1; j++){
+  94:	fe042623          	sw	zero,-20(s0)
+  98:	09c0006f          	j	134 <bubble_sort+0xb8>
+
+		for(int i=0; i<(num-1-j); i++){
+  9c:	fe042423          	sw	zero,-24(s0)
+  a0:	0700006f          	j	110 <bubble_sort+0x94>
+
+			if(arr[i] < arr[i+1]){
+  a4:	fe842783          	lw	a5,-24(s0)
+  a8:	00279793          	slli	a5,a5,0x2
+  ac:	fdc42703          	lw	a4,-36(s0)
+  b0:	00f707b3          	add	a5,a4,a5
+  b4:	0007a703          	lw	a4,0(a5)
+  b8:	fe842783          	lw	a5,-24(s0)
+  bc:	00178793          	addi	a5,a5,1
+  c0:	00279793          	slli	a5,a5,0x2
+  c4:	fdc42683          	lw	a3,-36(s0)
+  c8:	00f687b3          	add	a5,a3,a5
+  cc:	0007a783          	lw	a5,0(a5)
+  d0:	02f75a63          	bge	a4,a5,104 <bubble_sort+0x88>
+				swap(&arr[i],&arr[i+1]);  //
+  d4:	fe842783          	lw	a5,-24(s0)
+  d8:	00279793          	slli	a5,a5,0x2
+  dc:	fdc42703          	lw	a4,-36(s0)
+  e0:	00f706b3          	add	a3,a4,a5
+  e4:	fe842783          	lw	a5,-24(s0)
+  e8:	00178793          	addi	a5,a5,1
+  ec:	00279793          	slli	a5,a5,0x2
+  f0:	fdc42703          	lw	a4,-36(s0)
+  f4:	00f707b3          	add	a5,a4,a5
+  f8:	00078593          	mv	a1,a5
+  fc:	00068513          	mv	a0,a3
+ 100:	05c000ef          	jal	15c <swap>
+		for(int i=0; i<(num-1-j); i++){
+ 104:	fe842783          	lw	a5,-24(s0)
+ 108:	00178793          	addi	a5,a5,1
+ 10c:	fef42423          	sw	a5,-24(s0)
+ 110:	fd842783          	lw	a5,-40(s0)
+ 114:	fff78713          	addi	a4,a5,-1
+ 118:	fec42783          	lw	a5,-20(s0)
+ 11c:	40f707b3          	sub	a5,a4,a5
+ 120:	fe842703          	lw	a4,-24(s0)
+ 124:	f8f740e3          	blt	a4,a5,a4 <bubble_sort+0x28>
+	for(int j=0; j<num-1; j++){
+ 128:	fec42783          	lw	a5,-20(s0)
+ 12c:	00178793          	addi	a5,a5,1
+ 130:	fef42623          	sw	a5,-20(s0)
+ 134:	fd842783          	lw	a5,-40(s0)
+ 138:	fff78793          	addi	a5,a5,-1
+ 13c:	fec42703          	lw	a4,-20(s0)
+ 140:	f4f74ee3          	blt	a4,a5,9c <bubble_sort+0x20>
+			}
+
+		}
+	}
+
+	return 0;
+ 144:	00000793          	li	a5,0
+}
+ 148:	00078513          	mv	a0,a5
+ 14c:	02c12083          	lw	ra,44(sp)
+ 150:	02812403          	lw	s0,40(sp)
+ 154:	03010113          	addi	sp,sp,48
+ 158:	00008067          	ret
+
+0000015c <swap>:
+
+// * -> call by pointer -> 주소에 있는 value를 관찰하고 값을 바꿔 넣는다. 
+
+void swap(int *a, int *b){
+ 15c:	fd010113          	addi	sp,sp,-48
+ 160:	02112623          	sw	ra,44(sp)
+ 164:	02812423          	sw	s0,40(sp)
+ 168:	03010413          	addi	s0,sp,48
+ 16c:	fca42e23          	sw	a0,-36(s0)
+ 170:	fcb42c23          	sw	a1,-40(s0)
+	int temp; // 주소를 받는 변수
+	temp = *a;  // temp에 a 주소의 value를 저장 
+ 174:	fdc42783          	lw	a5,-36(s0)
+ 178:	0007a783          	lw	a5,0(a5)
+ 17c:	fef42623          	sw	a5,-20(s0)
+	*a 	 = *b;	// a 주소에는 b  value 저장
+ 180:	fd842783          	lw	a5,-40(s0)
+ 184:	0007a703          	lw	a4,0(a5)
+ 188:	fdc42783          	lw	a5,-36(s0)
+ 18c:	00e7a023          	sw	a4,0(a5)
+	*b 	 = temp; 
+ 190:	fd842783          	lw	a5,-40(s0)
+ 194:	fec42703          	lw	a4,-20(s0)
+ 198:	00e7a023          	sw	a4,0(a5)
+}
+ 19c:	00000013          	nop
+ 1a0:	02c12083          	lw	ra,44(sp)
+ 1a4:	02812403          	lw	s0,40(sp)
+ 1a8:	03010113          	addi	sp,sp,48
+ 1ac:	00008067          	ret

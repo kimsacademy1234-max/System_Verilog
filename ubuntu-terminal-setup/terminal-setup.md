@@ -1,10 +1,28 @@
-# WSL 터미널 환경 설정 가이드 (Gruvbox + tmux + vim)
+# WSL 터미널 환경 설정 가이드 (Tokyo Night + tmux + vim)
 
 > **Claude Code에게:** 이 문서는 다른 PC에서 만든 설정을 새 PC에 똑같이 재현하기 위한 작업 지시서다.
 > 아래 순서대로 진행하되, 각 단계의 **사전 확인**으로 이미 적용된 부분은 건너뛰고(중복 추가 금지),
 > 설정 파일을 수정하기 전에는 반드시 `.bak` 백업을 만든다. 모든 단계가 끝나면 **최종 검증**을 실행하고 결과를 사용자에게 보고한다.
 
+> **vim·테마는 39-1로 한 번에 적용한다** (2026-12-19). 지금 쓰는 `.vimrc` 전체가 저장소 `ubuntu-terminal-setup/vimrc`에 있다.
+> 2·8·11·17-3·19·22~25·27·32~35단계의 `.vimrc` 코드는 **하나씩 붙이지 않는다** (설명·부분 적용·되돌리기용). 문서와 `vimrc`가 다르면 `vimrc`가 맞다.
+
 ## 업데이트 이력
+
+### 2026-12-19 업데이트
+
+vim과 테마만 지금 쓰는 설정에 맞춤 (Verdi·`xsv`·셸 명령 단계는 그대로).
+
+| 구분 | 단계 | 내용 | 수정 대상 |
+|---|---|---|---|
+| 추가 | 39단계 | `.vimrc` 전체와 문법·사전 파일을 저장소에 넣고 **한 번에 복사**하는 방법 | 저장소 `ubuntu-terminal-setup/vimrc`, `ubuntu-terminal-setup/vim/` |
+| 추가 | 39단계 | vim: `ga`/`gs` 자동 정렬, `.log` 검색 줄 색칠, 초록 블록 커서, C 자동완성·색, `.dump`(objdump) 색 | `~/.vimrc`, `~/.vim/` |
+| **변경** | 15·33단계 | 테마 Catppuccin Mocha → **Tokyo Night**, 배경 `#45475A` → **`#0F1017`**. vim 배경은 고정값 대신 `theme`이 정한 터미널 배경(`g:theme_bg`)을 따라감 | `~/.theme/theme.py`(저장소 `theme.py`), `~/.vimrc` |
+| 변경 | 11·35단계 | 자동완성: **이미 완성된 단어면 목록을 안 띄움**, `uvm`으로 시작하지 않는 UVM 단어(`set_type_override` 등)와 `option.xxx`도 설명 표시. `uvm.dict` 159 → 179개 | `~/.vimrc`, `~/.vim/dict/uvm.dict`(저장소 `uvm.dict`) |
+| 변경 | 19·24단계 | `:glow` = 오른쪽 창 실시간 미리보기, `:Glow` = 지금 창에서 보기만 (대소문자로 구분) | `~/.vimrc` |
+| 변경 | 22단계 | 줄번호 색 `#7f849c` → `#a6acdf` | `~/.vimrc` |
+| 변경 | 25단계 | 한글·Caps Lock 끄기: Insert뿐 아니라 **Normal·Visual·명령줄에서 `Esc`** 를 눌러도 끔, 반응 속도 개선 | `~/.vimrc`, `~/.vim/keystate.ps1`(저장소 `keystate.ps1`) |
+| 변경 | 27단계 | `module` 이름도 초록으로 (인스턴스 선언의 모듈 이름 포함) | `~/.vimrc` |
 
 ### 2026-11-30 업데이트
 
@@ -202,17 +220,17 @@
 | 12 | `watch_html "파일명"`으로 HTML 파일을 Windows 기본 브라우저에서 열기 | `~/.bashrc` |
 | 13 | `viva` 입력 시 System_Verilog 작업 폴더로 바로 이동 | `~/.bashrc` |
 | 14 | `ppt` (현재 폴더 전부) / `ppt "파일명"` (확장자 생략 가능) / `ppt "폴더명"`으로 PPT를 Windows PowerPoint에서 열기 | `~/.bashrc` |
-| 15 | **테마를 Catppuccin Mocha로** + `theme` 명령으로 터미널·vim·tmux 색을 한 번에 전환 (후보 8개) | `~/.theme/theme.py`, `~/.vim/pack/themes/`, `~/.vimrc`, `~/.tmux.conf`, `~/.bashrc`, Windows Terminal `settings.json` |
+| 15 | **테마를 Tokyo Night로** + `theme` 명령으로 터미널·vim·tmux 색을 한 번에 전환 (후보 8개) | `~/.theme/theme.py`, `~/.vim/pack/themes/`, `~/.vimrc`, `~/.tmux.conf`, `~/.bashrc`, Windows Terminal `settings.json` |
 | 16 | `pdf` (현재 폴더 전부) / `pdf "파일명"` (확장자 생략 가능) / `pdf "폴더명"`으로 PDF를 Windows 기본 뷰어에서 열기 | `~/.bashrc` |
 | 17 | `md` (현재 폴더 전부) / `md "파일명"` (확장자 생략 가능) / `md "폴더명"`으로 Markdown을 VS Code 미리보기처럼 브라우저에서 **실시간**으로 보기 (파일이 바뀌면 바로 반영) + vim `:Md`로 편집하면서 실시간 미리보기 | `~/.mdview/`, `~/.bashrc`, `~/.vimrc` |
 | 18 | `iv` 입력 시 면접 포트폴리오 토론 전용 Claude 세션 열기 (`interview` 폴더, 두 번째부터 이어서) | `~/.bashrc` |
 | 19 | vim에서 Caps Lock이 켜진 채 `:W` `:WQ` `:Q!` `:SET NU` 등을 쳐도 소문자 명령처럼 실행 | `~/.vimrc` |
 | 20 | tmux에서 화살표만으로 창이 바뀌지 않게 (`Ctrl+b` + 화살표만 이동) | `~/.tmux.conf` |
 | 21 | tmux에서 Caps Lock이 켜진 채 `Ctrl+B P` / `Ctrl+B W`를 눌러도 `Ctrl+b p` / `Ctrl+b w`처럼 동작 | `~/.tmux.conf` |
-| 22 | vim 줄번호 색을 회보라(`#7f849c`), 커서 줄 번호는 주황(`#fab387`)으로. `theme`로 테마를 바꿔도 유지 | `~/.vimrc` |
+| 22 | vim 줄번호 색을 연보라(`#a6acdf`), 커서 줄 번호는 주황(`#fab387`)으로. `theme`로 테마를 바꿔도 유지 | `~/.vimrc` |
 | 23 | vim에서 md를 열면 제목·굵게·코드·표가 색으로 구분되고 `**` 같은 기호는 숨겨져서 읽기 좋게 | `~/.vimrc`, `~/.vim/after/syntax/markdown.vim` |
-| 24 | vim에서 `:glow` → 지금 창이 md 렌더링 화면으로 바뀜 (`q`로 편집 화면 복귀, 기본 색 = vim 색) | `~/.local/bin/glow`, `~/.config/glow/`, `~/.vimrc` |
-| 25 | vim에서 Caps Lock이 켜져 있으면 오른쪽 위에 `CAPS`, 한글 입력 상태면 그 옆에 `한` 표시 + **Insert 모드에서 Esc로 나오면 둘 다 자동으로 끔** | `~/.vim/keystate.ps1`, `~/.vimrc` |
+| 24 | vim에서 `:glow` → 오른쪽 창에 md 실시간 미리보기, `:Glow` → 지금 창에서 렌더링해 보기만 (`q`로 닫기, 기본 색 = vim 색) | `~/.local/bin/glow`, `~/.config/glow/`, `~/.vimrc` |
+| 25 | vim에서 Caps Lock이 켜져 있으면 오른쪽 위에 `CAPS`, 한글 입력 상태면 그 옆에 `한` 표시 + **Esc를 누르면 둘 다 자동으로 끔** (Insert·Normal·Visual·명령줄) | `~/.vim/keystate.ps1`, `~/.vimrc` |
 | 26 | `xsv`로 터미널에서 Vivado xsim 시뮬 실행 (`-g` 파형 창, `rl` 다시 컴파일) + `simkill`로 안 끝나는 시뮬 강제 종료 | `~/.xsv.sh`, `~/.bashrc`, `~/.local/bin/simkill` |
 | 27 | vim에서 Verilog/SV 키워드를 역할별 색으로 (`module`/`class` 경계, `task`, `initial`, 타입, 포트 방향, 구분선 주석) | `~/.vim/after/syntax/`, `~/.vimrc` |
 | 28 | tmux에서 `Ctrl+b Ctrl+o` / `Ctrl+b Alt+o` / `Ctrl+b Space`로 pane 배치가 바뀌지 않게 (pane 돌리기, 레이아웃 순환 끄기) | `~/.tmux.conf` |
@@ -220,11 +238,12 @@
 | 30 | vim `:!`에서 셸 함수(`pdf`, `xsv` 등) 실행 + `Tab` 자동완성 | `~/.local/bin/.bashrc-fn` + 심볼릭 링크 |
 | 31 | `exl` (현재 폴더 전부) / `exl "파일명"` (확장자 생략 가능) / `exl "폴더명"`으로 엑셀 파일을 Windows Excel에서 열기 | `~/.bashrc`, `~/.local/bin/exl` |
 | 32 | vim ALE(verilator)에서 `covergroup` "Unsupported" 오류 표시 안 나게 | `~/.local/bin/verilator-cgstrip`, `~/.vimrc` |
-| 33 | 배경색 `#45475A` 통일 (터미널·vim·tmux 상태바) + vim 글자 선명하게 + tmux 상태바 위로·굵은 pane 테두리 | `~/.theme/theme.py`, `~/.vimrc`, `~/.tmux.conf` |
+| 33 | 배경색 통일 (터미널·vim·tmux 상태바, 지금은 Tokyo Night `#0F1017`) + vim 글자 선명하게 + tmux 상태바 위로·굵은 pane 테두리 | `~/.theme/theme.py`, `~/.vimrc`, `~/.tmux.conf` |
 | 34 | vim 검색어 색칠, 구버전 트루컬러, netrw 파일 색, swap 폴더 자동 생성, Caps Lock `U P W Y` 소문자처럼 | `~/.vimrc` |
-| 35 | vim UVM 자동완성(설명 표시, `uvm_`·`UVM_` 둘 다) + UVM 파일은 ALE 검사 끄기 | `~/.vim/dict/uvm.dict`, `~/.vimrc` |
+| 35 | vim UVM 자동완성(설명 표시, `uvm_`·`UVM_`·`set_type_override`·`option.` 등) + UVM 파일은 ALE 검사 끄기 | `~/.vim/dict/uvm.dict`, `~/.vimrc` |
 | 36 | tmux `Ctrl+Shift+화살표`로 pane 자리 바꾸기 | `~/.tmux.conf` |
 | 37 | center 서버 VCS/Verdi: `~/center` sshfs 자동 연결, `srun` / `run` / `sim` / `verdi` / `clean` / `vcskill` | `~/.bashrc`, `~/.local/bin/srun`, `~/.local/bin/vcskill` |
+| 39 | vim·테마를 저장소 파일로 **한 번에 적용** + `ga`/`gs` 정렬, `.log` 검색 줄 색, 커서 색, C·objdump 지원 | `~/.vimrc`, `~/.vim/`, `~/.theme/theme.py` |
 
 ## 전제 환경
 
@@ -300,6 +319,8 @@ reg.exe add 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts' /v 'D2Codi
 ---
 
 ## 2단계. vim: Gruvbox 테마
+
+> 지금은 15·39단계의 Tokyo Night로 대체됐다. gruvbox 플러그인은 `theme gruvbox`와 예비 색으로 쓰므로 설치는 한다.
 
 ```bash
 cp ~/.vimrc ~/.vimrc.bak 2>/dev/null
@@ -770,7 +791,7 @@ git status --short                                # → ?? project_0930/  처럼
 
 ## 11단계. vim Verilog 편집 보조: 자동완성 목록 + 문법 오류 표시
 
-- **자동완성:** `.v`/`.sv` 파일에서 2글자 이상 입력하면 커서 아래에 후보 목록이 뜬다 (파일 안 단어 + Verilog/SystemVerilog 키워드). `↑`/`↓`로 고르고 `Tab`으로 완성하면 목록이 닫히고 다시 뜨지 않는다.
+- **자동완성:** `.v`/`.sv` 파일에서 2글자 이상 입력하면 커서 아래에 후보 목록이 뜬다 (파일 안 단어 + Verilog/SystemVerilog 키워드, `.c`/`.h`는 C 키워드). **이미 완성된 단어**(사전이나 열린 파일에 그대로 있는 단어)를 친 상태면 목록을 띄우지 않는다. `↑`/`↓`로 고르고 `Tab`으로 완성하면 목록이 닫히고 다시 뜨지 않는다.
 - **문법 오류:** **`:w` 저장할 때만** ALE 플러그인이 Verilator(`--lint-only`)로 검사해서 왼쪽에 `>>`(오류) / `--`(경고)를 표시하고, 해당 줄 끝에 `/* E: ... */` 주석처럼 메시지를 보여준다.
   사용자는 입력 중 실시간 검사를 **방해된다고 싫어한다** → 입력 중·파일 열 때 검사는 모두 끈다.
 
@@ -804,82 +825,26 @@ print(len(words), 'words')
 EOF
 ```
 
-### 11-3. `~/.vimrc` 맨 아래에 추가
-```vim
-" ==========================================
-"  Verilog 편집 보조: 자동완성 목록 + 문법 오류 표시
-" ==========================================
-" 2글자 이상 입력하면 아래에 후보 목록 표시 (파일 안 단어 + Verilog 키워드 사전)
-set completeopt=menuone,noinsert,noselect
-function! s:VerilogAutoComplete()
-    let l:word = matchstr(getline('.')[: col('.') - 2], '\k\+$')
-    " Tab 으로 방금 완성한 단어면 목록 다시 띄우지 않음 (글자를 더 치거나 지우면 다시 동작)
-    if exists('b:vac_done')
-        if l:word ==# b:vac_done | return | endif
-        unlet b:vac_done
-    endif
-    if !pumvisible() && strchars(l:word) >= 2
-        call feedkeys("\<C-n>", 'n')
-    endif
-endfunction
-" 목록에서 단어를 골라 완성했을 때 그 단어를 기억
-function! s:VerilogAccepted()
-    if !empty(v:completed_item)
-        let b:vac_done = v:completed_item.word
-    endif
-endfunction
-" 단어를 다 쳐서 더 길게 이어지는 후보가 없으면 목록 닫기 (예: module 까지 치면 닫힘, end 는 endmodule 이 남아 유지)
-function! s:VerilogCloseDone()
-    if !pumvisible() | return | endif
-    let l:word = matchstr(getline('.')[: col('.') - 2], '\k\+$')
-    if empty(l:word) | return | endif
-    for l:it in get(complete_info(['items']), 'items', [])
-        if l:it.word !=# l:word && stridx(l:it.word, l:word) == 0 | return | endif
-    endfor
-    call feedkeys("\<C-e>", 'n')
-endfunction
-augroup verilog_edit
-    autocmd!
-    autocmd FileType verilog,systemverilog setlocal dictionary=~/.vim/dict/verilog.dict complete=.,w,b,k iskeyword+=$
-    autocmd FileType verilog,systemverilog autocmd! verilog_edit TextChangedI <buffer> call s:VerilogAutoComplete()
-    " 목록이 떠 있는 동안의 입력은 TextChangedP 로 들어옴
-    autocmd FileType verilog,systemverilog autocmd! verilog_edit TextChangedP <buffer> call s:VerilogCloseDone()
-    autocmd FileType verilog,systemverilog autocmd! verilog_edit CompleteDone <buffer> call s:VerilogAccepted()
-augroup END
-" ↑ / ↓ : 목록에서 단어 고르기 (vim 기본 동작)
-" Tab     : 고른 단어로 완성 + 목록 닫기 (아무것도 안 골랐으면 첫 번째 후보로 완성), 목록이 없으면 원래 Tab
-inoremap <expr> <Tab> pumvisible() ? (complete_info(['selected']).selected == -1 ? "\<C-n>\<C-y>" : "\<C-y>") : "\<Tab>"
+### 11-3. `~/.vimrc` 자동완성 + ALE
+저장소 `vimrc`의 **"Verilog 편집 보조: 자동완성 목록 + 문법 오류 표시"** 섹션 (39-1로 적용하면 들어 있음). UVM 자동완성(35-2), covergroup 래퍼(32단계), UVM 파일 검사 끄기(35-3)도 이 섹션 안에 있다.
 
-" 문법 오류 표시 (ALE + Verilator): :w 저장 시 검사, 왼쪽에 >> 오류 / -- 경고 + 줄 끝에 메시지
-let g:ale_linters = {'verilog': ['verilator'], 'systemverilog': ['verilator']}
-let g:ale_linters_explicit = 1          " Verilog 외 다른 파일은 검사 안 함
-let g:ale_sign_error = '>>'
-let g:ale_sign_warning = '--'
-let g:ale_echo_msg_format = '[%linter%] %severity%: %s'
-" 입력 중에는 검사 안 함 → :w 저장할 때만 한 번 검사, 결과는 줄 끝에 주석처럼 표시
-let g:ale_lint_on_text_changed = 'never'
-let g:ale_lint_on_insert_leave = 0
-let g:ale_lint_on_enter = 0
-let g:ale_lint_on_filetype_changed = 0
-let g:ale_lint_on_save = 1
-let g:ale_virtualtext_cursor = 'all'
-" --timing : #5 / @(posedge clk) / wait 같은 지연 문법을 시뮬레이터처럼 이해 (Verilator 5 는 안 주면 NEEDTIMINGOPT 오류)
-let g:ale_verilog_verilator_options = '--timing'
-" TB 파일(tb_*.v, sim_file/ 안)은 always #5 clk = ~clk 같은 블로킹(=) 이 정상이라 BLKSEQ 경고 끔
-" + new() 인자를 멤버와 같은 이름으로 짓고 this. 로 구분하는 것도 정상이라 VARHIDDEN 경고 끔 (RTL 은 그대로 검사)
-augroup ale_tb
-    autocmd!
-    autocmd BufRead,BufNewFile tb_*.v,tb_*.sv,*/sim_file/*.v,*/sim_file/*.sv
-        \ let b:ale_verilog_verilator_options = '--timing -Wno-BLKSEQ -Wno-VARHIDDEN'
-augroup END
-```
+| 함수 / 설정 | 하는 일 |
+|---|---|
+| `s:VerilogAutoComplete()` | 2글자 이상 치면 목록 띄움. `uvm.dict`에 후보가 있으면 설명 붙은 목록, 없으면 일반 단어 목록 |
+| `s:VacIsWord()` | 이미 완성된 단어인지 확인 (사전, 지금 파일의 다른 곳, 열려 있는 다른 파일) → 맞으면 목록 안 띄움 |
+| `s:VerilogCloseDone()` | 목록이 떠 있는 동안 단어가 완성되면 닫음 |
+| `s:VerilogAccepted()` | `Tab`으로 고른 단어를 기억해서 목록이 다시 뜨지 않게 함 |
+| `augroup verilog_edit` | Verilog/SV와 C/C++ 파일에 위 동작 연결 (C는 `~/.vim/dict/c.dict`, UVM 단어 제외) |
+| `inoremap <expr> <Tab>` | 고른 단어로 완성, 안 골랐으면 첫 후보, 목록이 없으면 원래 Tab |
+| `g:ale_*`, `augroup ale_tb` | `:w` 할 때만 Verilator 검사, TB 파일은 `BLKSEQ`·`VARHIDDEN` 경고 끔 |
+
 > 이미 11-3이 적용된 PC: `grep -c 'Wno-VARHIDDEN' ~/.vimrc` → `0`이면 `'--timing -Wno-BLKSEQ'`를 `'--timing -Wno-BLKSEQ -Wno-VARHIDDEN'`으로 바꾸고 위 주석 한 줄을 추가한다 (2026-11-05).
-> - 자동완성은 Verilog 파일에서만 켜진다. 키워드 사전은 `iskeyword+=$`로 `$display` 같은 시스템 함수도 포함.
+> - 자동완성은 Verilog/SV와 C/C++ 파일에서만 켜진다. 키워드 사전은 `iskeyword+=$`로 `$display` 같은 시스템 함수도 포함.
 > - ALE는 Verilator를 `-Wall`로 돌리므로 오류뿐 아니라 "사용 안 한 신호" 같은 경고(`--`)도 나온다.
 > - vim은 셸의 PATH를 물려받으므로, Verilator가 PATH에 있는 셸에서 vim을 실행해야 한다.
 > - **이미 실행 중인 vim에는 적용되지 않는다.** vim을 새로 열도록 안내한다.
 
-> - **단어를 끝까지 치면 목록이 닫혀야 한다** (사용자 요청 2026-10-03). `menuone` 때문에 후보가 자기 자신 하나만 남아도 목록이 계속 떠 있었음 → 목록이 떠 있을 때의 입력은 `TextChangedI`가 아니라 `TextChangedP`로 들어오므로 거기서 `s:VerilogCloseDone()`으로 닫는다. 확인: `modu` → 목록, `module` → 닫힘, `end` → `endcase`·`endmodule` 후보가 있어 유지. `en` → `↓↓` → `Tab` → `endcase`로 완성되고 목록이 다시 뜨지 않음.
+> - **단어를 끝까지 치면 목록이 닫혀야 한다** (사용자 요청 2026-10-03). `menuone` 때문에 후보가 자기 자신 하나만 남아도 목록이 계속 떠 있었음 → 목록이 떠 있을 때의 입력은 `TextChangedI`가 아니라 `TextChangedP`로 들어오므로 거기서 `s:VerilogCloseDone()`으로 닫는다. 12월부터는 **더 긴 후보가 있어도 단어가 완성됐으면 닫는다** (`s:VacIsWord()`). 확인: `modu` → 목록, `module` → 닫힘, `end` → 목록 없음, `endm` → `endmodule` 목록이 다시 뜸. `Tab`으로 완성한 뒤에는 목록이 다시 뜨지 않음.
 
 ### 11-4. 검증 (tmux 임시 세션에서 실제 화면 확인)
 ```bash
@@ -1066,9 +1031,10 @@ bash -ic 'type -t ppt; ppt 없는파일; echo "exit=$?"'
 
 ---
 
-## 15단계. 테마: Catppuccin Mocha + `theme` 명령으로 한 번에 전환
+## 15단계. 테마: Tokyo Night + `theme` 명령으로 한 번에 전환
 
 사용자가 Gruvbox가 "구리다"고 해서 후보 7개를 하나씩 적용해 보고 **Catppuccin Mocha**로 정했다 (2026-10-03, 최종 후보: Catppuccin / One Dark / Everforest).
+**2026-12부터는 Tokyo Night**를 쓴다: 배경은 원래 색(`#1A1B26`)보다 어두운 `#0F1017`.
 터미널(Windows Terminal) 색 구성표, vim colorscheme, tmux 상태바를 **`theme` 명령 하나로 같이** 바꾼다. 1·2·3단계의 Gruvbox 설정은 이 단계로 대체된다.
 
 ### 15-1. vim 테마 플러그인 설치
@@ -1113,20 +1079,19 @@ source-file -q ~/.tmux/theme.conf
 ### 15-4. 적용
 ```bash
 source ~/.bashrc
-theme catppuccin      # → ~/.vim/theme.vim, ~/.tmux/theme.conf 생성 + Windows Terminal 색 구성표 추가·기본값 지정
+theme tokyonight      # → ~/.vim/theme.vim, ~/.tmux/theme.conf 생성 + Windows Terminal 색 구성표 추가·기본값 지정
 ```
-> - `theme.py`가 하는 일: ① `~/.vim/theme.vim` 생성 (colorscheme + `:term` 16색) ② `~/.tmux/theme.conf` 생성 후 `tmux source-file` ③ `settings.json`의 `schemes`에 색 구성표 추가하고 `profiles.defaults.colorScheme` 지정 (처음 한 번 `settings.json.bak_theme` 백업).
+> - `theme.py`가 하는 일: ① `~/.vim/theme.vim` 생성 (colorscheme + `:term` 16색 + 터미널 배경색 `g:theme_bg` → 33-2에서 vim 배경으로 씀) ② `~/.tmux/theme.conf` 생성 후 `tmux source-file` ③ `settings.json`의 `schemes`에 색 구성표 추가하고 `profiles.defaults.colorScheme` 지정 (처음 한 번 `settings.json.bak_theme` 백업).
 > - Windows Terminal·tmux는 바로 바뀐다. **열려 있는 vim은 `:so ~/.vim/theme.vim`** 또는 다시 열어야 바뀐다.
 > - `settings.json`을 JSON으로 다시 쓰므로 그 안의 `//` 주석은 사라진다.
 > - Dracula는 vim에서 배경이 투명하게 나와서 `highlight Normal guibg=#282A36`을 덧붙여 둠.
 
 검증:
 ```bash
-theme | head -2                                   # → "* catppuccin  Catppuccin Mocha"
-vim -Nu ~/.vimrc -es -c 'redir! > /dev/stdout | echo g:colors_name synIDattr(hlID("Normal"),"bg#") | redir END | q'
-# → catppuccin_mocha #1e1e2e
-tmux show -g status-style                         # → bg=#181825,fg=#CDD6F4
-# (33단계까지 적용했으면 → #45475a / bg=#45475A,fg=#CDD6F4)
+theme | grep '\*'                                 # → "* tokyonight  Tokyo Night"
+vim -Nu ~/.vimrc -es -c 'redir! > /dev/stdout | echo g:colors_name synIDattr(hlID("Normal"),"bg#") | redir END | q' | cat
+# → tokyonight #0f1017   (33-2 적용 전이면 테마 원래 배경색)
+tmux show -g status-style                         # → bg=#0F1017,fg=#A9B1D6
 ```
 
 ---
@@ -1433,10 +1398,16 @@ function! s:CmdLower()
     if getcmdtype() !=# ':' | return | endif
     let l:m = matchlist(getcmdline(), '^\([[:space:]:]*[0-9.,$%;''<>+-]*\)\(\a\+\)\(.*\)$')
     if empty(l:m) | return | endif
-    " :md / :mdstop / :glow (대소문자 무관, 인자 없을 때) → :Md / :MdStop / :Glow
-    let l:alias = {'md': 'Md', 'mdstop': 'MdStop', 'glow': 'Glow'}
+    " :md / :mdstop (대소문자 무관, 인자 없을 때) → :Md / :MdStop
+    let l:alias = {'md': 'Md', 'mdstop': 'MdStop'}
     if has_key(l:alias, tolower(l:m[2])) && l:m[3] =~# '^[[:space:]]*$'
         call setcmdline(l:m[1] . l:alias[tolower(l:m[2])]) | return
+    endif
+    " glow 는 대소문자로 구분 (테마 인자도 그대로 넘김)
+    "   :Glow          → 그대로 (분할 없는 보기 전용 뷰어)
+    "   :glow / :GLOW  → :GlowLive (오른쪽 분할 + 편집하면서 실시간 미리보기)
+    if tolower(l:m[2]) ==# 'glow' && l:m[2] !=# 'Glow'
+        call setcmdline(l:m[1] . 'GlowLive' . l:m[3]) | return
     endif
     if l:m[2] !~# '\u' | return | endif
     let l:name = tolower(l:m[2])
@@ -1536,20 +1507,20 @@ $T kill-server
 
 ---
 
-## 22단계. vim 줄번호 색 (회보라 + 커서 줄만 주황, 모든 테마에서 유지)
+## 22단계. vim 줄번호 색 (연보라 + 커서 줄만 주황, 모든 테마에서 유지)
 
 테마(Catppuccin Mocha)의 기본 줄번호 색(`#45475a`)이 배경과 거의 구분이 안 될 만큼 어두워서 바꾼다 (2026-10-13).
-- 일반 줄번호: Overlay1 `#7f849c` (회보라). 커서가 있는 줄 번호: Peach `#fab387` (주황, 굵게).
+- 일반 줄번호: `#a6acdf` (연보라, 2026-12에 `#7f849c`에서 더 밝게). 커서가 있는 줄 번호: Peach `#fab387` (주황, 굵게).
 - `cursorline`이 꺼져 있으면 `CursorLineNr` 색이 화면에 안 보인다. `cursorlineopt=number`로 켜면 줄 전체가 아니라 **번호만** 강조된다.
 - `theme` 명령이 colorscheme을 바꿀 때마다 색이 덮어써지므로, `ColorScheme` 이벤트에서 다시 칠한다 → 8개 테마 모두 같은 색.
 
 `~/.vimrc` 백업(`cp ~/.vimrc ~/.vimrc.bak_linenr`) 후, "테마" 섹션의 `if filereadable(expand('~/.vim/theme.vim'))` **바로 위**에 추가 (colorscheme을 읽기 전에 autocmd가 먼저 등록돼야 함):
 ```vim
-" 줄번호 색: 어떤 테마든 colorscheme 적용 뒤에 다시 칠함 (회보라 #7f849c, 커서 줄 번호만 주황 #fab387)
+" 줄번호 색: 어떤 테마든 colorscheme 적용 뒤에 다시 칠함 (연보라 #a6acdf, 커서 줄 번호만 주황 #fab387)
 set cursorline cursorlineopt=number   " 줄 전체가 아니라 커서 줄 번호만 강조
 augroup linenr_color
     autocmd!
-    autocmd ColorScheme * highlight LineNr       guifg=#7f849c ctermfg=103 guibg=NONE ctermbg=NONE
+    autocmd ColorScheme * highlight LineNr       guifg=#a6acdf ctermfg=146 guibg=NONE ctermbg=NONE
                       \ | highlight CursorLineNr guifg=#fab387 ctermfg=216 guibg=NONE ctermbg=NONE gui=bold cterm=bold
 augroup END
 ```
@@ -1559,7 +1530,7 @@ augroup END
 ```bash
 for t in catppuccin_mocha onedark gruvbox nord dracula everforest rosepine tokyonight; do
   vim -Nu ~/.vimrc -es +"colorscheme $t" +'redir! > /dev/stdout | hi LineNr | hi CursorLineNr | redir END' +q | grep -o 'guifg=#[0-9a-f]*' | tr '\n' ' '; echo
-done   # → 줄마다 guifg=#7f849c guifg=#fab387
+done   # → 줄마다 guifg=#c7cdfa guifg=#fed9c1   (#a6acdf / #fab387 이 33-2 Brighten 으로 밝아진 값)
 ```
 
 ---
@@ -1639,12 +1610,19 @@ vim -Nu ~/.vimrc -es +'e /tmp/t.md' +'redir! > /dev/stdout | echo &conceallevel 
 
 ## 24단계. glow: vim `:glow`로 md 렌더링 화면 보기
 
-[glow](https://github.com/charmbracelet/glow)는 md를 터미널에서 렌더링하는 뷰어다 (표 정렬, 제목·코드 색). vim 안에서 `:glow`를 치면 **지금 창이 그 자리에서** 렌더링 화면으로 바뀌고, `q`(또는 `:glow` 한 번 더)를 누르면 원래 편집 화면(커서·스크롤 위치 그대로)으로 돌아온다 (2026-10-22 추가, 2026-11-20 방식 변경).
-- 창 분할·새 탭 없이 지금 창의 버퍼만 렌더링 결과로 바꾼다 (`hide buffer` → 저장 안 한 md도 그대로 유지). 편집 커서가 있던 위치 근처부터 보여준다.
-- 저장 안 한 버퍼 내용을 임시 파일에 써서 화면 밖(hidden) 터미널에서 glow를 돌린 뒤 결과를 띄운다 (원본 md 안 건드림). 읽기는 vim 키 그대로: `j`/`k`, `Ctrl-d`/`Ctrl-u`, `gg`/`G`, `/검색`.
-- 색 테마: 기본 **vim** = 지금 vim 화면 색(제목 H1~H6·굵게·기울임·코드·인용·링크 + ```` ``` ```` SV 코드 블록 색)을 렌더링할 때마다 읽어서 glow 테마 json을 새로 만든다 → `theme`로 vim 테마를 바꾸면 따라 바뀐다.
-- `:glow 이름`으로 바꿔볼 수 있다 (`Tab` 자동완성: vim, catppuccin, dracula, tokyo-night, pink, dark, light). 고른 테마는 vim이 켜져 있는 동안 유지된다. `catppuccin`은 고정 색 사용자 테마 파일(`~/.config/glow/catppuccin.json`).
-- 바뀐 과정: 10-22 새 탭 + `glow -p`(less) → 11-19 오른쪽 창 실시간 미리보기(0.4초마다 다시 렌더링, 커서 따라 스크롤) → **11-20 지금 창에서 렌더링** (현재 방식). 예전 방식의 코드는 쓰지 않는다.
+[glow](https://github.com/charmbracelet/glow)는 md를 터미널에서 렌더링하는 뷰어다 (표 정렬, 제목·코드 색). vim 안에서 두 가지로 쓴다 (2026-10-22 추가, 지금 방식은 2026-12 기준).
+
+| 명령 | 화면 | 끄기 |
+|---|---|---|
+| `:glow` (= `:GLOW`, `:GlowLive`) | **오른쪽 창에 실시간 미리보기**. 왼쪽에서 편집하면 따라 바뀌고, 커서 줄과 같은 높이로 스크롤 | `:glow` 한 번 더, 또는 미리보기 창에서 `q` |
+| `:Glow` | **지금 창 전체**를 렌더링 결과로 바꿔서 보기만 (창 분할 없음) | `q`, 또는 `:Glow` 한 번 더 → 원래 편집 화면 |
+
+- 저장 안 한 내용도 보인다: 버퍼를 임시 파일에 써서 화면 밖(hidden) 터미널에서 glow를 돌린 뒤 결과를 띄운다 (원본 md 안 건드림).
+- 실시간 미리보기는 입력을 멈추면 다시 렌더링한다 (Insert 중 1초, 그 외 0.3초). 편집 창을 닫으면 같이 꺼진다.
+- glow가 줄 끝 빈칸마다 색 코드를 붙여 출력이 커지므로(`class.md` 3.8MB), `sed`로 지워서 vim이 멈칫하지 않게 한다 (0.7MB).
+- 색 테마: 기본 **vim** = 지금 vim 화면 색을 렌더링할 때마다 읽어서 glow 테마 json을 새로 만든다 → `theme`로 vim 테마를 바꾸면 따라 바뀐다.
+- `:glow 이름` / `:Glow 이름`으로 바꿀 수 있다 (vim, catppuccin, dracula, tokyo-night, pink, dark, light). 둘이 공유하고 vim이 켜져 있는 동안 유지된다.
+- 바뀐 과정: 10-22 새 탭 + less → 11-19 오른쪽 창 실시간 → 11-20 지금 창 → **지금은 둘 다** (대소문자로 구분).
 
 ### 24-1. glow 설치 (sudo 없이 `~/.local/bin`에)
 `apt install glow`도 되지만 sudo가 필요해서, GitHub 릴리스 바이너리를 받는다:
@@ -1664,146 +1642,9 @@ glow --version   # → glow version 3.x
 mkdir -p ~/.config/glow && cp <이 문서 폴더>/glow-catppuccin.json ~/.config/glow/catppuccin.json
 ```
 
-### 24-3. `~/.vimrc` 맨 아래에 추가
-백업(`cp ~/.vimrc ~/.vimrc.bak_glow`) 후 23단계 아래에 추가 (예전 `:Glow` 섹션이 이미 있으면 `"  :Glow :` 주석 ~ `command! ... Glow` 줄까지 통째로 이 코드로 교체):
-```vim
-" ==========================================
-"  :Glow : 편집 중인 md 를 지금 창에서 렌더링해서 읽기 (터미널용 md 뷰어 glow)
-" ==========================================
-" 창 분할 없이 지금 창이 렌더링 화면으로 바뀜. 저장 안 한 내용도 보이고, 편집 커서 위치 근처부터 보여줌
-" 읽기: j/k · Ctrl-d/u · gg/G · / 검색
-" 돌아가기: q 또는 :Glow 한 번 더 → 원래 편집 화면 (커서·스크롤 위치 그대로)
-" 색 테마: 기본 vim, :Glow <이름> 으로 바꾸기 (Tab 자동완성, vim 켜져 있는 동안 유지)
-"   vim        = 지금 vim 화면 색 그대로 (제목 H1~H6·굵게·기울임·코드·인용·링크 색 + SV 코드 블록 색)
-"                렌더링할 때마다 vim 의 highlight 를 읽어서 glow 테마(json)를 새로 만듦 → vim 테마를 바꾸면 따라 바뀜
-"   catppuccin = catppuccin mocha 고정 색 (~/.config/glow/catppuccin.json)
-let s:glow_styles = {'vim': '', 'catppuccin': expand('~/.config/glow/catppuccin.json'),
-    \ 'dracula': 'dracula', 'tokyo-night': 'tokyo-night', 'pink': 'pink', 'dark': 'dark', 'light': 'light'}
-let g:glow_style = get(g:, 'glow_style', 'vim')
-let s:glow_vim_json = tempname() . '-glow-vim.json'
-" vim highlight 그룹의 실제 색 (#rrggbb). 없으면 기본값
-function! s:GlowHl(group, attr, default)
-    let l:c = synIDattr(synIDtrans(hlID(a:group)), a:attr . '#')
-    return l:c =~# '^#\x\{6}$' ? l:c : a:default
-endfunction
-" 지금 vim 색으로 glow 테마 json 만들기
-function! s:GlowVimStyle()
-    let l:fg  = s:GlowHl('Normal', 'fg', '#cdd6f4')
-    let l:dim = s:GlowHl('markdownRule', 'fg', '#6c7086')
-    let l:st = {
-        \ 'document':    {'block_prefix': "\n", 'block_suffix': "\n", 'color': l:fg, 'margin': 2},
-        \ 'paragraph': {}, 'text': {}, 'list': {'level_indent': 2},
-        \ 'heading':     {'block_suffix': "\n", 'bold': v:true},
-        \ 'block_quote': {'indent': 1, 'indent_token': '▎ ', 'italic': v:true,
-        \                 'color': s:GlowHl('markdownBlockquote', 'fg', l:dim)},
-        \ 'strong':      {'bold': v:true, 'color': s:GlowHl('markdownBold', 'fg', l:fg)},
-        \ 'emph':        {'italic': v:true, 'color': s:GlowHl('markdownItalic', 'fg', l:fg)},
-        \ 'strikethrough': {'crossed_out': v:true, 'color': l:dim},
-        \ 'hr':          {'color': l:dim, 'format': "\n────────────────────────────────────────\n"},
-        \ 'item':        {'block_prefix': '• '},
-        \ 'enumeration': {'block_prefix': '. ', 'color': s:GlowHl('markdownListMarker', 'fg', l:fg)},
-        \ 'task':        {'ticked': '[✓] ', 'unticked': '[ ] '},
-        \ 'link':        {'color': s:GlowHl('markdownLinkText', 'fg', l:fg), 'underline': v:true},
-        \ 'link_text':   {'color': s:GlowHl('markdownLinkText', 'fg', l:fg), 'bold': v:true},
-        \ 'image':       {'color': s:GlowHl('markdownLinkText', 'fg', l:fg), 'underline': v:true},
-        \ 'image_text':  {'color': l:dim, 'format': 'Image: {{.text}} →'},
-        \ 'code':        {'prefix': ' ', 'suffix': ' ', 'color': s:GlowHl('markdownCode', 'fg', l:fg),
-        \                 'background_color': s:GlowHl('markdownCode', 'bg', '#313244')},
-        \ 'table':       {'color': l:fg},
-        \ 'definition_list': {}, 'definition_term': {}, 'definition_description': {'block_prefix': "\n🠶 "},
-        \ 'html_block': {}, 'html_span': {}}
-    " 제목: vim 처럼 # 개수 + 단계별 색
-    for l:i in range(1, 6)
-        let l:st['h' . l:i] = {'prefix': repeat('#', l:i) . ' ', 'bold': v:true,
-            \ 'color': s:GlowHl('markdownH' . l:i, 'fg', l:fg)}
-    endfor
-    " ``` 코드 블록: vim 의 SV 역할별 색에 최대한 맞춤 (glow 는 키워드를 역할별로 못 나눠서 대표 색만)
-    let l:C = {g -> {'color': s:GlowHl(g, 'fg', l:fg)}}
-    let l:st.code_block = {'color': l:fg, 'margin': 2, 'chroma': {
-        \ 'text': {'color': l:fg}, 'name': {'color': l:fg}, 'punctuation': {'color': l:fg},
-        \ 'operator': l:C('Operator'),
-        \ 'comment': l:C('Comment'), 'comment_preproc': l:C('PreProc'),
-        \ 'keyword': l:C('vlogBlock'), 'keyword_reserved': l:C('vlogBlock'),
-        \ 'keyword_namespace': l:C('vlogBlock'), 'keyword_type': l:C('vlogType'),
-        \ 'name_function': l:C('vlogMethod'), 'name_class': l:C('vlogClassName'),
-        \ 'name_builtin': l:C('Special'), 'name_constant': l:C('Constant'),
-        \ 'literal_number': l:C('Number'), 'literal_string': l:C('String'),
-        \ 'literal_string_escape': l:C('Special')}}
-    call writefile([json_encode(l:st)], s:glow_vim_json)
-    return s:glow_vim_json
-endfunction
-" glow -s 에 넘길 값 (vim 이면 그때그때 json 생성)
-function! s:GlowStyleArg()
-    return g:glow_style ==# 'vim' ? s:GlowVimStyle() : s:glow_styles[g:glow_style]
-endfunction
-" 렌더링 중일 때: src 편집 버퍼, win 창, view 편집 화면 위치, tmp 임시 파일, buf 렌더링 터미널 버퍼
-let s:glow = {}
-function! s:GlowComplete(lead, line, pos)
-    return filter(sort(keys(s:glow_styles)), 'v:val =~# "^" . a:lead')
-endfunction
-function! s:Glow(...)
-    let l:theme = a:0 && !empty(a:1)
-    if l:theme
-        if !has_key(s:glow_styles, a:1)
-            echo 'Glow: 없는 테마 ' . a:1 . ' (' . join(sort(keys(s:glow_styles)), ', ') . ')' | return
-        endif
-        let g:glow_style = a:1
-    endif
-    " 렌더링 화면에서 :Glow → 편집 화면으로 (테마를 주면 그 테마로 다시 렌더링)
-    if exists('b:glow_src')
-        call s:GlowBack()
-        if !l:theme | return | endif
-    endif
-    if !executable('glow')
-        echo 'Glow: glow 가 없음 (~/.local/bin/glow)' | return
-    endif
-    if !empty(s:glow) | return | endif
-    let l:w = winwidth(0)
-    let s:glow = {'src': bufnr(), 'win': win_getid(), 'view': winsaveview(),
-        \ 'tmp': tempname() . '.md', 'ratio': line('.') * 1.0 / line('$')}
-    call writefile(getline(1, '$'), s:glow.tmp)
-    " 화면 밖(hidden) 터미널에서 glow 실행 → 끝나면 s:GlowShow 가 지금 창에 띄움
-    let s:glow.buf = term_start(['glow', '-s', s:GlowStyleArg(), '-w', string(l:w - 2), s:glow.tmp],
-        \ {'hidden': 1, 'norestore': 1, 'term_name': 'Glow',
-        \  'term_cols': l:w, 'term_rows': max([winheight(0), 5]),
-        \  'exit_cb': {j, st -> timer_start(30, {-> s:GlowShow()})}})
-endfunction
-function! s:GlowShow()
-    if empty(s:glow) | return | endif
-    let l:g = s:glow
-    let s:glow = {}
-    call delete(l:g.tmp)
-    if !bufexists(l:g.buf) | return | endif
-    call setbufvar(l:g.buf, '&bufhidden', 'wipe')
-    " 렌더링하는 사이에 창을 닫았거나 다른 파일로 옮겼으면 취소
-    if win_id2win(l:g.win) == 0 || winbufnr(l:g.win) != l:g.src
-        execute 'silent! bwipeout!' l:g.buf | return
-    endif
-    call setbufvar(l:g.buf, 'glow_src', l:g.src)
-    call setbufvar(l:g.buf, 'glow_view', l:g.view)
-    let l:n = getbufinfo(l:g.buf)[0].linecount
-    let l:top = min([max([float2nr(l:g.ratio * l:n) - 3, 1]), l:n])
-    call win_gotoid(l:g.win)
-    " hide : 저장 안 한 md 도 버퍼를 숨긴 채로 화면만 바꿈
-    execute 'hide buffer' l:g.buf
-    setlocal nonumber norelativenumber signcolumn=no nolist
-    nnoremap <buffer><silent><nowait> q <Cmd>call <SID>GlowBack()<CR>
-    call winrestview({'lnum': l:top, 'topline': l:top})
-    echo 'Glow · ' . g:glow_style . '  (q 또는 :Glow 로 돌아가기)'
-endfunction
-" 렌더링 화면 → 원래 편집 화면 (렌더링 버퍼는 자동으로 지워짐)
-function! s:GlowBack()
-    if !exists('b:glow_src') | return | endif
-    let [l:src, l:view] = [b:glow_src, b:glow_view]
-    if !bufexists(l:src)
-        echo 'Glow: 원래 버퍼가 없음' | return
-    endif
-    execute 'buffer' l:src
-    call winrestview(l:view)
-endfunction
-command! -nargs=? -complete=customlist,s:GlowComplete Glow call s:Glow(<q-args>)
-```
-> - 소문자 `:glow`는 19단계 `s:CmdLower()`의 `l:alias`에 `'glow': 'Glow'`가 있어야 동작한다 (19단계 코드에 포함됨). `:glow dracula`처럼 인자가 있으면 `:Glow dracula`로 친다.
+### 24-3. `~/.vimrc` 설정
+저장소 `vimrc`의 **":glow (= :GlowLive)"** 섹션 전체 (`s:Glow*` 함수 ~ `command! ... Glow call s:GlowView`). 39-1로 적용하면 들어 있다. 부분 적용이면 예전 `:Glow` 섹션을 지우고 이 섹션으로 교체한다.
+> - 소문자 `:glow`는 19단계 `s:CmdLower()`가 `:GlowLive`로 바꿔 줘야 동작한다 (인자도 그대로 넘어감).
 > - glow는 한 줄에 `~`가 두 번 있으면(`1215~1462줄과 1465~1712줄`) 그 사이를 취소선으로 처리해서 `~`가 사라진다. 그런 곳은 `-`나 `–`를 쓴다.
 > - **이미 실행 중인 vim에는 적용되지 않는다.** vim을 새로 열도록 안내한다.
 
@@ -1812,10 +1653,12 @@ command! -nargs=? -complete=customlist,s:GlowComplete Glow call s:Glow(<q-args>)
 SP=<스크래치패드>; printf '# 테스트 제목\n\n| a | b |\n|---|---|\n| 1 | 2 |\n' > $SP/t.md
 T="tmux -L gt"
 $T new-session -d -x 120 -y 20 "vim -n $SP/t.md"; sleep 2
-$T send-keys ':glow' Enter; sleep 3; $T capture-pane -p | head -8      # → 줄번호 없이 렌더링된 제목·표만 보임
+$T send-keys ':glow' Enter; sleep 3; $T capture-pane -p | head -8      # → 왼쪽 편집 화면 | 오른쪽 렌더링된 제목·표
+$T send-keys ':glow' Enter; sleep 1
+$T send-keys ':Glow' Enter; sleep 3; $T capture-pane -p | head -8      # → 분할 없이 렌더링된 화면만
 $T send-keys q; sleep 1
-$T send-keys ':echo tabpagenr("$") winnr("$") &ft g:glow_style' Enter; sleep 1
-$T capture-pane -p | tail -1                                            # → 1 1 markdown vim (창 분할 없이 원래 편집 화면 복귀)
+$T send-keys ':echo winnr("$") &ft' Enter; sleep 1
+$T capture-pane -p | tail -1                                            # → 1 markdown (원래 편집 화면 복귀)
 $T send-keys ':qa!' Enter; sleep 1; $T kill-server 2>/dev/null
 ```
 
@@ -1867,12 +1710,28 @@ function! s:KeyState(msg)
     let s:key_state = str2nr(trim(a:msg))
     call s:KeyShow()
 endfunction
+function! s:KeyOff()
+    if exists('s:key_job') && job_status(s:key_job) ==# 'run'
+        call ch_sendraw(s:key_job, "off\n")
+    endif
+endfunction
+function! s:KeyOffEsc()
+    call s:KeyOff()
+    return "\<Esc>"
+endfunction
+function! s:KeyEscMap()
+    nnoremap <silent> <Esc> <Cmd>call <SID>KeyOff()<CR><Esc>
+    xnoremap <silent> <Esc> <Cmd>call <SID>KeyOff()<CR><Esc>
+    onoremap <silent> <expr> <Esc> <SID>KeyOffEsc()
+endfunction
 function! s:KeyStart()
     let l:ps1 = '\\wsl.localhost\' . $WSL_DISTRO_NAME . substitute(expand('~/.vim/keystate.ps1'), '/', '\\', 'g')
     let s:key_job = job_start(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', l:ps1],
         \ {'cwd': '/mnt/c', 'out_cb': {ch, msg -> s:KeyState(msg)}, 'err_io': 'null'})
 endfunction
 if has('popupwin') && executable('powershell.exe') && !empty($WSL_DISTRO_NAME) && filereadable(expand('~/.vim/keystate.ps1'))
+    " Esc 뒤에 오는 키를 기다리는 시간 (방향키 같은 터미널 코드 구분용). 기본값은 1초라 Esc 매핑이 굼떠짐
+    set ttimeout ttimeoutlen=50
     augroup key_ind
         autocmd!
         " 색: 어떤 테마든 CAPS 는 주황 바탕(#fab387, 커서 줄 번호와 같음), 한 은 파랑 바탕(#89b4fa)
@@ -1880,9 +1739,13 @@ if has('popupwin') && executable('powershell.exe') && !empty($WSL_DISTRO_NAME) &
                           \ | highlight HangulInd   guifg=#1e1e2e guibg=#89b4fa ctermfg=234 ctermbg=111 gui=bold cterm=bold
         autocmd VimEnter * call s:KeyStart()
         autocmd VimResized * if s:key_state | call s:KeyShow() | endif
-        " Insert 모드에서 Esc 로 나올 때 한글·CAPS 가 켜져 있으면 powershell 에 off 보냄 → 영어로 + Caps Lock 끔
-        autocmd InsertLeave * if s:key_state && exists('s:key_job') && job_status(s:key_job) ==# 'run'
-                          \ | call ch_sendraw(s:key_job, "off\n") | endif
+        " Esc 를 누르면 (Insert / Normal / Visual 상관없이) powershell 에 off 보냄 → 한글이면 영어로 + Caps Lock 끔
+        "  - Insert 는 InsertLeave 로, Normal / Visual 은 <Esc> 매핑으로
+        "  - <Esc> 매핑은 vim 시작 0.5초 뒤에 검 (시작할 때 터미널이 보내는 응답 코드가 매핑에 먹히지 않게)
+        "  - : 명령 / 검색을 Esc 로 취소할 때는 CmdlineLeave 의 v:char 로 (cmap <Esc> 는 명령이 실행돼 버려서 안 씀)
+        autocmd InsertLeave * call s:KeyOff()
+        autocmd CmdlineLeave * if v:char ==# "\<Esc>" | call s:KeyOff() | endif
+        autocmd VimEnter * call timer_start(500, {-> s:KeyEscMap()})
         autocmd VimLeavePre * if exists('s:key_job') | call job_stop(s:key_job, 'kill') | endif
     augroup END
     highlight CapsLockInd guifg=#1e1e2e guibg=#fab387 ctermfg=234 ctermbg=216 gui=bold cterm=bold
@@ -1892,12 +1755,15 @@ endif
 > - **이미 실행 중인 vim에는 적용되지 않는다.** vim을 새로 열도록 안내한다.
 > - WSL이 아니거나 `~/.vim/keystate.ps1`이 없으면 아무 일도 하지 않는다.
 
-### 25-3. Esc 로 Insert 모드를 나오면 한글·Caps Lock 자동으로 끄기 (2026-11-22)
-한글이나 Caps Lock이 켜진 채 Esc로 나오면 normal 모드 키가 한글/대문자로 들어가 불편해서, 나올 때 둘 다 끈다.
-- 동작: `InsertLeave` → 표시가 켜져 있을 때(`s:key_state` ≠ 0)만 keystate.ps1 job에 `off` 한 줄을 보낸다 (위 25-2 블록의 `InsertLeave` 두 줄).
+### 25-3. Esc 를 누르면 한글·Caps Lock 자동으로 끄기 (2026-11-22, 12월에 모든 모드로 확대)
+한글이나 Caps Lock이 켜져 있으면 normal 모드 키가 한글/대문자로 들어가 불편해서, Esc를 누를 때 둘 다 끈다.
+- 동작: Esc를 누르면 `s:KeyOff()`가 keystate.ps1 job에 `off` 한 줄을 보낸다.
+  - Insert: `InsertLeave` / Normal·Visual·operator 대기: `<Esc>` 매핑 / `:` 명령·검색 취소: `CmdlineLeave`의 `v:char`
+  - `<Esc>` 매핑은 vim 시작 0.5초 뒤에 건다 (시작할 때 터미널이 보내는 응답 코드가 매핑에 먹히지 않게).
+  - 매핑 때문에 Esc가 굼떠지지 않게 `ttimeoutlen=50`으로 줄인다.
 - keystate.ps1 (저장소 파일 그대로 복사, 25-1):
-  - stdin을 `StreamReader.ReadLineAsync()`로 **기다리지 않고** 읽어서 0.2초 감시 루프는 그대로 돈다.
-  - `off`를 받으면 Caps Lock이 켜져 있을 때 `keybd_event(VK_CAPITAL)`로 한 번 눌렀다 떼고, 앞 창이 터미널이면 `IMC_GETCONVERSIONMODE`로 읽은 값에서 한글 비트(1)를 빼서 `IMC_SETCONVERSIONMODE`(`WM_IME_CONTROL` wParam 2)로 쓴다 → 한/영이 영어로 바뀜.
+  - stdin을 `StreamReader.ReadLineAsync()`로 **기다리지 않고** 읽어서 0.2초 감시 루프는 그대로 돈다. 쉬는 동안 `off`가 오면 바로 깨어난다 (12월).
+  - `off`를 받으면 Caps Lock이 켜져 있을 때 `keybd_event(VK_CAPITAL)`로 한 번 눌렀다 떼고 실제로 꺼질 때까지 최대 100ms 기다리고 (`off`가 연달아 와도 다시 켜지지 않게, 12월), 앞 창이 터미널이면 `IMC_GETCONVERSIONMODE`로 읽은 값에서 한글 비트(1)를 빼서 `IMC_SETCONVERSIONMODE`(`WM_IME_CONTROL` wParam 2)로 쓴다 → 한/영이 영어로 바뀜.
   - stdin이 끝나면(vim 종료) 스스로 `exit` → powershell이 남지 않는다.
 - 주의: keystate.ps1은 **UTF-8 BOM**으로 저장해야 한다. BOM이 없으면 PowerShell 5.1이 파일을 CP949로 읽어 한글 주석의 `→` 등이 줄바꿈을 먹고 `Add-Type` 줄이 주석에 합쳐져 `DllImport` 파싱 오류가 난다. 확인: `head -c 3 ~/.vim/keystate.ps1 | xxd` → `efbbbf`.
 - 주의: Chrome 원격 데스크톱으로 이 PC에 접속해 있으면, 원격 데스크톱이 **접속한 쪽 PC의 Caps Lock 상태로 다시 맞춰서** Caps Lock이 다시 켜질 수 있다 (그때는 접속한 쪽에서 Caps Lock을 꺼야 함). 한/영은 이 PC의 IME라 그대로 꺼진다.
@@ -2028,7 +1894,7 @@ vim 내장 문법은 `module`, `class`, `task`, `logic`, `input`을 전부 같�
 | `vlogType` | `logic` `bit` `byte` `int` `wire` `reg` `string` `void` … | 노랑 `#f9e2af` |
 | `vlogDir` | `input` `output` `inout` `ref` | 청록 `#94e2d5` |
 | `vlogSeparator` | `//////`, `// =====`, `// -----`처럼 기호 5개 이상 이어지는 주석 줄 | 연보라 `#b4befe`, 굵게 |
-| `vlogClassName` | 파일 안의 `class X` / `interface X` 이름 + `mailbox` `semaphore` → `transaction tr;`, `virtual adder_interface vif;`, `mailbox #(transaction) mbox;`의 타입 이름 | 초록 `#a6e3a1`, 굵게 (2026-11-05) |
+| `vlogClassName` | 파일 안의 `class X` / `interface X` / `module X` 이름 + `mailbox` `semaphore` → `transaction tr;`, `virtual adder_interface vif;`, `reg_a U_REG(...);`의 타입·모듈 이름. C는 `struct`/`union`/`enum`/`typedef` 이름 | 초록 `#a6e3a1`, 굵게 (2026-11-05, `module`·C는 12월) |
 
 - `.sv`는 `systemverilog.vim`이 `class`·`logic` 등을 자기 그룹으로 다시 잡기 때문에, `after/syntax/systemverilog.vim`에서 한 번 더 적용한다.
 - `vlogClassName`은 이름이 파일마다 달라서 `.vimrc`의 `s:VlogClassNames()`가 버퍼를 훑어 `syntax keyword`로 등록한다. 파일을 열 때, `:w` 저장할 때, 입력 모드를 나올 때 다시 찾는다. 다른 파일에 정의된 class는 못 찾는다.
@@ -2037,6 +1903,8 @@ vim 내장 문법은 `module`, `class`, `task`, `logic`, `input`을 전부 같�
 사전 확인: `ls ~/.vim/after/syntax/verilog.vim` → 없어야 함, `grep -c 'VlogColors' ~/.vimrc` → `0` (이미 있으면 건너뜀). `VlogColors`는 있는데 `grep -c 'VlogClassNames' ~/.vimrc` → `0`이면(2026-11-04 버전) 27-2의 "Verilog / SV 색" 섹션만 아래 내용으로 교체한다.
 
 ### 27-1. 문법 그룹 파일 2개 만들기 (`mkdir -p ~/.vim/after/syntax`)
+저장소 `vim/after/syntax/`에 같은 파일이 있다 (C용 `c.vim`은 39-5).
+
 `~/.vim/after/syntax/verilog.vim`:
 ```vim
 " Verilog / SystemVerilog 키워드를 역할별로 나눠 색 구분 (원래는 module, logic, task 가 전부 같은 색)
@@ -2078,22 +1946,36 @@ function! s:VlogColors()
     highlight vlogSeparator guifg=#b4befe gui=bold ctermfg=147 cterm=bold
     highlight vlogClassName guifg=#a6e3a1 gui=bold ctermfg=150 cterm=bold
 endfunction
-" class / interface 이름(핸들 선언 타입) : 파일 안의 class X, interface X 를 찾아서 초록으로 + mailbox, semaphore
-" 예) transaction tr;  virtual adder_interface vif;  mailbox #(transaction) mbox;
+" class / interface / module 이름 : 파일 안의 class X, interface X, module X 를 찾아서 초록으로 + mailbox, semaphore
+" 예) transaction tr;  virtual adder_interface vif;  mailbox #(transaction) mbox;  reg_a U_REG(...);
 " 열 때 + 저장할 때 + 입력 모드 나갈 때 다시 찾음 (다른 파일에 정의된 class 는 못 찾음)
+" C (.c / .h) : struct X / union X / enum X / typedef ... X; 의 이름을 같은 초록으로
 function! s:VlogClassNames()
+    if &filetype =~# '^\(c\|cpp\)$'
+        silent! syntax clear vlogClassName
+        let l:names = []
+        for l:line in getline(1, '$')
+            for l:m in [matchlist(l:line, '\<\%(struct\|union\|enum\)\s\+\(\h\w*\)'),
+                      \ matchlist(l:line, '\<typedef\>.*\<\(\h\w*\)\s*\%(\[[^]]*\]\s*\)*;'),
+                      \ matchlist(l:line, '^\s*}\s*\(\h\w*\)\s*;')]
+                if !empty(l:m) | call add(l:names, l:m[1]) | endif
+            endfor
+        endfor
+        if !empty(l:names) | execute 'syntax keyword vlogClassName ' . join(uniq(sort(l:names))) | endif
+        return
+    endif
     if &filetype !~# '^\(verilog\|systemverilog\)$' | return | endif
     silent! syntax clear vlogClassName
     let l:names = ['mailbox', 'semaphore']
     for l:line in getline(1, '$')
-        let l:m = matchlist(l:line, '^\s*\%(virtual\s\+\)\?\%(class\|interface\)\s\+\(\h\w*\)')
+        let l:m = matchlist(l:line, '^\s*\%(virtual\s\+\)\?\%(class\|interface\|module\)\s\+\(\h\w*\)')
         if !empty(l:m) | call add(l:names, l:m[1]) | endif
     endfor
     execute 'syntax keyword vlogClassName ' . join(uniq(sort(l:names)))
 endfunction
 augroup vlog_classnames
     autocmd!
-    autocmd Syntax verilog,systemverilog call s:VlogClassNames()
+    autocmd Syntax verilog,systemverilog,c,cpp call s:VlogClassNames()
     autocmd BufWritePost,InsertLeave * call s:VlogClassNames()
 augroup END
 augroup vlog_colors
@@ -2316,14 +2198,15 @@ $ALE tb_fifo_pre.sv 2>&1 | grep -c 'Unsupported: cover'                         
 
 ---
 
-## 33단계. 배경색 `#45475A` 통일 + vim 글자 선명하게 + tmux 상태바 위로·굵은 pane 테두리
+## 33단계. 배경색 통일 + vim 글자 선명하게 + tmux 상태바 위로·굵은 pane 테두리
 
 Catppuccin Mocha 기본 배경(`#1E1E2E`)이 너무 어두워서, vim 선택 영역 색인 `#45475A`(surface1)를 배경으로 쓰기로 함 (2026-11-18).
 터미널·vim·tmux 상태바를 모두 같은 색으로 맞추고, 그에 맞춰 글자·테두리·상태바를 조정했다.
+**2026-12부터는 Tokyo Night `#0F1017`.** 배경색은 `theme.py`의 `bg` 한 곳에서만 정하고, vim은 `g:theme_bg`로 따라간다.
 
 사전 확인: `grep -n "my_bg" ~/.vimrc` 와 `grep -n "status-position top" ~/.tmux.conf` → 둘 다 나오면 적용된 것.
 
-> **집 PC는 배경만 예전 색** (2026-11-20, 밝은 배경이 집에서 별로라서): `~/.theme/theme.py`의 catppuccin `bg='#1E1E2E'`, ansi black `'#45475A'`, tmux `bar='#181825'`로 되돌리고, `~/.vimrc` `augroup my_bg`에서 `Normal guibg` / `EndOfBuffer` 2줄을 뺀다. 글자 밝기·상태바 위치·굵은 테두리·검색 색은 그대로.
+> **PC마다 배경만 다르게 쓰려면** 그 PC의 `~/.theme/theme.py`에서 쓰는 테마의 `bg`(터미널·vim)와 tmux `bar`만 바꾸고 `theme 이름`을 다시 실행한다. `~/.vimrc`는 안 고친다. (집 PC가 catppuccin 예전 색을 쓰던 값: `bg='#1E1E2E'`, ansi black `'#45475A'`, tmux `bar='#181825'`)
 
 ### 33-1. `theme.py` 교체 (터미널 배경 + tmux 색·배치)
 저장소의 `ubuntu-terminal-setup/theme.py`를 다시 복사한다 (백업 먼저).
@@ -2335,11 +2218,13 @@ cp <저장소>/ubuntu-terminal-setup/theme.py ~/.theme/theme.py
 - `catppuccin`: 터미널 배경 `bg='#45475A'`, ANSI black `'#313244'` (배경과 같으면 검은 글자가 안 보여서)
 - `catppuccin` tmux 색: 상태바 `bar='#45475A'`(배경과 같음), 시계 칸·메시지 `box='#585B70'`, 흐린 글자 `dim='#9399B2'`, pane 테두리 전용 `border='#9399B2'`
 - `write_tmux()`: 왼쪽에 날짜+시계 칸 → 세션 이름 (`status-left-length 50`), 오른쪽(`status-right`)은 비움. pane 테두리는 `border` 색 (없는 테마는 예전처럼 `box` 색)
+- `tokyonight` (12월): 터미널 배경 `bg='#0F1017'`, tmux 상태바 `bar='#0F1017'`(배경과 같음), 흐린 글자 `dim='#7982A9'`, pane 테두리 `border='#565F89'`
+- `write_vim()` (12월): `~/.vim/theme.vim`에 `let g:theme_bg = '<터미널 배경>'`을 같이 씀
 
 ### 33-2. `~/.vimrc`: 배경색 + 글자색 선명하게
 백업(`cp ~/.vimrc ~/.vimrc.bak_bg`) 후, `if filereadable(expand('~/.vim/theme.vim'))` **바로 위**(22단계 줄번호 색 `augroup linenr_color` 보다 아래)에 추가:
 ```vim
-" 배경색: 어떤 테마든 #45475a (Catppuccin surface1) 로 덮어씀
+" 배경색: theme 명령이 정한 터미널 배경색(g:theme_bg, ~/.vim/theme.vim)과 같게 맞춤. 값이 없으면 #45475a
 " EndOfBuffer(~)·Visual 선택색이 원래 #45475a 라 안 보이게 되므로 한 단계 밝은 #585b70 으로
 " 배경이 밝아져 글자가 흐려 보이므로 모든 글자색(guifg)을 색조는 그대로, 밝기·채도만 올림
 "   밝기 L += (1-L)*0.5 , 채도 S += (1-S)*0.7  (숫자 키우면 더 진해짐)
@@ -2375,16 +2260,20 @@ endfunction
 augroup my_bg
     autocmd!
     autocmd ColorScheme * call s:BrightenAll()
-                      \ | highlight Normal      guibg=#45475a
-                      \ | highlight EndOfBuffer guifg=#585b70 guibg=#45475a
+                      \ | execute 'highlight Normal      guibg=' . get(g:, 'theme_bg', '#45475a')
+                      \ | execute 'highlight EndOfBuffer guifg=#585b70 guibg=' . get(g:, 'theme_bg', '#45475a')
                       \ | highlight Visual      guibg=#585b70
+                      \ | highlight Search      guifg=#1e1e2e guibg=#f9e2af
+                      \ | highlight CurSearch   guifg=#1e1e2e guibg=#fab387
+                      \ | highlight IncSearch   guifg=#1e1e2e guibg=#fab387 gui=NONE
 augroup END
+" 검색 색 : 배경(#45475a)과 테마 기본 Search(#3e5767)가 거의 같아 안 보여서 위에서 노랑/주황으로 다시 칠함
 if filereadable(expand('~/.vim/theme.vim'))
 ```
-> - `ColorScheme` 때마다 실행되므로 `theme next`로 테마를 바꿔도 배경 `#45475a` + 선명한 글자색이 유지된다 (colorscheme이 매번 원래 색으로 다시 칠하므로 밝기가 누적되지 않음).
+> - `ColorScheme` 때마다 실행되므로 `theme next`로 테마를 바꿔도 그 테마의 터미널 배경 + 선명한 글자색이 유지된다 (colorscheme이 매번 원래 색으로 다시 칠하므로 밝기가 누적되지 않음).
 > - 진하기 조절: `let l += (1 - l) * 0.5 | let s += (1 - s) * 0.7` 의 숫자 (앞 = 밝기, 뒤 = 채도, `0`이면 원래 색).
 > - 22단계 줄번호 색도 이 블록보다 먼저 칠해지므로 같이 밝아진다.
-> - `max()`/`min()` 대신 비교식을 쓴다: Ubuntu 24.04 기본 vim(9.1 패치 1-16)은 `max([0.1, 0.2])`처럼 Float 목록을 주면 `E805: Using a Float as a Number`로 이 블록 전체가 실패해서 배경이 원래 색(`#1e1e2e`)으로 남는다 (2026-11-20 다른 PC에서 확인).
+> - `max()`/`min()` 대신 비교식을 쓴다: Ubuntu 24.04 기본 vim(9.1 패치 1-16)은 `max([0.1, 0.2])`처럼 Float 목록을 주면 `E805: Using a Float as a Number`로 이 블록 전체가 실패해서 배경이 테마 원래 색으로 남는다 (2026-11-20 다른 PC에서 확인).
 > - tmux 안에서도 정확한 색이 나오려면 `termguicolors` + `t_8f`/`t_8b`(15단계 이전부터 있음)와 tmux `terminal-overrides ",*:RGB"`가 필요.
 
 ### 33-3. `~/.tmux.conf`: 상태바 위로 + 굵은 pane 테두리
@@ -2396,7 +2285,7 @@ set -g status-position top       # 상태바를 화면 위쪽에 (왼쪽 위에 
 
 ### 33-4. 적용
 ```bash
-theme catppuccin              # Windows Terminal 배경 + ~/.tmux/theme.conf 다시 만듦
+theme tokyonight              # Windows Terminal 배경 + ~/.tmux/theme.conf 다시 만듦
 tmux source-file ~/.tmux.conf
 ```
 열려 있는 vim은 `:source ~/.vimrc` 또는 다시 열기. Windows Terminal은 설정 파일이 바뀌면 바로 반영 (안 되면 새 탭).
@@ -2404,14 +2293,14 @@ tmux source-file ~/.tmux.conf
 검증:
 ```bash
 vim -Nu ~/.vimrc -es -c 'redir! > /dev/stdout | echo g:colors_name synIDattr(hlID("Normal"),"bg#") synIDattr(hlID("Normal"),"fg#") synIDattr(hlID("String"),"fg#") | redir END | q'
-# → catppuccin_mocha #45475a #e2e8fd #cafbc6   (원래 글자색 #cdd6f4 / #a6e3a1 보다 밝고 진함)
-tmux show -gv status-style            # → bg=#45475A,fg=#CDD6F4
+# → tokyonight #0f1017 #c6cff9 #fad9a9
+tmux show -gv status-style            # → bg=#0F1017,fg=#A9B1D6
 tmux show -gv status-position         # → top
 tmux show -gv pane-border-lines       # → heavy
-tmux show -gv pane-border-style       # → fg=#9399B2
+tmux show -gv pane-border-style       # → fg=#565F89
 tmux display -p '#{T:status-left}'    # → ... 2026-11-18 10:46 ... (오늘 날짜·시각)
-python3 -c "import json,glob;d=json.load(open(glob.glob('/mnt/c/Users/*/AppData/Local/Packages/Microsoft.WindowsTerminal_*/LocalState/settings.json')[0],encoding='utf-8'));print([(x['background'],x['black']) for x in d['schemes'] if x['name']=='Catppuccin Mocha'])"
-# → [('#45475A', '#313244')]
+python3 -c "import json,glob;d=json.load(open(glob.glob('/mnt/c/Users/*/AppData/Local/Packages/Microsoft.WindowsTerminal_*/LocalState/settings.json')[0],encoding='utf-8'));print([(x['background'],x['black']) for x in d['schemes'] if x['name']=='Tokyo Night'])"
+# → [('#0F1017', '#15161E')]
 ```
 
 ---
@@ -2426,7 +2315,7 @@ python3 -c "import json,glob;d=json.load(open(glob.glob('/mnt/c/Users/*/AppData/
 ```vim
 set hlsearch incsearch     " 검색어 전부 색칠 + 입력 중 미리 색칠 (색칠 지우기 :noh)
 ```
-33-2단계 `augroup my_bg`의 `highlight Visual ...` 줄 **아래**에 3줄 추가, `augroup END` 아래에 주석 1줄:
+33-2단계 `augroup my_bg`의 `highlight Visual ...` 줄 **아래**에 3줄 추가, `augroup END` 아래에 주석 1줄 (지금 33-2 코드에는 이미 들어 있음):
 ```vim
                       \ | highlight Search      guifg=#1e1e2e guibg=#f9e2af
                       \ | highlight CurSearch   guifg=#1e1e2e guibg=#fab387
@@ -2492,7 +2381,7 @@ vim -Nu ~/.vimrc -es -c 'redir! > /dev/stdout | echo &hlsearch &incsearch synIDa
 ## 35단계. vim UVM 편집: 설명 붙은 UVM 자동완성 + UVM 파일은 ALE 검사 끄기
 
 UVM TB를 쓰기 시작하면서 추가 (2026-11-18 ~ 11-20).
-- **자동완성**: `uvm_`을 치면 11단계 목록에 UVM 클래스·매크로·phase·함수가 **오른쪽에 한글 설명**과 함께 뜬다 (예: `uvm_component_utils  컴포넌트를 factory에 등록`). 사전은 `~/.vim/dict/uvm.dict` (`단어<Tab>설명`, 159개). `UVM_`(대문자)로 치면 필드 플래그(`UVM_ALL_ON`, `UVM_NOCOPY` …)·출력 진법(`UVM_HEX` …)·verbosity(`UVM_LOW` …)도 설명과 함께 뜬다.
+- **자동완성**: `uvm_`을 치면 11단계 목록에 UVM 클래스·매크로·phase·함수가 **오른쪽에 한글 설명**과 함께 뜬다 (예: `uvm_component_utils  컴포넌트를 factory에 등록`). 사전은 `~/.vim/dict/uvm.dict` (`단어<Tab>설명`, 179개). `UVM_`(대문자)로 치면 필드 플래그(`UVM_ALL_ON`, `UVM_NOCOPY` …)·출력 진법(`UVM_HEX` …)·verbosity(`UVM_LOW` …)도 설명과 함께 뜬다. `uvm`으로 시작하지 않는 `set_type_override`·`create`와 covergroup의 `option.per_instance`·`type_option.goal`도 된다 (12월).
 - **ALE**: 로컬 verilator는 UVM 라이브러리를 몰라서 `import uvm_pkg::*;`, `` `uvm_component_utils `` 등마다 가짜 빨간 오류가 뜬다 → 저장할 때 파일에 `uvm_pkg`나 `` `uvm_ ``가 있으면 **그 버퍼만** 검사를 끄고 기존 표시도 지운다. UVM 문법 오류는 서버 VCS의 `comp.log`로 확인 (37단계).
 
 사전 확인: `grep -n "UvmComplete\|ale_uvm" ~/.vimrc` → 나오면 적용된 것. 11단계가 먼저 적용돼 있어야 한다.
@@ -2504,51 +2393,16 @@ cp <저장소>/ubuntu-terminal-setup/uvm.dict ~/.vim/dict/uvm.dict
 > 단어를 더 넣을 때는 `uvm.dict`에 `단어<Tab>설명` 한 줄 추가 (`#` 줄은 주석). 다음 vim 실행부터 반영.
 
 ### 35-2. `~/.vimrc`: UVM 자동완성
-백업(`cp ~/.vimrc ~/.vimrc.bak_uvmdict`) 후, 11-3단계 `augroup verilog_edit` **바로 위**에 추가:
-```vim
-" UVM 단어 : ~/.vim/dict/uvm.dict (단어<Tab>설명) 를 읽어 목록 옆에 설명 표시
-"  completefunc 로 연결 → 11단계 자동 목록이 uvm 으로 시작하는 단어에서 Ctrl-x Ctrl-u 로 이 함수를 부름
-"  (uvm.dict 를 고치면 다음 vim 실행부터 반영)
-function! UvmComplete(findstart, base) abort
-    if a:findstart
-        return match(getline('.')[: col('.') - 2], '\k*$')
-    endif
-    if !exists('s:uvm_words')
-        let s:uvm_words = []
-        for l:line in readfile(expand('~/.vim/dict/uvm.dict'))
-            if l:line =~# '^#' || l:line !~# '\t' | continue | endif
-            let [l:w, l:d] = split(l:line, '\t', 1)[0:1]
-            call add(s:uvm_words, {'word': l:w, 'menu': l:d})
-        endfor
-    endif
-    if empty(a:base) | return [] | endif
-    return filter(copy(s:uvm_words), 'stridx(v:val.word, a:base) == 0')
-endfunction
-```
-그리고 `augroup verilog_edit` 안, 기존 `setlocal dictionary=~/.vim/dict/verilog.dict ...` 줄 **바로 아래**에 한 줄 추가 (dictionary 줄은 그대로 둔다):
-```vim
-    " UVM 단어는 dictionary(설명 못 띄움) 대신 completefunc 로 → 목록 오른쪽에 설명 표시
-    autocmd FileType verilog,systemverilog setlocal completefunc=UvmComplete
-```
-마지막으로 11-3단계 `s:VerilogAutoComplete()` 안의 `call feedkeys("\<C-n>", 'n')` 한 줄을 아래로 교체:
-```vim
-        " uvm 또는 UVM 으로 시작하고 uvm.dict 에 후보가 있으면 → UvmComplete (설명 같이 표시), 아니면 일반 단어 완성
-        if l:word =~? '^uvm' && !empty(UvmComplete(0, l:word))
-            call feedkeys("\<C-x>\<C-u>", 'n')
-        else
-            call feedkeys("\<C-n>", 'n')
-        endif
-```
-그리고 11-3단계 `s:VerilogCloseDone()` 안, `if empty(l:word) | return | endif` 줄 **바로 아래**에 추가 (2026-11-22):
-```vim
-    " uv 에서 먼저 뜬 일반 단어 목록(파일 단어 + verilog.dict)이 계속 남아 uvm.dict 가 안 뜨던 문제
-    "  → uvm 까지 치면 그 목록을 닫고 UvmComplete 목록(설명 포함)으로 바꿈
-    if l:word =~? '^uvm' && complete_info(['mode']).mode !=# 'function' && !empty(UvmComplete(0, l:word))
-        call feedkeys("\<C-e>\<C-x>\<C-u>", 'n')
-        return
-    endif
-```
-> - 왜 필요한가: 자동 목록은 2글자(`uv`)부터 `<C-n>`으로 뜬다. 파일 안에 `uvm_pkg`·`uvm_test` 같은 단어가 있으면 이 목록이 열린 채로 남고, 목록이 떠 있는 동안의 입력은 `TextChangedI`가 아니라 `TextChangedP`로 들어와 위 `uvm` 분기가 실행되지 않는다. 그래서 UVM 파일에서는 파일에 이미 있는 `uvm_` 단어만 설명 없이 보였다 (예: `uvm_c` → `uvm_component_utils` 하나). `mode !=# 'function'` 조건은 이미 UvmComplete 목록이면 다시 바꾸지 않게 한다.
+저장소 `vimrc`의 "Verilog 편집 보조" 섹션에 들어 있다 (11-3과 같은 섹션, 39-1로 적용).
+
+| 함수 / 설정 | 하는 일 |
+|---|---|
+| `s:UvmMatch(base)` | `uvm.dict`에서 `base`로 시작하는 단어 찾기 (C 파일에서는 빈 목록) |
+| `UvmComplete()` | `completefunc`. `uvm…`·`option.`은 UVM 단어만, 그 밖의 단어(`set_ty…`, `cre…`)는 **일반 단어 + UVM 단어**를 같이 보여줌 |
+| `s:VerilogAutoComplete()` | `uvm.dict`에 후보가 있으면 `Ctrl-x Ctrl-u`(설명 목록), 없으면 `Ctrl-n`(일반 목록) |
+| `s:VerilogCloseDone()` | 일반 목록이 떠 있다가 `uvm.dict` 후보가 생기면 설명 목록으로 바꿈 |
+
+> - 왜 필요한가: 자동 목록은 2글자(`uv`)부터 `<C-n>`으로 뜬다. 파일 안에 `uvm_pkg`·`uvm_test` 같은 단어가 있으면 이 목록이 열린 채로 남고, 목록이 떠 있는 동안의 입력은 `TextChangedI`가 아니라 `TextChangedP`로 들어와 `s:VerilogAutoComplete()`가 실행되지 않는다. 그래서 UVM 파일에서는 파일에 이미 있는 `uvm_` 단어만 설명 없이 보였다 (예: `uvm_c` → `uvm_component_utils` 하나). `mode !=# 'function'` 조건은 이미 UvmComplete 목록이면 다시 바꾸지 않게 한다.
 > - 확인: `uvm_pkg`가 있는 .sv 파일에서 `uv` → 일반 목록, `uvm` → 설명 붙은 목록으로 바뀜, `uvm_c` → `uvm_config_db`·`uvm_component` 등 8개 + 설명. `en` 같은 일반 단어는 그대로 verilog.dict 목록.
 > - 주의 1: `setlocal dictionary=~/.vim/dict/uvm.dict` 처럼 **dictionary를 uvm.dict로 바꾸면 안 된다**. `setlocal dictionary=`는 추가가 아니라 교체라서 verilog.dict가 빠지고, `<C-n>`은 설명 없이 단어만 보여주며 한글 설명 글자까지 후보로 섞인다.
 > - 주의 2: `complete=FUvmComplete,...`(`F{함수}` 소스)는 vim 9.1 후반 패치 전용이다. 11-21 PC의 vim 9.1.0016에서는 `E539: Illegal character <F>` 오류가 나서 위 방식(`completefunc` + `Ctrl-x Ctrl-u`)으로 바꿨다. 이 방식은 vim 버전과 관계없이 동작한다.
@@ -2846,12 +2700,106 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 
 ---
 
+## 39단계. vim·테마를 지금 설정 그대로 한 번에 적용 + vim 추가 기능
+
+조금씩 고친 `.vimrc`가 1,400줄을 넘어서, 문서의 코드 조각 대신 **파일 전체를 저장소에 넣었다** (2026-12-19).
+
+| 저장소 파일 | 설치 위치 | 내용 |
+|---|---|---|
+| `vimrc` | `~/.vimrc` | vim 설정 전체 |
+| `vim/after/syntax/` | `~/.vim/after/syntax/` | Verilog·SV·C 역할별 색, md 표 색 |
+| `vim/syntax/objdump.vim`, `vim/ftdetect/objdump.vim` | `~/.vim/syntax/`, `~/.vim/ftdetect/` | RISC-V `.dump` 파일 색 |
+| `vim/dict/verilog.dict`, `vim/dict/c.dict` | `~/.vim/dict/` | 자동완성 키워드 |
+| `uvm.dict` | `~/.vim/dict/uvm.dict` | UVM 단어 + 설명 (35단계) |
+| `keystate.ps1` | `~/.vim/keystate.ps1` | 한글·Caps Lock 감시 (25단계) |
+| `theme.py` | `~/.theme/theme.py` | 테마 전환 (15단계) |
+
+### 39-1. 한 번에 적용
+사전 확인: `diff ~/.vimrc <저장소>/ubuntu-terminal-setup/vimrc`. 그 PC에만 있는 설정이 보이면 덮어쓰기 전에 사용자에게 확인한다.
+먼저 되어 있어야 하는 것: Verilator(11-1), glow(24-1), `md` 미리보기(17-1), `theme` 함수(15-2), `~/.tmux.conf`의 `source-file -q ~/.tmux/theme.conf`(15-3).
+```bash
+R=<저장소>/ubuntu-terminal-setup
+[ -f ~/.vimrc ] && cp ~/.vimrc ~/.vimrc.bak_39
+[ -f ~/.theme/theme.py ] && cp ~/.theme/theme.py ~/.theme/theme.py.bak_39
+[ -f ~/.vim/keystate.ps1 ] && cp ~/.vim/keystate.ps1 ~/.vim/keystate.ps1.bak_39
+
+# 플러그인 (이미 있으면 건너뜀)
+mkdir -p ~/.vim/pack/themes/start ~/.vim/pack/plugins/start
+for r in morhetz/gruvbox:gruvbox catppuccin/vim:catppuccin ghifarit53/tokyonight-vim:tokyonight joshdick/onedark.vim:onedark \
+         nordtheme/vim:nord dracula/vim:dracula sainnhe/everforest:everforest rose-pine/vim:rose-pine; do
+  D=~/.vim/pack/themes/start/${r##*:};  [ -d "$D" ] || git clone -q --depth 1 "https://github.com/${r%%:*}" "$D"
+done
+for r in dense-analysis/ale:ale christoomey/vim-tmux-navigator:vim-tmux-navigator; do
+  D=~/.vim/pack/plugins/start/${r##*:}; [ -d "$D" ] || git clone -q --depth 1 "https://github.com/${r%%:*}" "$D"
+done
+
+# 설정 파일
+mkdir -p ~/.vim/dict ~/.vim/swap ~/.theme ~/.config/glow ~/.local/bin
+cp "$R/vimrc" ~/.vimrc
+cp -r "$R/vim/." ~/.vim/
+cp "$R/uvm.dict" ~/.vim/dict/uvm.dict
+cp "$R/keystate.ps1" ~/.vim/keystate.ps1
+cp "$R/glow-catppuccin.json" ~/.config/glow/catppuccin.json
+cp "$R/verilator-cgstrip" ~/.local/bin/ && chmod +x ~/.local/bin/verilator-cgstrip
+cp "$R/theme.py" ~/.theme/theme.py
+
+# 테마 (Windows Terminal + vim + tmux)
+python3 ~/.theme/theme.py tokyonight
+```
+> - **이미 실행 중인 vim에는 적용되지 않는다.** vim을 새로 열도록 안내한다.
+> - 저장소 `vimrc`는 원래 PC의 `~/.vimrc`에 **구버전 vim(9.1 패치 1-16 등) 대응 2곳**을 더한 것이다: `s:Brighten()`의 `max()`/`min()` → 비교식(33-2), 맨 아래 `clipboard_provider` 없는 vim용 `yy`/`p` 공유(8-1). 새 vim에서는 동작이 같다.
+> - `~/.vimrc`를 고쳤으면 저장소 `vimrc`에도 같은 수정을 넣는다. 통째로 복사하면 위 2곳이 사라진다.
+
+### 39-2. 커서 색: 초록 블록
+vim 안에서만 커서가 초록 블록(`#9ece6a`)이 되고, vim을 나가거나 `Ctrl-Z`로 멈추면 터미널 기본 커서로 돌아온다 (`augroup cursor_color`). 색은 `s:cursor_color`만 바꾼다.
+- 터미널 vim의 커서는 터미널이 그리므로 `highlight Cursor`로는 안 바뀐다 → 터미널에 직접 요청한다 (색 `OSC 12`, 모양 `\e[2 q`).
+
+### 39-3. `ga` / `gs`: 코드 자동 정렬
+Normal 모드에서 커서가 있는 문단(빈 줄 사이)을 정렬한다. `u` 한 번으로 되돌린다.
+
+| 키 | 정렬하는 것 |
+|---|---|
+| `ga` | `=` / `<=` 위치만 (`==` `!=` `>=`는 제외) |
+| `gs` | 들여쓰기(`begin`/`end`, `fork`/`join`, `case`, `{ }`) + 선언(방향·자료형·폭·이름) + 포트 연결 `.name (sig)` + `case` 항목의 `:` + 대입 + 줄 끝 `//` 주석 |
+| Visual 선택 후 `gs` | 선택한 줄만 |
+
+```
+input clk,                        input              clk,
+input logic [7:0] data,     →     input  logic [7:0] data,
+output logic q // out             output logic       q // out
+```
+- `//`로 시작하는 줄과 `/* */` 안은 건드리지 않는다.
+- vim 기본 `ga`(글자 코드 보기 → `:ascii`로 대신)와 `gs`(sleep)는 못 쓰게 된다.
+
+### 39-4. `.log` 파일: 검색한 단어가 있는 줄 전체 색칠
+`.log`에서 `/DRIVER`로 검색하면 검색어는 노랑, 그 줄 전체는 청록 배경(`#2f5d6b`)이 된다. `:noh`로 지우고, 다른 단어를 검색하면 그 단어 기준으로 바뀐다 (`augroup log_search_line`).
+
+### 39-5. C 파일: 자동완성 + 색
+`.c`/`.h`에서도 Verilog와 같은 자동완성 목록(`c.dict` + 파일 안 단어)이 뜨고, 같은 색 규칙을 쓴다: `struct`/`typedef` 빨강, 자료형 노랑, `const`/`static` 청록, 함수 이름 파랑, 직접 만든 타입 이름 초록.
+
+### 39-6. `.dump` 파일: objdump 색
+`objdump -d -S` 결과(`.dump`)를 열면 주소, 기계어, 명령어(연산·메모리·분기), 레지스터, 즉시값, 끼워진 C 코드가 서로 다른 색으로 나온다.
+
+### 39-7. 검증
+```bash
+vim -Nu ~/.vimrc -es -c 'redir! > /dev/stdout | echo g:colors_name synIDattr(hlID("Normal"),"bg#") maparg("ga","n") maparg("gs","n") exists(":Glow") exists(":GlowLive") | redir END | q' | cat
+# → tokyonight #0f1017 :call <SNR>…_AlignEq()<CR> :call <SNR>…_AlignAll(0, 0)<CR> 2 2
+T=$(mktemp -d); printf 'typedef struct { int a; } pt;\n' > $T/t.c; printf '00000000 <main>:\n' > $T/t.dump
+vim -Nu ~/.vimrc -es $T/t.c    +'redir! > /dev/stdout | echo &l:dictionary synIDattr(synID(1,1,1),"name") synIDattr(synID(1,27,1),"name") | redir END' +'qa!' | cat
+# → /home/<user>/.vim/dict/c.dict vlogBlock vlogClassName
+vim -Nu ~/.vimrc -es $T/t.dump +'redir! > /dev/stdout | echo &ft synIDattr(synID(1,11,1),"name") | redir END' +'qa!' | cat
+# → objdump objdumpLabelName
+rm -rf $T
+```
+
+---
+
 ## 최종 검증 체크리스트
 
-- [ ] Windows Terminal 재시작 후 배경이 Gruvbox 갈색(#282828), 글꼴이 D2Coding
-- [ ] `vim` 실행 시 Gruvbox 테마 (`:echo g:colors_name` → `gruvbox`)
-- [ ] vim에서 `:vert term` 연 터미널도 Gruvbox 색 (짙은 파란색 없음), 프롬프트/`ls` 색이 바깥 터미널과 동일
-- [ ] tmux 하단 상태바가 갈색 바탕 + 노란 세션명 + 주황 현재 창
+- [ ] Windows Terminal 재시작 후 배경이 Tokyo Night(`#0F1017`), 글꼴이 D2Coding
+- [ ] `vim` 실행 시 Tokyo Night 테마 (`:echo g:colors_name` → `tokyonight`)
+- [ ] vim에서 `:vert term` 연 터미널도 Tokyo Night 색 (짙은 파란색 없음), 프롬프트/`ls` 색이 바깥 터미널과 동일
+- [ ] tmux 상태바가 배경과 같은 색 + 파랑 세션명 + 보라 현재 창
 - [ ] tmux 안에서 `Ctrl+b |`로 분할 → `Ctrl+h/j/k/l`로 vim ↔ 터미널 이동 (4-4 확인: tmux에 `C-w` 바인딩 없음)
 - [ ] `ls` 시 폴더가 연한 하늘색
 - [ ] `cd **` + `Tab` 으로 Gruvbox 색의 폴더 검색 목록이 뜸
@@ -2865,17 +2813,17 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 - [ ] PPT 폴더에서 `ppt` / `ppt 파일` / `ppt 폴더` 로 Windows PowerPoint에 PPT가 열림
 - [ ] vim으로 `.v` 파일을 열고 입력하면 후보 목록이 뜨고, `:w` 저장 후에만 문법 오류 줄에 `>>` + 주석 메시지가 나옴
 - [ ] PDF 폴더에서 `pdf` / `pdf 파일` / `pdf 폴더` 로 Windows에서 PDF가 열림
-- [ ] `theme` 실행 시 `* catppuccin`, 터미널·vim·tmux가 Catppuccin Mocha 색
+- [ ] `theme` 실행 시 `* tokyonight`, 터미널·vim·tmux가 Tokyo Night 색
 - [ ] md 폴더에서 `md` / `md 파일` / `md 폴더` 로 브라우저에 VS Code 미리보기 모양으로 열리고, 파일을 고치면 탭이 바로 바뀜
 - [ ] vim에서 md 열고 `:md` → 브라우저가 열리고, 입력하는 대로(`:w` 없이) 미리보기가 바뀌고 커서를 따라 스크롤됨
 - [ ] Caps Lock 켜고 vim에서 `:W` / `:WQ` / `:Q!` / `:SET NU` → 소문자 명령처럼 실행 (E492 없음), normal 모드 `A` `O` `G`는 원래대로
 - [ ] tmux에서 `Ctrl+b` + 화살표로 창이 한 번 이동하고, 바로 이어서 화살표만 누르면 창이 안 바뀜
 - [ ] Caps Lock 켜고 tmux에서 `Ctrl+B P` → 이전 window, `Ctrl+B W` → window 목록 (소문자와 같음)
-- [ ] vim 줄번호가 회보라, 커서가 있는 줄 번호만 주황색 (`theme next`로 테마를 바꿔도 같음)
+- [ ] vim 줄번호가 연보라, 커서가 있는 줄 번호만 주황색 (`theme next`로 테마를 바꿔도 같음)
 - [ ] vim으로 md를 열면 제목이 단계별 색, `**`·`` ` ``·링크 url이 숨겨지고 커서 줄에서만 보임, 표의 `|`가 흐림
-- [ ] vim에서 md 열고 `:glow` → 창 분할 없이 지금 창이 vim 색으로 렌더링, `q` → 원래 편집 화면(커서 위치 그대로)으로 복귀
+- [ ] vim에서 md 열고 `:glow` → 오른쪽 창에 미리보기, 왼쪽에서 고치면 따라 바뀜, `:glow` 한 번 더 → 닫힘. `:Glow` → 지금 창에서 렌더링, `q` → 편집 화면 복귀
 - [ ] vim에서 Caps Lock을 켜면 오른쪽 위에 주황 `CAPS`, `한/영`으로 한글을 켜면 그 왼쪽에 파랑 `한`이 뜨고, 끄면 사라짐
-- [ ] 한글·Caps Lock을 켠 채 `i` → `Esc` → 영어로 바뀌고 Caps Lock 꺼짐 (`한`/`CAPS` 표시 사라짐), vim을 닫으면 `pgrep -af keystate` 에 남는 powershell 없음 (25-3)
+- [ ] 한글·Caps Lock을 켠 채 `Esc` (Insert·Normal·Visual 모두) → 영어로 바뀌고 Caps Lock 꺼짐 (`한`/`CAPS` 표시 사라짐), vim을 닫으면 `pgrep -af keystate` 에 남는 powershell 없음 (25-3)
 - [ ] `iv` 입력 시 `interview`로 이동해서 Claude가 열리고, 두 번째부터는 이전 토론이 이어짐
 - [ ] TB 폴더(`/mnt/c` 또는 `/mnt/d` 아래)에서 `xsv <top> <파일들>` → 시뮬 출력이 터미널에 나오고, `xsv -g ...` → 파형 창이 뜸 (DUT 인스턴스 신호 자동 추가), `xsv -s <RTL top> <RTL 파일>` → Vivado 회로도 창이 뜸
 - [ ] `xsv-kill` → `xsv-kill: 실행 중인 Vivado 시뮬 없음` (돌고 있으면 `xsv-kill: 종료 xsimk.exe (PID …)`)
@@ -2885,8 +2833,8 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 - [ ] vim에서 `:!pd` + `Tab` → `pdf` 자동완성, `:!pdf 없는이름` → `pdf: ... 없음` (`command not found` 아님)
 - [ ] 엑셀 파일 폴더에서 `exl` / `exl 파일` / `exl 폴더` 로 Windows Excel에서 열림 (`~$` 잠금파일은 안 열림), vim `:!exl`도 동작
 - [ ] vim에서 `covergroup`이 있는 TB를 열어도 `Unsupported: covergroup` 빨간 표시가 없음, 다른 오타는 그대로 표시됨
-- [ ] vim으로 `.sv`를 열면 `module`/`class` 빨강, `task`/`function` 파랑, `initial` 주황, `logic` 노랑, `input` 청록, `//////` 구분선 연보라, `transaction tr;` 같은 class 핸들 타입 초록
-- [ ] 터미널·vim·tmux 상태바 배경이 모두 `#45475A`(회남색)로 같고, vim 글자가 흐리지 않음
+- [ ] vim으로 `.sv`를 열면 `module`/`class` 빨강, `task`/`function` 파랑, `initial` 주황, `logic` 노랑, `input` 청록, `//////` 구분선 연보라, `transaction tr;` 같은 class 핸들 타입과 `module` 이름 초록
+- [ ] 터미널·vim·tmux 상태바 배경이 모두 `#0F1017`로 같고, vim 글자가 흐리지 않음
 - [ ] tmux 상태바가 화면 맨 위, 왼쪽 위에 `날짜 시각`, pane 테두리가 굵은 선(`┃━`)이고 지금 pane 쪽만 파랑
 - [ ] `md` 미리보기에서 목차 링크를 누르면 그 제목으로 스크롤됨
 - [ ] vim에서 `/단어` 검색 시 모든 일치가 노랑, 커서 위치는 주황, `:noh`로 지워짐. Caps Lock 켜고 `Y` → 줄 복사 아닌 `y`처럼 동작
@@ -2894,6 +2842,9 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 - [ ] tmux `Ctrl+Shift+→` → 지금 pane이 오른쪽 pane과 자리를 바꿈
 - [ ] 새 터미널에서 `mountpoint ~/center` 성공, `~/center/<폴더>`에서 `run` → `sim -n 테스트 -ll` → `verdi` 동작, `vcskill -l`로 서버 프로세스 확인
 - [ ] `~/center/<시뮬 폴더>`에서 `verdi` / `wave` 창이 1.5배 크기로 뜨고, `clog DRV MON_RX` → 두 ID 줄만 서로 다른 색, `Ctrl+D`로 셸이 안 닫힘
+- [ ] vim 커서가 초록 블록이고, vim을 나가면 원래 커서로 돌아옴
+- [ ] `.sv`에서 포트 선언 문단에 커서를 두고 `gs` → 열이 맞춰짐, `u` → 되돌아감
+- [ ] `.log`를 열고 `/단어` 검색 → 그 단어가 있는 줄 전체에 배경색, `:noh` → 사라짐
 
 ## 사용자에게 전달할 사용법 요약
 
@@ -2919,14 +2870,16 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 | 엑셀 파일(또는 폴더 안 엑셀 전부) 열기 | `exl` / `exl "파일명"` / `exl "폴더명"` (`.xlsx` `.xlsm` `.xls` `.csv`) |
 | Markdown을 VS Code 미리보기처럼 실시간으로 보기 (탭 닫으면 자동 종료) | `md` / `md "파일명"` / `md "폴더명"` |
 | vim에서 md 편집하면서 실시간 미리보기 | `:md` (끄기 `:mdstop`) |
-| vim에서 md 렌더링 화면 보기 (지금 창에서) | `:glow` (돌아가기 `q` 또는 `:glow`, 테마 바꾸기 `:glow 이름` + `Tab`) |
+| vim에서 md 편집하면서 오른쪽 창에 미리보기 | `:glow` (끄기 `:glow` 또는 미리보기 창에서 `q`, 테마 바꾸기 `:glow 이름`) |
+| vim에서 md 렌더링 화면만 보기 (지금 창에서) | `:Glow` (돌아가기 `q` 또는 `:Glow`) |
+| Verilog/SV 코드 정렬 (커서 문단) | `gs` (전체 정렬) / `ga` (`=`, `<=`만), 되돌리기 `u` |
 | vim에서 md 기호(`**` 등) 전부 보이기 / 다시 숨기기 | `:set conceallevel=0` / `:set conceallevel=2` |
 | Caps Lock 켜진 채 `:` 명령 | `:W` `:WQ` `:Q!` `:SET NU` 등 그대로 쳐도 소문자 명령처럼 실행 |
 | 면접 포트폴리오 토론 세션 열기 (이어서) | `iv` |
-| 테마 바꾸기 (터미널·vim·tmux 같이) | `theme` (목록) / `theme next` / `theme 이름` (catppuccin, onedark, everforest, gruvbox …) |
+| 테마 바꾸기 (터미널·vim·tmux 같이) | `theme` (목록) / `theme next` / `theme 이름` (tokyonight, catppuccin, onedark, everforest, gruvbox …) |
 | vim 바꾸기·검색에서 단어 자동완성 | `:%s/w` 또는 `/w` 입력 후 `Tab` (계속 누르면 다음 후보) |
 | Caps Lock / 한글 켜졌는지 확인 | vim 오른쪽 위에 `CAPS` / `한`이 보이면 켜진 상태 |
-| Caps Lock / 한글 끄기 | Insert 모드에서 `Esc` → 자동으로 영어 + Caps Lock 꺼짐 (원격 데스크톱 접속 중이면 Caps Lock은 접속한 쪽에서 꺼야 할 수 있음) |
+| Caps Lock / 한글 끄기 | vim에서 `Esc` (모든 모드) → 자동으로 영어 + Caps Lock 꺼짐 (원격 데스크톱 접속 중이면 Caps Lock은 접속한 쪽에서 꺼야 할 수 있음) |
 | Vivado 시뮬 실행 (터미널 출력) / 파형 창 | `xsv <top> <파일들>` / `xsv -g <top> <파일들>` |
 | 파형 창에서 TB 다시 컴파일 + 갱신 / 마지막 xsv 다시 실행 | 창 Tcl 콘솔 `rl` / `xsv-re` |
 | 백그라운드 Vivado 시뮬 전부 종료 (빌드 실패 `43-3345` 때) / 빌드 폴더까지 삭제 | `xsv-kill` / `xsv-clean` |
@@ -2944,6 +2897,7 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 - Claude Code도 tmux 창 안에서 실행해야 같은 키로 이동 가능
 
 ## 되돌리기
+- 39단계 vim·테마 한 번에 적용: `~/.vimrc.bak_39`, `~/.theme/theme.py.bak_39`, `~/.vim/keystate.ps1.bak_39` 복원 후 `theme 이름`. 추가 기능만 빼려면 `~/.vimrc`에서 `augroup cursor_color`, "ga :" / "gs :" 섹션, ".log 파일" 섹션 삭제, `rm ~/.vim/after/syntax/c.vim ~/.vim/syntax/objdump.vim ~/.vim/ftdetect/objdump.vim`
 - 테마: `theme gruvbox`로 원래 색으로 (완전히 되돌리려면 `~/.vimrc.bak7`, `~/.tmux.conf.bak_theme`, `settings.json.bak_theme` 복원, `~/.bashrc`의 `theme()` 줄 삭제)
 - Windows Terminal: `settings.json.bak` 복원
 - vim: `~/.vimrc.bak` 복원, `rm -rf ~/.vim/pack/themes/start/gruvbox ~/.vim/pack/plugins/start/vim-tmux-navigator`
@@ -2965,8 +2919,8 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 - 줄번호 색: `~/.vimrc`의 "줄번호 색" 7줄(`set cursorline` ~ `augroup END`) 삭제 (또는 `~/.vimrc.bak_linenr` 복원)
 - 면접 토론 세션: `~/.bashrc`의 `iv()` 함수 삭제 (또는 `~/.bashrc.bak_iv` 복원)
 - md 보기 좋게: `~/.vimrc`의 "md 파일을 vim 안에서 보기 좋게" 섹션 삭제, `rm ~/.vim/after/syntax/markdown.vim` (또는 `~/.vimrc.bak_mdview` 복원)
-- glow: `~/.vimrc`의 ":Glow" 섹션 삭제, 19단계 `l:alias`에서 `'glow': 'Glow'` 삭제, `rm ~/.local/bin/glow`, `rm -rf ~/.config/glow` (`~/.vimrc.bak_glow`는 11-20 변경 직전 = 오른쪽 창 실시간 미리보기 버전)
-- Caps Lock / 한글 표시: `~/.vimrc`의 "Caps Lock / 한글 표시" 섹션 삭제, `rm ~/.vim/keystate.ps1` (또는 `~/.vimrc.bak_capsind` 복원). Esc 자동 끄기(25-3)만 되돌리려면 `key_ind`의 `autocmd InsertLeave` 두 줄 삭제 + `~/.vim/keystate.ps1.bak_escoff` 복원
+- glow: `~/.vimrc`의 ":glow (= :GlowLive)" 섹션 삭제, 19단계 `s:CmdLower()`의 `glow` 블록 삭제, `rm ~/.local/bin/glow`, `rm -rf ~/.config/glow` (`~/.vimrc.bak_glow`는 11-20 변경 직전 = 오른쪽 창 실시간 미리보기 버전)
+- Caps Lock / 한글 표시: `~/.vimrc`의 "Caps Lock / 한글 표시" 섹션 삭제, `rm ~/.vim/keystate.ps1` (또는 `~/.vimrc.bak_capsind` 복원). Esc 자동 끄기(25-3)만 되돌리려면 `key_ind`의 `s:KeyOff()`·`s:KeyEscMap()`을 부르는 `autocmd` 3줄 삭제 + `~/.vim/keystate.ps1.bak_escoff` 복원
 - xsv: `~/.bashrc`의 `[ -f ~/.xsv.sh ] && source ~/.xsv.sh` 줄 삭제, `rm ~/.xsv.sh` (또는 `~/.bashrc.bak_xsv` 복원)
 - simkill: `rm ~/.local/bin/simkill`
 - Verilog 키워드 색: `~/.vimrc`의 "Verilog / SV 색" 섹션 삭제, `rm ~/.vim/after/syntax/verilog.vim ~/.vim/after/syntax/systemverilog.vim` (또는 `~/.vimrc.bak_vlogcolor` 복원). class 이름 색만 빼려면 "Verilog / SV 색" 섹션의 `vlogClassName` highlight 줄과 `s:VlogClassNames()` / `vlog_classnames` augroup 삭제
@@ -2977,12 +2931,12 @@ bash -ic 'set -o | grep ignoreeof'           # → ignoreeof       on
 - `exl`: `~/.bashrc`의 "exl [이름]" 주석 블록과 `exl()` 함수 삭제 (또는 `~/.bashrc.bak_exl` 복원), `rm ~/.local/bin/exl`
 - covergroup 래퍼: `~/.vimrc`의 `augroup ale_covergroup … augroup END` 블록(주석 3줄 포함) 삭제 (또는 `~/.vimrc.bak_cgstrip` 복원), `rm ~/.local/bin/verilator-cgstrip`
 - TB `VARHIDDEN` 경고 다시 켜기: `~/.vimrc` `ale_tb`의 `-Wno-VARHIDDEN` 삭제
-- 배경색 `#45475A` / 글자 선명하게: `~/.vimrc`의 "배경색: 어떤 테마든 #45475a" 주석 ~ `augroup my_bg … augroup END` 블록 삭제 (또는 `~/.vimrc.bak_bg` 복원), `~/.theme/theme.py.bak_bg` 복원 후 `theme catppuccin`
+- 배경색 / 글자 선명하게: `~/.vimrc`의 "배경색: theme 명령이 정한 터미널 배경색" 주석 ~ `augroup my_bg … augroup END` 블록 삭제 (또는 `~/.vimrc.bak_bg` 복원), `~/.theme/theme.py.bak_bg` 복원 후 `theme catppuccin`
 - tmux 상태바 위로 / 굵은 테두리: `~/.tmux.conf`의 `pane-border-lines heavy`, `status-position top` 2줄 삭제 후 `tmux set -gu pane-border-lines \; set -gu status-position`
 - `v` / `h` n칸 분할: `~/.bashrc`의 "v / h : 지금 pane 을 n칸으로" 블록(`unalias v h` ~ `unset n`)을 예전 alias 2줄로 교체 (또는 `~/.bashrc.bak4` 복원)
 - md 목차 링크: `~/.mdview/mdview.py.bak_anchor` 복원
 - 34단계 vim 보강: `~/.vimrc`에서 `set hlsearch incsearch`, `augroup my_bg`의 Search/CurSearch/IncSearch 3줄, `if empty(&t_8f)` 블록, `augroup netrw_color`, `call mkdir(... swap ...)`, "Caps Lock 대비: U P W Y" 섹션 삭제 (검색 색만: `~/.vimrc.bak_hls` 복원)
-- 35단계 UVM: `~/.vimrc`의 `UvmComplete` 함수·`augroup ale_uvm` 블록 삭제, `setlocal completefunc=UvmComplete` 줄과 `s:VerilogAutoComplete()`의 `uvm` 분기(`if … C-x C-u … else`) 삭제 → `call feedkeys("\<C-n>", 'n')`만 남김, `s:VerilogCloseDone()`의 `uvm` 블록(`if l:word =~# '^uvm' && complete_info(...)` ~ `endif`) 삭제, `rm ~/.vim/dict/uvm.dict` (또는 `~/.vimrc.bak_uvmdict` 복원)
+- 35단계 UVM: `rm ~/.vim/dict/uvm.dict` 대신 **내용만 비운다** (`: > ~/.vim/dict/uvm.dict`) → UVM 설명 목록만 사라지고 일반 자동완성은 그대로. ALE 검사 끄기는 `augroup ale_uvm` 블록 삭제
 - `Ctrl+Shift+화살표`: `~/.tmux.conf`의 "pane 자리 바꾸기" 5줄 삭제 후 `tmux unbind -n C-S-Left \; unbind -n C-S-Right \; unbind -n C-S-Up \; unbind -n C-S-Down`
 - center VCS: `~/.bashrc`의 `alias smake` ~ `~/center` sshfs 블록 삭제, `fusermount -u ~/center`, `rm ~/.local/bin/srun ~/.local/bin/vcskill`
 - 38단계 Verdi 보강 · clog: `~/.bashrc`의 `GUI_OPTS`·`VERDI_SCALE`, `alias gui`, `wave()`, `clog()`, `set -o ignoreeof` 삭제, `alias verdi`를 `srun verdi $VERDI_OPTS`로 (또는 `~/.bashrc.bak_verdi` 복원)

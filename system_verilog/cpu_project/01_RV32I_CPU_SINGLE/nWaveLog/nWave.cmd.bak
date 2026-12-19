@@ -1,0 +1,41 @@
+wvSetPosition -win $_nWave1 {("G1" 0)}
+wvOpenFile -win $_nWave1 \
+           {/home/hedu20/Ahnsung/systemverilog/07_RV32I_CPU/novas.fsdb}
+wvRestoreSignal -win $_nWave1 "signal.rc" -overWriteAutoAlias on -appendSignals \
+           on
+verdiSetActWin -win $_nWave1
+wvSetPosition -win $_nWave1 {("DATA_MEMORY" 131)}
+wvExpandBus -win $_nWave1
+wvSelectSignal -win $_nWave1 {( "DATA_MEMORY" 130 )} 
+wvRestoreSignal -win $_nWave1 \
+           "/home/hedu20/Ahnsung/systemverilog/07_RV32I_CPU/rc/R.rc" \
+           -overWriteAutoAlias on -appendSignals on
+wvScrollDown -win $_nWave1 1
+wvScrollDown -win $_nWave1 1
+wvScrollDown -win $_nWave1 1
+wvScrollDown -win $_nWave1 1
+wvScrollDown -win $_nWave1 1
+wvScrollUp -win $_nWave1 1
+wvScrollUp -win $_nWave1 1
+wvScrollUp -win $_nWave1 1
+wvScrollUp -win $_nWave1 1
+wvScrollUp -win $_nWave1 1
+wvScrollDown -win $_nWave1 0
+wvScrollDown -win $_nWave1 0
+wvScrollDown -win $_nWave1 0
+wvScrollDown -win $_nWave1 0
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoom -win $_nWave1 0.000000 316758.321274
+wvSelectGroup -win $_nWave1 {ALU}
+wvSelectSignal -win $_nWave1 {( "ALU" 1 )} 
+wvSelectSignal -win $_nWave1 {( "ALU" 1 2 3 4 )} 
+wvCut -win $_nWave1
+wvSetPosition -win $_nWave1 {("DATA_PATH" 0)}
+wvZoom -win $_nWave1 0.000000 164796.840084
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1
+wvZoom -win $_nWave1 216072.267896 293343.145156
+wvZoomOut -win $_nWave1
+wvZoomOut -win $_nWave1

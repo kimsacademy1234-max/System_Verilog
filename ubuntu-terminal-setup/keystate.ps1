@@ -30,6 +30,8 @@ function Set-Off {
     if ([console]::CapsLock) {
         [KeyState.K]::keybd_event(0x14, 0x3A, 0, [IntPtr]::Zero)
         [KeyState.K]::keybd_event(0x14, 0x3A, 2, [IntPtr]::Zero)
+        # 실제로 꺼질 때까지 대기 (최대 100ms). off 가 연달아 와도 다시 눌러서 켜지 않게
+        for ($i = 0; $i -lt 20 -and [console]::CapsLock; $i++) { Start-Sleep -Milliseconds 5 }
     }
     # 한/영: WM_IME_CONTROL(0x283) / IMC_GETCONVERSIONMODE(1) 로 읽고, 한글 비트(1)를 뺀 값을 IMC_SETCONVERSIONMODE(2) 로 씀
     $ime = Get-TermIme
@@ -59,5 +61,6 @@ while ($true) {
     }
     $s = [int][console]::CapsLock + 2 * $han
     if ($s -ne $p) { [Console]::Out.WriteLine($s); [Console]::Out.Flush(); $p = $s }
-    Start-Sleep -Milliseconds 200
+    # 최대 0.2초 쉬되, vim 이 off 를 보내면 바로 깨어남
+    [void]$line.Wait(200)
 }

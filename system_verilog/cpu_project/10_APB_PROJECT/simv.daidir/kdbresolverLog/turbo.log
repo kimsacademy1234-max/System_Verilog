@@ -1,0 +1,3 @@
+Command Line: /tools/synopsys/vcs/W-2024.09-SP1/linux64/bin/elabcom -simflow -KDBRESOLVER -simvdaidir /home/hedu20/Ahnsung/systemverilog/10_APB_PROJECT/simv.daidir -saveLevel -ssv -ssy -q -logdir /home/hedu20/Ahnsung/systemverilog/10_APB_PROJECT/simv.daidir/kdbresolverLog
+uname(Linux kccisynop2 5.14.0-427.13.1.el9_4.x86_64 #1 SMP PREEMPT_DYNAMIC Wed Apr 10 10:29:16 EDT 2024 x86_64)
+au time 0.155430 0.150508 0.016682 delta 110800896 110800896 total 343527424 343527424

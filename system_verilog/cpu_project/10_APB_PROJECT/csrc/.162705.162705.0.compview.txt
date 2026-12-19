@@ -1,0 +1,6 @@
+Command exited with non-zero status 255
+{"vcs1":{"timestamp_begin":1797565351.057873240, "rt":0.08, "ut":0.03, "st":0.02}}
+{"SNPS_VCS_INTERNAL_ROOT_START_TIME": 1797565350.729032552}
+{"VCS_COMP_START_TIME": 1797565350.729032552}
+{"VCS_COMP_END_TIME": 1797565351.173008268}
+{"VCS_USER_OPTIONS": "-full64 -sverilog -ntb_opts uvm-1.2 -timescale=1ns/1ps -debug_access+all -kdb -lca -l comp.log +incdir+tb -cm line+cond+fsm+tgl+branch+assert -f filelist.f -o simv"}

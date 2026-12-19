@@ -1,0 +1,20 @@
+<Command name="schRTLInfo"  delimiter="."  >
+<RTLBlock >
+<RTLInfo   name="c_cycle_0"  type="2"  fileName="./rtl/RV32I_CPU.sv"  >
+    <Seg beginLine="173"  endLine="319"  />
+  </RTLInfo>
+ <Instance name="tb_RV32I_TOP.DUT.U_RV32I_CPU.U_CONTROL"  />
+</RTLBlock>
+<RTLBlock >
+<RTLInfo   name="c_state_1"  type="2"  fileName="./rtl/APB_REQUESTER.sv"  >
+    <Seg beginLine="128"  endLine="176"  />
+  </RTLInfo>
+ <Instance name="tb_RV32I_TOP.DUT.U_APB_REQUESTER.U_APB_CONTROLLER"  />
+</RTLBlock>
+<RTLBlock >
+<RTLInfo   name="user_verbosity_2"  type="2"  fileName="/tools/synopsys/vcs/W-2024.09-SP1/etc/uvm-1.2/verdi/uvm_custom_install_verdi_recorder.sv"  >
+    <Seg beginLine="47"  endLine="197"  />
+  </RTLInfo>
+ <Instance name="uvm_custom_install_verdi_recording"  />
+</RTLBlock>
+ </Command>

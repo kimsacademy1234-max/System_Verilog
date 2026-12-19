@@ -1,0 +1,9 @@
+{"vcs1":{"timestamp_begin":1797566064.671271099, "rt":4.31, "ut":4.49, "st":0.22}}
+{"vcselab":{"timestamp_begin":1797566069.031927115, "rt":0.18, "ut":0.13, "st":0.04}}
+{"link":{"timestamp_begin":1797566069.248213331, "rt":0.27, "ut":0.19, "st":0.08}}
+{"SNPS_VCS_INTERNAL_ROOT_START_TIME": 1797566064.352300554}
+{"VCS_COMP_START_TIME": 1797566064.352300554}
+{"VCS_COMP_END_TIME": 1797566069.602136163}
+{"VCS_USER_OPTIONS": "-full64 -sverilog -ntb_opts uvm-1.2 -timescale=1ns/1ps -debug_access+all -kdb -lca -l comp.log +incdir+tb -cm line+cond+fsm+tgl+branch+assert -f filelist.f -o simv"}
+{"vcs1": {"peak_mem": 449112}}
+{"vcselab": {"peak_mem": 161680}}

@@ -1,0 +1,3 @@
+Command Line: /tools/synopsys/verdi/W-2024.09-SP2/platform/LINUXAMD64/bin/Novas -nWave -nologo -ssf novas.fsdb -sswr signal.rc
+uname(Linux kccisynop2 5.14.0-427.13.1.el9_4.x86_64 #1 SMP PREEMPT_DYNAMIC Wed Apr 10 10:29:16 EDT 2024 x86_64)
+au time 10.866782 1.859108 0.175224 delta 253448192 253448192 total 1099386880 1099386880
