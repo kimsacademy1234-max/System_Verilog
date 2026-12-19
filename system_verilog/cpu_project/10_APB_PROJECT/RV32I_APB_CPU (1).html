@@ -1,0 +1,3207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RV32I + APB Bus Interactive Architecture &amp; Waveform Viewer (func.c)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #090e1a;
+    --border: #263248;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --wave-bg: #070b14;
+    --right-width: 580px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, #0b1120 0%, #162033 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .title-badge {
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    color: #fff;
+    font-family: "Consolas", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+  }
+
+  .rom-badge {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+    font-family: "Consolas", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+
+  h1 {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    color: #f8fafc;
+  }
+
+  .anim-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ctrl-btn:hover { background: #334155; color: #fff; }
+  .ctrl-btn.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .ctrl-btn.primary:hover { background: #1d4ed8; }
+  .ctrl-btn.active { background: #059669; border-color: #10b981; color: #fff; }
+
+  .speed-select {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-family: "Consolas", monospace;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+
+  .type-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .type-btn {
+    background: #162033;
+    color: #cbd5e1;
+    border: 1.5px solid #263248;
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .type-btn .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .type-btn .cpi-tag {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(11, 17, 32, 0.7);
+    color: #94a3b8;
+  }
+
+  .type-btn.selected .cpi-tag {
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
+
+  .type-btn:hover { border-color: #64748b; color: #fff; transform: translateY(-1px); }
+  .type-btn.selected { color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); }
+
+  /* Main Split Workspace */
+  .main-layout {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .diagram-pane {
+    flex: 1;
+    position: relative;
+    background: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    min-width: 340px;
+    min-height: 0;
+  }
+
+  .resizer {
+    width: 6px;
+    background: #1e293b;
+    border-left: 1px solid #334155;
+    border-right: 1px solid #334155;
+    cursor: col-resize;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+
+  .resizer:hover, .resizer.dragging { background: #3b82f6; }
+
+  .wave-pane {
+    width: var(--right-width);
+    min-width: 420px;
+    max-width: 72vw;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex-shrink: 0;
+  }
+
+  body.wide-wave .wave-pane { width: 58vw !important; }
+
+  /* Stage Bar above Diagram */
+  .stage-bar {
+    background: #f8fafc;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 5px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    color: #0f172a;
+  }
+
+  .stage-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .stage-pill {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .stage-pill:hover:not(.skipped) { border-color: #475569; color: #0f172a; }
+  .stage-pill.current { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .stage-pill.reached { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+  .stage-pill.apb-pill { border-color: #7dd3fc; color: #0369a1; }
+  .stage-pill.apb-pill.current { background: #0284c7; border-color: #0284c7; color: #fff; }
+  .stage-pill.skipped {
+    background: #f1f5f9;
+    color: #94a3b8;
+    border-color: #e2e8f0;
+    text-decoration: line-through;
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .legend-inline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10.5px;
+    color: #334155;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+
+  .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+  .legend-line { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend-line.dashed { background: repeating-linear-gradient(90deg, #f59e0b 0 5px, transparent 5px 8px); height: 2.5px; }
+  .legend-ff { width: 13px; height: 10px; border-radius: 2px; background: #fef3c7; border: 2px solid #d97706; display: inline-block; }
+
+  /* SVG Canvas */
+  .svg-viewport {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    cursor: grab;
+    background: #edf2f7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .svg-viewport:active { cursor: grabbing; }
+
+  #diagram-svg {
+    width: 100%;
+    height: 100%;
+    background: #ffffff;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
+    user-select: none;
+  }
+
+  .zoom-controls {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    display: flex;
+    gap: 4px;
+    background: rgba(11, 17, 32, 0.88);
+    padding: 4px;
+    border-radius: 8px;
+    backdrop-filter: blur(4px);
+  }
+
+  .zoom-btn {
+    background: transparent;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 5px;
+    padding: 3px 9px;
+    font-family: "Consolas", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .zoom-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+  /* SVG Wire & Block Styles */
+  .wire-base {
+    fill: none;
+    stroke: #1e293b;
+    stroke-width: 1.45;
+    stroke-linejoin: miter;
+    transition: stroke 0.2s ease, opacity 0.2s ease, stroke-width 0.2s ease;
+  }
+
+  .wire-dimmed { stroke: #cbd5e1 !important; opacity: 0.4; stroke-width: 1.1 !important; }
+  .wire-trail { stroke-width: 2.3 !important; opacity: 0.34 !important; }
+  .wire-active-data { stroke-width: 3.6 !important; opacity: 1 !important; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.18)); }
+  .wire-active-apb { stroke: #0284c7 !important; stroke-width: 3.6 !important; opacity: 1 !important; filter: drop-shadow(0 0 4px rgba(2, 132, 199, 0.35)); }
+  .wire-active-pc { stroke: #059669 !important; stroke-width: 3.4 !important; opacity: 1 !important; filter: drop-shadow(0 0 3px rgba(5, 150, 105, 0.3)); }
+  .wire-active-ctrl {
+    stroke-width: 2.6 !important;
+    opacity: 1 !important;
+    stroke-dasharray: 8 4;
+    animation: flowDash var(--anim-dur, 1.0s) linear infinite;
+  }
+
+  .wire-flow-overlay {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-dasharray: 5 18;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wire-flow-overlay.flowing {
+    opacity: 0.92;
+    animation: flowDash var(--anim-dur, 1.0s) linear infinite;
+  }
+
+  @keyframes flowDash {
+    from { stroke-dashoffset: 23; }
+    to   { stroke-dashoffset: 0; }
+  }
+
+  .block-shape {
+    fill: #ffffff;
+    stroke: #0f172a;
+    stroke-width: 1.35;
+    transition: fill 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
+  }
+
+  .ff-shape {
+    fill: #eff6ff;
+    stroke: #1d4ed8;
+    stroke-width: 1.65;
+    transition: fill 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
+  }
+
+  .block-dimmed { opacity: 0.42; }
+  .block-trail { opacity: 0.74; }
+  .block-active { stroke-width: 2.8 !important; filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.28)); }
+  .block-latching {
+    stroke: #d97706 !important;
+    fill: #fef3c7 !important;
+    stroke-width: 3.1 !important;
+    filter: drop-shadow(0 0 8px rgba(217, 119, 6, 0.55));
+  }
+
+  /* Internal FSM Nodes */
+  .fsm-node rect {
+    rx: 5; ry: 5;
+    fill: #f8fafc;
+    stroke: #64748b;
+    stroke-width: 1.2;
+    transition: all 0.18s ease;
+  }
+  .fsm-node text {
+    font-family: "Consolas", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    fill: #334155;
+    text-anchor: middle;
+  }
+  .fsm-node.fsm-active rect {
+    fill: #1d4ed8;
+    stroke: #1e3a8a;
+    stroke-width: 2;
+    filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.5));
+  }
+  .fsm-node.fsm-active text { fill: #ffffff; }
+  .fsm-node.apb-active rect {
+    fill: #0284c7;
+    stroke: #0369a1;
+    stroke-width: 2;
+    filter: drop-shadow(0 0 5px rgba(2, 132, 199, 0.55));
+  }
+  .fsm-node.apb-active text { fill: #ffffff; }
+  .fsm-node.fsm-visited rect { fill: #dbeafe; stroke: #3b82f6; }
+  .fsm-node.fsm-visited text { fill: #1e40af; }
+  .fsm-node.fsm-unused { opacity: 0.35; }
+
+  .live-badge rect { rx: 4; ry: 4; }
+  .live-badge text {
+    font-family: "Consolas", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    fill: #ffffff;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  /* Right Waveform Pane */
+  /* Waveform Toolbar */
+  .wave-toolbar {
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .wave-title {
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #38bdf8;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .wave-filters { display: flex; align-items: center; gap: 4px; }
+
+  .wf-btn {
+    background: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .wf-btn:hover { color: #f8fafc; border-color: #64748b; }
+  .wf-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+  /* Interactive nWave Canvas Container */
+  .wave-scroll {
+    flex: 1;
+    overflow: auto;
+    background: var(--wave-bg);
+    position: relative;
+  }
+
+  #wave-svg {
+    display: block;
+    width: 100%;
+    min-width: 470px;
+    user-select: none;
+  }
+
+  /* Bottom Telemetry Bar under Waveform */
+  .wave-footer {
+    background: var(--panel-2);
+    border-top: 1px solid var(--border);
+    padding: 7px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .latch-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: "Consolas", monospace;
+    font-size: 10.8px;
+    flex-wrap: wrap;
+  }
+
+  .latch-pill {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+
+  .ctrl-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .sig-chip {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #162033;
+    border: 1px solid #263248;
+    color: #94a3b8;
+  }
+
+  .sig-chip strong { color: #e2e8f0; }
+  .sig-chip.on { border-color: #10b981; background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
+  .sig-chip.on strong { color: #a7f3d0; }
+  .sig-chip.apb-on { border-color: #38bdf8; background: rgba(2, 132, 199, 0.18); color: #7dd3fc; }
+  .sig-chip.apb-on strong { color: #e0f2fe; }
+  .sig-chip.wr-on { border-color: #f59e0b; background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.8);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 18px;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    width: min(1180px, 96vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 16px 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .modal-head h2 {
+    font-family: "Consolas", "Inter", sans-serif;
+    font-size: 15px;
+    color: #f8fafc;
+  }
+
+  .fmt-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+  }
+
+  .fmt-table th, .fmt-table td {
+    border: 1px solid #334155;
+    text-align: center;
+    font-family: "Consolas", monospace;
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+
+  .fmt-table th { background: #1e293b; color: #94a3b8; font-weight: 700; }
+  .fmt-table td.fmt-lbl { background: #1e293b; color: #f8fafc; font-weight: 800; }
+  .fmt-cell { color: #fff; font-weight: 700; }
+
+  .rom-row { cursor: pointer; transition: background 0.12s ease; }
+  .rom-row:hover { background: rgba(56, 189, 248, 0.14); }
+
+  .modal-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .mem-box {
+    background: #090e1a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .mem-box h3 {
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    color: #38bdf8;
+    margin-bottom: 8px;
+  }
+
+  .stack-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+  }
+
+  .stack-seg {
+    padding: 7px 10px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+  }
+
+  @media (max-width: 1120px) {
+    .main-layout { flex-direction: column; }
+    .resizer { display: none; }
+    .wave-pane { width: 100% !important; min-width: 0; max-width: none; height: 48vh; border-top: 1px solid var(--border); }
+    .modal-grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="title-wrap">
+      <span class="title-badge">RV32I + APB BUS (3 / 6 / 7 CPI)</span>
+      <h1>RV32I_TOP Architecture &amp; Timing Waveform Viewer</h1>
+      <span class="rom-badge">ROM: func.c (bubble_sort)</span>
+    </div>
+    <div class="anim-controls">
+      <button id="btn-play" class="ctrl-btn primary">▶ Play</button>
+      <button id="btn-prev" class="ctrl-btn">◀ Prev</button>
+      <button id="btn-next" class="ctrl-btn">Next ▶</button>
+      <button id="btn-all-stages" class="ctrl-btn">All Cycles</button>
+      <button id="btn-tour" class="ctrl-btn">↻ Auto Tour</button>
+      <button id="btn-wide-wave" class="ctrl-btn">⛶ Wide Wave</button>
+      <button id="btn-rom-modal" class="ctrl-btn">▤ func.c ROM &amp; Map</button>
+      <button id="btn-fsm-modal" class="ctrl-btn">∿ APB Timing &amp; FSM</button>
+      <button id="btn-fmt-modal" class="ctrl-btn">⊞ ISA Layout</button>
+      <select id="speed-select" class="speed-select" title="Speed">
+        <option value="0.6">0.6x</option>
+        <option value="1" selected>1.0x</option>
+        <option value="1.8">1.8x</option>
+      </select>
+    </div>
+  </div>
+  <div class="type-bar" id="type-bar"></div>
+</header>
+
+<div class="main-layout">
+  <!-- LEFT: Interactive SVG Architecture Block Diagram -->
+  <div class="diagram-pane">
+    <div class="stage-bar">
+      <div class="stage-pills" id="stage-pills">
+        <button class="stage-pill" data-stage="1">C1:FETCH</button>
+        <button class="stage-pill" data-stage="2">C2:DECODE</button>
+        <button class="stage-pill" data-stage="3">C3:EXCUTE</button>
+        <button class="stage-pill apb-pill" data-stage="4">C4:MEM/IDLE</button>
+        <button class="stage-pill apb-pill" data-stage="5">C5:MEM/SETUP</button>
+        <button class="stage-pill apb-pill" data-stage="6">C6:MEM/ACCESS</button>
+        <button class="stage-pill" data-stage="7">C7:WB</button>
+        <button class="stage-pill current" data-stage="0">ALL</button>
+      </div>
+      <div class="legend-inline">
+        <span class="legend-item"><span class="legend-line" id="legend-data-line" style="background:#e53935"></span>Data</span>
+        <span class="legend-item"><span class="legend-line" style="background:#0284c7"></span>APB</span>
+        <span class="legend-item"><span class="legend-line dashed"></span>Ctrl</span>
+        <span class="legend-item"><span class="legend-line" style="background:#059669"></span>PC</span>
+        <span class="legend-item"><span class="legend-ff"></span>↑PCLK Latch</span>
+      </div>
+    </div>
+
+    <div class="svg-viewport" id="svg-viewport">
+      <svg id="diagram-svg" viewBox="0 0 2180 1290" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-default" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#1e293b" />
+          </marker>
+          <marker id="arr-dim" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6" markerHeight="5" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#cbd5e1" />
+          </marker>
+          <marker id="arr-pc" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#059669" />
+          </marker>
+          <marker id="arr-apb" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#0284c7" />
+          </marker>
+          <marker id="arr-ctrl-amber" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#f59e0b" />
+          </marker>
+          <marker id="arr-ctrl-red" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#ef4444" />
+          </marker>
+          <marker id="arr-ctrl-blue" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#2563eb" />
+          </marker>
+          <marker id="arr-ctrl-orange" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#ea580c" />
+          </marker>
+          <marker id="arr-ctrl-cyan" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#0891b2" />
+          </marker>
+          <marker id="arr-ctrl-emerald" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#059669" />
+          </marker>
+          <marker id="arr-ctrl-purple" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#7c3aed" />
+          </marker>
+          <marker id="arr-fsm" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="5" markerHeight="4" orient="auto">
+            <path d="M 0 0.5 L 7.5 3 L 0 5.5 z" fill="#64748b" />
+          </marker>
+          <marker id="arr-data" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
+            <path id="arr-data-path" d="M 0 0.5 L 9.5 4 L 0 7.5 z" fill="#e53935" />
+          </marker>
+          <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <g id="pan-zoom-group">
+          <!-- Static Module Hierarchy Frames -->
+          <g id="layer-frames" font-family="Consolas, Arial, sans-serif">
+            <!-- RV32I_TOP Outer Frame -->
+            <rect x="12" y="10" width="2158" height="1270" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="7 4" />
+            <text x="2156" y="30" font-size="13" font-weight="800" text-anchor="end" fill="#475569">RV32I_TOP (rtl/RV32I_TOP.sv)</text>
+
+            <!-- RV32I_CPU Frame -->
+            <rect x="212" y="28" width="1138" height="1238" rx="4" fill="#ffffff" stroke="#1f5e4b" stroke-width="1.8" />
+            <text x="1338" y="47" font-size="13" font-weight="700" text-anchor="end" fill="#1f5e4b">U_RV32I_CPU (RV32I_CPU.sv)</text>
+
+            <!-- data_path Frame -->
+            <rect x="325" y="220" width="1008" height="1032" fill="#fcfdff" stroke="#334155" stroke-width="1.2" />
+            <text x="1320" y="1240" font-size="12.5" font-weight="700" text-anchor="end" fill="#334155">U_DATA_PATH (data_path)</text>
+
+            <!-- Stage Column Guides -->
+            <line x1="265" y1="365" x2="265" y2="515" stroke="#bfdbfe" stroke-width="1" stroke-dasharray="4 4" />
+            <rect x="223" y="502" width="84" height="17" rx="4" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.9" />
+            <text x="265" y="514" font-size="9" font-weight="700" text-anchor="middle" fill="#1e40af">FETCH→DECODE</text>
+
+            <line x1="747" y1="274" x2="747" y2="626" stroke="#c7d2fe" stroke-width="1.1" stroke-dasharray="4 4" />
+            <rect x="696" y="266" width="102" height="17" rx="4" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="0.9" />
+            <text x="747" y="278" font-size="9" font-weight="700" text-anchor="middle" fill="#3730a3">DECODE→EXCUTE</text>
+
+            <line x1="1271" y1="355" x2="1271" y2="668" stroke="#fde68a" stroke-width="1.1" stroke-dasharray="4 4" />
+            <rect x="1226" y="346" width="90" height="17" rx="4" fill="#fef3c7" stroke="#fcd34d" stroke-width="0.9" />
+            <text x="1271" y="358" font-size="9" font-weight="700" text-anchor="middle" fill="#92400e">EXCUTE→MEM</text>
+
+            <rect x="1232" y="762" width="78" height="17" rx="4" fill="#ccfbf1" stroke="#5eead4" stroke-width="0.9" />
+            <text x="1271" y="774" font-size="9" font-weight="700" text-anchor="middle" fill="#115e59">MEM→WB</text>
+
+            <!-- APB_REQUESTER Frame -->
+            <rect x="1410" y="185" width="375" height="1081" rx="4" fill="#f8fbff" stroke="#0284c7" stroke-width="1.8" />
+            <text x="1774" y="205" font-size="12.5" font-weight="800" text-anchor="end" fill="#0369a1">U_APB_REQUESTER (Master)</text>
+
+            <!-- APB_RAM Frame (Slave 0) -->
+            <rect x="1835" y="185" width="315" height="685" rx="4" fill="#fdfcff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="2138" y="205" font-size="12.5" font-weight="800" text-anchor="end" fill="#6d28d9">U_APB_RAM (Slave 0: 0x10)</text>
+
+            <!-- Static APB Address Map Box inside APB_REQUESTER -->
+            <rect x="1430" y="950" width="335" height="295" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1" />
+            <text x="1442" y="971" font-size="11.5" font-weight="800" fill="#0f172a">APB Address Map (ADDR_DEC)</text>
+            <text x="1442" y="988" font-size="9.5" fill="#64748b">ADDR_DEC = {ADDR[31:28], ADDR[15:12]}</text>
+            <line x1="1438" y1="996" x2="1757" y2="996" stroke="#e2e8f0" stroke-width="1" />
+            <g font-size="10.5" font-weight="700">
+              <rect x="1440" y="1005" width="315" height="24" rx="4" fill="#ede9fe" stroke="#a78bfa" />
+              <text x="1450" y="1021" fill="#5b21b6">8'h10  0x1000_0xxx  PSELx[0]  RAM (256B)</text>
+
+              <rect x="1440" y="1035" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
+              <text x="1450" y="1050" fill="#64748b">8'h20  0x2000_0xxx  PSELx[1]  GPO  (0)</text>
+
+              <rect x="1440" y="1063" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
+              <text x="1450" y="1078" fill="#64748b">8'h21  0x2000_1xxx  PSELx[2]  GPI  (0)</text>
+
+              <rect x="1440" y="1091" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
+              <text x="1450" y="1106" fill="#64748b">8'h22  0x2000_2xxx  PSELx[3]  GPIO (0)</text>
+
+              <rect x="1440" y="1119" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
+              <text x="1450" y="1134" fill="#64748b">8'h23  0x2000_3xxx  PSELx[4]  FND  (0)</text>
+
+              <rect x="1440" y="1147" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
+              <text x="1450" y="1162" fill="#64748b">8'h24  0x2000_4xxx  PSELx[5]  UART (0)</text>
+            </g>
+            <rect x="1440" y="1182" width="315" height="52" rx="4" fill="#f0fdf4" stroke="#86efac" />
+            <text x="1450" y="1199" font-size="10" font-weight="800" fill="#166534">func.c Stack Init (sw/rv32i_inst.rom)</text>
+            <text x="1450" y="1214" font-size="10" fill="#15803d">sp = 0x1000_0100 (LUI 0x10000 + ADDI 256)</text>
+            <text x="1450" y="1227" font-size="10" fill="#15803d">data[0..4] @ 0x1000_00D4..E4 → PSEL0</text>
+          </g>
+
+          <!-- Hardware Functional Blocks -->
+          <g id="layer-blocks" font-family="Consolas, Arial, sans-serif">
+            <!-- Control Unit (U_CONTROL) -->
+            <g id="blk-cu" class="hw-block">
+              <rect class="block-shape" x="450" y="52" width="840" height="148" />
+              <text x="520" y="71" font-size="12.5" font-weight="800" fill="#0f172a">Control Unit (U_CONTROL) — CPU FSM</text>
+              <text x="459" y="72" font-size="10.5" font-weight="700" fill="#0891b2">ir_en</text>
+              <text x="459" y="94" font-size="11" fill="#0f172a">[31:25]</text>
+              <text x="459" y="129" font-size="11" fill="#0f172a">[14:12]</text>
+              <text x="459" y="164" font-size="11" fill="#0f172a">[6:0]</text>
+              <polygon points="450,178 462,185 450,192" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+
+              <!-- Internal CPU 5-State FSM -->
+              <rect x="524" y="79" width="644" height="76" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+              <text x="534" y="93" font-size="9.5" font-weight="700" fill="#64748b">cycle_t c_cycle</text>
+
+              <path d="M 632 108 H 658" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 748 108 H 774" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 866 108 H 892" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 978 108 H 1004" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <!-- MEM Wait Self-loop (!PREADY) -->
+              <path d="M 950 96 C 958 82, 916 82, 924 95" stroke="#0284c7" stroke-width="1.2" fill="none" marker-end="url(#arr-fsm)" />
+              <text x="937" y="83" font-size="8.2" font-weight="700" fill="#0284c7" text-anchor="middle">!PREADY</text>
+
+              <path d="M 820 122 V 137 H 588 V 124" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 2" fill="none" marker-end="url(#arr-fsm)" />
+              <text x="710" y="135" font-size="8.5" fill="#64748b" text-anchor="middle">R/I/B/U/J (3cy)</text>
+              <path d="M 936 122 V 144 H 582 V 124" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 2" fill="none" />
+              <text x="886" y="142" font-size="8.5" fill="#64748b" text-anchor="middle">S &amp; PREADY (6cy)</text>
+              <path d="M 1046 122 V 150 H 576 V 124" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 2" fill="none" />
+              <text x="1000" y="149" font-size="8.5" fill="#64748b" text-anchor="middle">IL (7cy)</text>
+
+              <g id="fsm-1" class="fsm-node"><rect x="548" y="96" width="84" height="25" /><text x="590" y="112">1:FETCH</text></g>
+              <g id="fsm-2" class="fsm-node"><rect x="660" y="96" width="88" height="25" /><text x="704" y="112">2:DECODE</text></g>
+              <g id="fsm-3" class="fsm-node"><rect x="776" y="96" width="90" height="25" /><text x="821" y="112">3:EXCUTE</text></g>
+              <g id="fsm-4" class="fsm-node"><rect x="894" y="96" width="84" height="25" /><text x="936" y="112">4:MEM</text></g>
+              <g id="fsm-5" class="fsm-node"><rect x="1006" y="96" width="80" height="25" /><text x="1046" y="112">5:WB</text></g>
+
+              <!-- Right ports of Control Unit -->
+              <text x="1282" y="80" font-size="11" font-weight="700" text-anchor="end" fill="#059669">PREADY</text>
+              <text x="1282" y="106" font-size="11" font-weight="700" text-anchor="end" fill="#7c3aed">transfer</text>
+              <text x="1282" y="132" font-size="11" font-weight="700" text-anchor="end" fill="#dc2626">wreq</text>
+              <text x="1282" y="158" font-size="11" font-weight="700" text-anchor="end" fill="#d97706">mem_control</text>
+
+              <!-- Bottom Control Unit Output Tags -->
+              <rect x="508" y="170" width="48" height="22" fill="#fff" stroke="#059669" stroke-width="1.4" />
+              <text x="532" y="185" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f172a">pc_en</text>
+              <text x="595" y="187" font-size="11" text-anchor="middle" fill="#0f172a">write_en</text>
+              <rect x="669" y="170" width="52" height="22" fill="#fff" stroke="#e53935" stroke-width="1.4" />
+              <text x="695" y="185" font-size="10.5" text-anchor="middle" fill="#0f172a">branch</text>
+              <text x="860" y="187" font-size="11" text-anchor="middle" fill="#0f172a">alu_src</text>
+              <rect x="902" y="170" width="46" height="22" fill="#fff" stroke="#1e3fd8" stroke-width="1.4" />
+              <text x="925" y="185" font-size="10" text-anchor="middle" fill="#0f172a">jal_src</text>
+              <text x="1005" y="187" font-size="11" text-anchor="middle" fill="#0f172a">alu_control</text>
+              <rect x="1059" y="170" width="52" height="22" fill="#fff" stroke="#f4901e" stroke-width="1.4" />
+              <text x="1085" y="185" font-size="10" text-anchor="middle" fill="#0f172a">jalr_src</text>
+              <text x="1165" y="187" font-size="11" text-anchor="middle" fill="#0f172a">wb_src</text>
+            </g>
+
+            <!-- ROM (U_INSTRUCTION_MEM) -->
+            <g id="blk-rom" class="hw-block">
+              <text x="98" y="218" font-size="12.5" font-weight="800" text-anchor="middle" fill="#0f172a">U_INSTRUCTION_MEM</text>
+              <text x="98" y="236" font-size="11" font-weight="700" text-anchor="middle" fill="#059669">func.c ROM (108w)</text>
+              <text x="98" y="253" font-size="10" text-anchor="middle" fill="#64748b">sw/rv32i_inst.rom</text>
+              <rect class="block-shape" x="28" y="280" width="140" height="520" />
+              <text x="158" y="444" font-size="12" text-anchor="end" fill="#0f172a">instr</text>
+              <text x="158" y="704" font-size="12" text-anchor="end" fill="#0f172a">instr_addr</text>
+              <!-- Mini func.c labels inside ROM -->
+              <rect x="40" y="310" width="116" height="44" rx="4" fill="#f0fdf4" stroke="#86efac" />
+              <text x="98" y="328" font-size="9.5" font-weight="700" text-anchor="middle" fill="#166534">0x0000: sp init</text>
+              <text x="98" y="344" font-size="9" text-anchor="middle" fill="#15803d">0x0008: main()</text>
+
+              <rect x="40" y="366" width="116" height="40" rx="4" fill="#eff6ff" stroke="#93c5fd" />
+              <text x="98" y="383" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1e40af">0x007C:</text>
+              <text x="98" y="398" font-size="9" text-anchor="middle" fill="#1d4ed8">bubble_sort()</text>
+
+              <rect x="40" y="510" width="116" height="40" rx="4" fill="#fef3c7" stroke="#fcd34d" />
+              <text x="98" y="527" font-size="9.5" font-weight="700" text-anchor="middle" fill="#92400e">0x015C:</text>
+              <text x="98" y="542" font-size="9" text-anchor="middle" fill="#b45309">swap(*a, *b)</text>
+            </g>
+
+            <!-- IR FF (q_instr) -->
+            <g id="blk-ir" class="hw-block hw-ff">
+              <rect class="ff-shape" x="236" y="385" width="58" height="110" rx="4" />
+              <text x="265" y="401" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0891b2">EN</text>
+              <text x="265" y="432" font-size="13" font-weight="800" text-anchor="middle" fill="#1e3a8a">IR</text>
+              <text x="265" y="450" font-size="10.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_instr</text>
+              <text x="265" y="466" font-size="9" text-anchor="middle" fill="#64748b">32b FF</text>
+              <polygon points="236,478 246,484 236,490" fill="#fff" stroke="#1d4ed8" stroke-width="1.2" />
+            </g>
+
+            <!-- Register File -->
+            <g id="blk-rf" class="hw-block">
+              <rect class="block-shape" x="490" y="280" width="190" height="220" />
+              <text x="595" y="300" font-size="11.5" text-anchor="middle" fill="#0f172a">write_en</text>
+              <text x="585" y="488" font-size="12.5" font-weight="800" text-anchor="middle" fill="#0f172a">Register File</text>
+              <text x="500" y="334" font-size="11.5" fill="#0f172a">RA1</text>
+              <text x="500" y="379" font-size="11.5" fill="#0f172a">RA2</text>
+              <text x="500" y="424" font-size="11.5" fill="#0f172a">WA</text>
+              <text x="500" y="460" font-size="11.5" fill="#0f172a">WD</text>
+              <text x="672" y="334" font-size="11.5" text-anchor="end" fill="#0f172a">RD1</text>
+              <text x="672" y="449" font-size="11.5" text-anchor="end" fill="#0f172a">RD2</text>
+              <polygon points="490,478 501,485 490,492" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+            </g>
+
+            <!-- imm_Extend -->
+            <g id="blk-imm" class="hw-block">
+              <rect class="block-shape" x="490" y="565" width="165" height="40" />
+              <text x="572" y="590" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0f172a">imm_Extend</text>
+            </g>
+
+            <!-- DECODE -> EXCUTE FFs -->
+            <g id="blk-qrd1" class="hw-block hw-ff">
+              <rect class="ff-shape" x="720" y="306" width="54" height="48" rx="4" />
+              <text x="747" y="328" font-size="11" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_RD1</text>
+              <text x="747" y="343" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
+              <polygon points="720,342 728,347 720,352" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <g id="blk-qrd2" class="hw-block hw-ff">
+              <rect class="ff-shape" x="720" y="421" width="54" height="48" rx="4" />
+              <text x="747" y="443" font-size="11" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_RD2</text>
+              <text x="747" y="458" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
+              <polygon points="720,457 728,462 720,467" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <g id="blk-qimm" class="hw-block hw-ff">
+              <rect class="ff-shape" x="720" y="561" width="54" height="48" rx="4" />
+              <text x="747" y="582" font-size="10.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_imm</text>
+              <text x="747" y="596" font-size="8.5" text-anchor="middle" fill="#64748b">_extend</text>
+              <polygon points="720,597 728,602 720,607" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <!-- MX1: EXTEND_MUX -->
+            <g id="blk-mx1" class="hw-block">
+              <polygon class="block-shape" points="835,420 885,435 885,525 835,540" />
+              <text id="mx1-p0" x="847" y="449" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text id="mx1-p1" x="847" y="514" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+            </g>
+
+            <!-- ALU + comp -->
+            <g id="blk-alu" class="hw-block">
+              <polygon class="block-shape" points="970,300 1050,348 1050,492 970,540 970,446 993.4,420 970,394" />
+              <text x="988" y="335" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">a</text>
+              <text x="988" y="499" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">b</text>
+            </g>
+            <g id="blk-cmp" class="hw-block">
+              <rect class="block-shape" x="994" y="452" width="40" height="24" />
+              <text x="1014" y="468" font-size="10" font-weight="700" text-anchor="middle" fill="#0f172a">comp</text>
+            </g>
+
+            <!-- CPU <-> APB Boundary FFs: q_PADDR, q_wdata, q_PRDATA -->
+            <g id="blk-qpaddr" class="hw-block hw-ff">
+              <rect class="ff-shape" x="1240" y="396" width="62" height="48" rx="4" />
+              <text x="1271" y="418" font-size="10.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_PADDR</text>
+              <text x="1271" y="433" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
+              <polygon points="1240,432 1248,437 1240,442" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <g id="blk-qwdata" class="hw-block hw-ff">
+              <rect class="ff-shape" x="1240" y="604" width="62" height="48" rx="4" />
+              <text x="1271" y="626" font-size="10.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_wdata</text>
+              <text x="1271" y="641" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
+              <polygon points="1240,640 1248,645 1240,650" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <g id="blk-qprdata" class="hw-block hw-ff">
+              <rect class="ff-shape" x="1240" y="706" width="62" height="48" rx="4" />
+              <text x="1271" y="728" font-size="10" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_PRDATA</text>
+              <text x="1271" y="743" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
+              <polygon points="1302,742 1294,747 1302,752" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <!-- MX2: DATA_MEM_MUX (5:1 WB MUX) -->
+            <g id="blk-mx2" class="hw-block">
+              <polygon class="block-shape" points="1145,672 1185,650 1185,900 1145,878" />
+              <text id="mx2-p0" x="1172" y="684" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text id="mx2-p1" x="1172" y="734" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+              <text id="mx2-p2" x="1172" y="784" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">2</text>
+              <text id="mx2-p3" x="1172" y="834" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">3</text>
+              <text id="mx2-p4" x="1172" y="879" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">4</text>
+            </g>
+
+            <!-- PC Subsystem -->
+            <g id="blk-pc" class="hw-block hw-ff">
+              <rect class="block-shape" x="430" y="1090" width="120" height="62" />
+              <text x="490" y="1105" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">EN (pc_en)</text>
+              <text x="490" y="1127" font-size="14" font-weight="800" text-anchor="middle" fill="#0f172a">PC</text>
+              <text x="490" y="1143" font-size="9.5" text-anchor="middle" fill="#475569">U_PC_REG</text>
+              <polygon points="430,1134 441,1141 430,1148" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+            </g>
+
+            <g id="blk-add1" class="hw-block">
+              <polygon class="block-shape" points="700,1025 760,1041 760,1089 700,1105 700,1077 710.8,1065 700,1053" />
+              <text x="719" y="1048" font-size="9.5" text-anchor="middle" fill="#0f172a">q_imm</text>
+              <text x="741" y="1070" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">+</text>
+              <text x="719" y="1088" font-size="10" text-anchor="middle" fill="#0f172a">pc</text>
+            </g>
+
+            <g id="blk-add0" class="hw-block">
+              <polygon class="block-shape" points="700,1135 760,1151 760,1199 700,1215 700,1187 710.8,1175 700,1163" />
+              <text x="719" y="1158" font-size="10" text-anchor="middle" fill="#0f172a">pc</text>
+              <text x="741" y="1180" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">+</text>
+              <text x="719" y="1198" font-size="10" text-anchor="middle" fill="#0f172a">4</text>
+            </g>
+
+            <g id="blk-mx4" class="hw-block">
+              <polygon class="block-shape" points="805,1035 840,1047 840,1103 805,1115" />
+              <text id="mx4-p0" x="816" y="1069" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text id="mx4-p1" x="816" y="1099" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+            </g>
+
+            <g id="blk-mx3" class="hw-block">
+              <polygon class="block-shape" points="885,1035 925,1050 925,1190 885,1205" />
+              <text id="mx3-p1" x="897" y="1079" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+              <text id="mx3-p0" x="897" y="1179" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+            </g>
+
+            <g id="blk-or" class="hw-block">
+              <path class="block-shape" d="M 982,985 Q 956.7,985 936,1005 Q 956.7,1025 982,1025 Q 972,1005 982,985 Z" />
+            </g>
+
+            <g id="blk-and" class="hw-block">
+              <path class="block-shape" d="M 1052,1013 L 1024,1013 A 22,22 0 0,0 1024,1057 L 1052,1057 Z" />
+            </g>
+
+            <!-- ==================== APB_REQUESTER BLOCKS ==================== -->
+            <!-- U_APB_CONTROLLER -->
+            <g id="blk-apb-ctrl" class="hw-block">
+              <rect class="block-shape" x="1430" y="218" width="335" height="328" rx="4" />
+              <text x="1597" y="236" font-size="12" font-weight="800" text-anchor="middle" fill="#0369a1">U_APB_CONTROLLER (APB FSM)</text>
+
+              <!-- APB 3-State FSM -->
+              <rect x="1442" y="246" width="311" height="92" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+              <text x="1450" y="260" font-size="9" font-weight="700" fill="#64748b">apb_req_t c_state</text>
+
+              <path d="M 1532 286 H 1554" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 1640 286 H 1662" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 1704 300 V 326 H 1492 V 302" stroke="#94a3b8" stroke-width="1.15" stroke-dasharray="3 2" fill="none" marker-end="url(#arr-fsm)" />
+              <text x="1598" y="322" font-size="8.5" font-weight="700" fill="#059669" text-anchor="middle">PREADY &amp; !transfer</text>
+              <text x="1543" y="278" font-size="8" font-weight="700" fill="#7c3aed" text-anchor="middle">tr</text>
+
+              <g id="apb-0" class="fsm-node"><rect x="1450" y="273" width="82" height="26" /><text x="1491" y="290">0:IDLE</text></g>
+              <g id="apb-1" class="fsm-node"><rect x="1556" y="273" width="84" height="26" /><text x="1598" y="290">1:SETUP</text></g>
+              <g id="apb-2" class="fsm-node"><rect x="1664" y="273" width="82" height="26" /><text x="1705" y="290">2:ACCESS</text></g>
+
+              <!-- Port labels on U_APB_CONTROLLER -->
+              <text x="1438" y="362" font-size="10" font-weight="700" fill="#7c3aed">transfer</text>
+              <text x="1438" y="390" font-size="10" font-weight="700" fill="#dc2626">write_en</text>
+              <text x="1438" y="424" font-size="10" font-weight="700" fill="#0f172a">ADDR</text>
+              <text x="1438" y="458" font-size="10" font-weight="700" fill="#0f172a">wreq(data)</text>
+              <text x="1438" y="516" font-size="10" font-weight="700" fill="#059669">PREADY</text>
+
+              <text x="1757" y="360" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PSELx</text>
+              <text x="1757" y="390" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PENABLE</text>
+              <text x="1757" y="420" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PWRITE</text>
+              <text x="1757" y="450" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PADDR</text>
+              <text x="1757" y="480" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PWDATA</text>
+
+              <text x="1498" y="538" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">ADDR_DEC</text>
+              <text x="1572" y="538" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0284c7">pselx</text>
+              <text x="1690" y="538" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">done</text>
+              <polygon points="1430,524 1441,531 1430,538" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+            </g>
+
+            <!-- Internal APB Latch FFs inside U_APB_CONTROLLER -->
+            <g id="blk-apb-ff" class="hw-block hw-ff">
+              <rect class="ff-shape" x="1508" y="352" width="188" height="142" rx="5" />
+              <text x="1602" y="370" font-size="10" font-weight="800" text-anchor="middle" fill="#1e3a8a">APB Req Latch FFs</text>
+              <text x="1602" y="388" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PWRITE &lt;= write_en</text>
+              <text x="1602" y="406" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PADDR  &lt;= ADDR</text>
+              <text x="1602" y="424" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PWDATA &lt;= wreq</text>
+              <text x="1602" y="442" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">ADDR_DEC &lt;= {A[31:28],</text>
+              <text x="1602" y="456" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">              A[15:12]}</text>
+              <text x="1602" y="482" font-size="8.8" font-weight="700" text-anchor="middle" fill="#64748b">en: IDLE &amp;&amp; transfer</text>
+              <polygon points="1508,476 1517,482 1508,488" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+            </g>
+
+            <!-- U_ADDR_DECODER -->
+            <g id="blk-apb-dec" class="hw-block">
+              <rect class="block-shape" x="1435" y="588" width="165" height="86" rx="4" />
+              <text x="1517" y="608" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">U_ADDR_DECODER</text>
+              <text x="1517" y="628" font-size="9.8" text-anchor="middle" fill="#334155">8'h10 → PSEL0, sel=0</text>
+              <text x="1517" y="644" font-size="9.5" text-anchor="middle" fill="#64748b">8'h20..24 → PSEL1..5</text>
+              <text x="1517" y="664" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0284c7">mux_sel[2:0] / pselx</text>
+            </g>
+
+            <!-- U_MUX_6X1 + done gate -->
+            <g id="blk-apb-mux" class="hw-block">
+              <rect class="block-shape" x="1595" y="704" width="168" height="114" rx="4" />
+              <text x="1679" y="724" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">U_MUX_6X1 + done</text>
+              <text x="1604" y="746" font-size="10" font-weight="700" fill="#0d9488">PRDATA</text>
+              <text x="1754" y="746" font-size="10" font-weight="700" text-anchor="end" fill="#6d28d9">PRDATA0</text>
+              <text x="1754" y="798" font-size="9.5" text-anchor="end" fill="#94a3b8">PRDATA1..5 (0)</text>
+              <text x="1679" y="772" font-size="9.5" text-anchor="middle" fill="#334155">done ? w_rdata : 0</text>
+            </g>
+
+            <!-- PREADY Combinational Gate -->
+            <g id="blk-apb-rdy" class="hw-block">
+              <rect class="block-shape" x="1435" y="852" width="328" height="66" rx="4" />
+              <text x="1599" y="874" font-size="11" font-weight="800" text-anchor="middle" fill="#059669">PREADY Combinational Logic</text>
+              <text x="1599" y="896" font-size="10.2" font-weight="700" text-anchor="middle" fill="#0f172a">PREADY = PENABLE &amp; (|(PREADY_SLAVE &amp; PSELx))</text>
+            </g>
+
+            <!-- ==================== APB_RAM (SLAVE 0) ==================== -->
+            <!-- U_APB_COMPLETER -->
+            <g id="blk-apb-comp" class="hw-block">
+              <rect class="block-shape" x="1858" y="240" width="270" height="252" rx="4" />
+              <text x="1993" y="262" font-size="12" font-weight="800" text-anchor="middle" fill="#6d28d9">U_APB_COMPLETER</text>
+              <text x="1993" y="280" font-size="9.8" text-anchor="middle" fill="#64748b">if (PSEL0 &amp;&amp; PENABLE)</text>
+
+              <text x="1868" y="360" font-size="10.5" font-weight="700" fill="#0284c7">PSEL0</text>
+              <text x="1868" y="390" font-size="10.5" font-weight="700" fill="#0284c7">PENABLE</text>
+              <text x="1868" y="420" font-size="10.5" font-weight="700" fill="#0284c7">PWRITE</text>
+              <text x="1868" y="450" font-size="10.5" font-weight="700" fill="#0284c7">PADDR</text>
+              <text x="1868" y="480" font-size="10.5" font-weight="700" fill="#0284c7">PWDATA</text>
+
+              <rect x="1952" y="316" width="160" height="122" rx="5" fill="#f5f3ff" stroke="#c4b5fd" />
+              <text x="2032" y="336" font-size="9.8" font-weight="700" text-anchor="middle" fill="#5b21b6">dwe = PWRITE</text>
+              <text x="2032" y="356" font-size="9.8" font-weight="700" text-anchor="middle" fill="#5b21b6">daddr = PADDR[7:0]</text>
+              <text x="2032" y="376" font-size="9.8" font-weight="700" text-anchor="middle" fill="#5b21b6">dwdata = PWDATA</text>
+              <text x="2032" y="398" font-size="9.8" font-weight="800" text-anchor="middle" fill="#059669">PREADY0 = 1</text>
+              <text x="2032" y="420" font-size="8.8" text-anchor="middle" fill="#64748b">0-wait completer</text>
+
+              <text x="1882" y="486" font-size="8.8" font-weight="700" text-anchor="middle" fill="#059669">PREADY0</text>
+              <text x="1940" y="486" font-size="9.5" font-weight="700" text-anchor="middle" fill="#dc2626">dwe</text>
+              <text x="2008" y="486" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">daddr</text>
+              <text x="2082" y="486" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">dwdata</text>
+            </g>
+
+            <!-- U_DATA_RAM -->
+            <g id="blk-ram" class="hw-block hw-ff">
+              <rect class="block-shape" x="1858" y="548" width="270" height="296" rx="4" />
+              <text x="1993" y="570" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">U_DATA_RAM (256B)</text>
+              <text x="1993" y="586" font-size="9.8" text-anchor="middle" fill="#64748b">logic [7:0] data_mem[0:255]</text>
+              <text x="2118" y="610" font-size="10" font-weight="700" text-anchor="end" fill="#d97706">mem_control</text>
+              <text x="1868" y="746" font-size="11" font-weight="700" fill="#6d28d9">PRDATA0</text>
+
+              <!-- func.c Stack Regions inside RAM -->
+              <rect x="1878" y="625" width="230" height="36" rx="4" fill="#dbeafe" stroke="#60a5fa" />
+              <text x="1993" y="641" font-size="9.8" font-weight="800" text-anchor="middle" fill="#1e3a8a">MAIN STACK [0xD0..0xFF]</text>
+              <text x="1993" y="654" font-size="9" text-anchor="middle" fill="#1d4ed8">data[0..4]@D4..E4 | lui@EC</text>
+
+              <rect x="1878" y="668" width="230" height="30" rx="4" fill="#e0e7ff" stroke="#818cf8" />
+              <text x="1993" y="687" font-size="9.8" font-weight="700" text-anchor="middle" fill="#3730a3">BUBBLE STACK [0xA0..0xCF]</text>
+
+              <rect x="1878" y="705" width="230" height="30" rx="4" fill="#fef3c7" stroke="#fbbf24" />
+              <text x="1993" y="724" font-size="9.8" font-weight="700" text-anchor="middle" fill="#92400e">SWAP STACK [0x70..0x9F]</text>
+
+              <text x="1993" y="778" font-size="9.5" text-anchor="middle" fill="#475569">Write: @(posedge PCLK) SB/SH/SW</text>
+              <text x="1993" y="794" font-size="9.5" text-anchor="middle" fill="#475569">Read : always_comb LB/LH/LW/LBU/LHU</text>
+              <polygon points="1858,822 1871,830 1858,838" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+            </g>
+
+            <!-- Slaves 1..5 (Unimplemented) -->
+            <g id="blk-slaves-unused" class="hw-block">
+              <rect class="block-shape" x="1835" y="915" width="315" height="328" rx="4" stroke-dasharray="6 4" />
+              <text x="1992" y="940" font-size="11.5" font-weight="800" text-anchor="middle" fill="#64748b">APB Slaves 1..5 (Tied Off)</text>
+              <g font-size="10.5" fill="#64748b">
+                <rect x="1855" y="956" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
+                <text x="1992" y="979" text-anchor="middle">PSELx[1]: GPO  (0x2000_0xxx)</text>
+                <rect x="1855" y="1002" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
+                <text x="1992" y="1025" text-anchor="middle">PSELx[2]: GPI  (0x2000_1xxx)</text>
+                <rect x="1855" y="1048" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
+                <text x="1992" y="1071" text-anchor="middle">PSELx[3]: GPIO (0x2000_2xxx)</text>
+                <rect x="1855" y="1094" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
+                <text x="1992" y="1117" text-anchor="middle">PSELx[4]: FND  (0x2000_3xxx)</text>
+                <rect x="1855" y="1140" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
+                <text x="1992" y="1163" text-anchor="middle">PSELx[5]: UART (0x2000_4xxx)</text>
+              </g>
+              <text x="1992" y="1210" font-size="10" font-weight="700" text-anchor="middle" fill="#94a3b8">PRDATA1..5 = 32'h0 | PREADY[5:1] = 5'b0</text>
+            </g>
+          </g>
+
+          <!-- Dynamic Wires, Overlays & Moving Pulses -->
+          <g id="layer-wires"></g>
+          <g id="layer-overlays"></g>
+          <g id="layer-pulses"></g>
+
+          <!-- Static Net Labels -->
+          <g id="layer-labels" font-family="Consolas, Arial, sans-serif">
+            <rect x="184" y="432" width="36" height="15" fill="#fff" />
+            <text x="202" y="443" font-size="10" text-anchor="middle" fill="#334155">instr</text>
+
+            <rect x="358" y="82" width="40" height="15" fill="#fff" />
+            <text x="378" y="93" font-size="10" text-anchor="middle" fill="#334155">func7</text>
+            <rect x="358" y="117" width="40" height="15" fill="#fff" />
+            <text x="378" y="128" font-size="10" text-anchor="middle" fill="#334155">func3</text>
+            <rect x="354" y="152" width="46" height="15" fill="#fff" />
+            <text x="377" y="163" font-size="10" text-anchor="middle" fill="#334155">opcode</text>
+
+            <text x="382" y="322" font-size="10" text-anchor="middle" fill="#334155">[19:15]</text>
+            <rect x="424" y="322" width="28" height="15" fill="#fff" />
+            <text x="438" y="333" font-size="10" text-anchor="middle" fill="#0f172a">RS1</text>
+
+            <text x="382" y="367" font-size="10" text-anchor="middle" fill="#334155">[24:20]</text>
+            <rect x="424" y="367" width="28" height="15" fill="#fff" />
+            <text x="438" y="378" font-size="10" text-anchor="middle" fill="#0f172a">RS2</text>
+
+            <text x="382" y="412" font-size="10" text-anchor="middle" fill="#334155">[11:7]</text>
+            <rect x="426" y="412" width="24" height="15" fill="#fff" />
+            <text x="438" y="423" font-size="10" text-anchor="middle" fill="#0f172a">RD</text>
+
+            <rect x="374" y="577" width="48" height="15" fill="#fff" />
+            <text x="398" y="588" font-size="10" text-anchor="middle" fill="#334155">q_instr</text>
+
+            <rect x="878" y="322" width="38" height="15" fill="#fff" />
+            <text x="897" y="333" font-size="10" text-anchor="middle" fill="#334155">q_RD1</text>
+
+            <text x="1115" y="410" font-size="11" text-anchor="middle" fill="#0f172a">alu_result</text>
+            <rect x="1063" y="456" width="76" height="20" rx="3" fill="#fff" stroke="#4f46e5" stroke-width="1.3" />
+            <text x="1101" y="469" font-size="9.2" font-weight="700" text-anchor="middle" fill="#3730a3">{alu[31:1],0}</text>
+
+            <!-- CPU <-> APB Interface Net Labels -->
+            <rect x="1324" y="405" width="60" height="14" fill="#fff" />
+            <text x="1354" y="415" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">cpu_addr</text>
+
+            <rect x="1320" y="612" width="64" height="14" fill="#fff" />
+            <text x="1352" y="622" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">cpu_wdata</text>
+
+            <rect x="1324" y="714" width="60" height="14" fill="#fff" />
+            <text x="1354" y="724" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0d9488">PRDATA</text>
+
+            <rect x="1690" y="145" width="110" height="16" fill="#fff" />
+            <text x="1745" y="157" font-size="10" font-weight="700" text-anchor="middle" fill="#d97706">mem_control[5:0]</text>
+
+            <!-- WB Tags -->
+            <rect x="1192" y="655" width="38" height="18" fill="#fff" stroke="#e53935" stroke-width="1.2" />
+            <text x="1211" y="668" font-size="9.5" text-anchor="middle" fill="#0f172a">ALU</text>
+            <rect x="1190" y="707" width="46" height="18" fill="#fff" stroke="#0d9488" stroke-width="1.2" />
+            <text x="1213" y="720" font-size="9" text-anchor="middle" fill="#0f172a">q_PRDATA</text>
+            <rect x="1196" y="758" width="34" height="18" fill="#fff" stroke="#f4901e" stroke-width="1.2" />
+            <text x="1213" y="771" font-size="9.5" text-anchor="middle" fill="#0f172a">LUI</text>
+            <rect x="1196" y="808" width="44" height="18" fill="#fff" stroke="#e0407b" stroke-width="1.2" />
+            <text x="1218" y="821" font-size="9.5" text-anchor="middle" fill="#0f172a">AUIPC</text>
+            <rect x="1194" y="852" width="56" height="18" fill="#fff" stroke="#5b3fd8" stroke-width="1.2" />
+            <text x="1222" y="865" font-size="9" text-anchor="middle" fill="#0f172a">JAL/JALR</text>
+            <text x="1025" y="695" font-size="11.5" text-anchor="middle" fill="#0f172a">WD</text>
+
+            <!-- PC Labels -->
+            <rect x="465" y="1044" width="50" height="20" fill="#fff" stroke="#059669" stroke-width="1.4" />
+            <text x="490" y="1058" font-size="10.5" font-weight="700" text-anchor="middle" fill="#065f46">pc_en</text>
+            <text x="660" y="1199" font-size="12" text-anchor="middle" fill="#0f172a">4</text>
+            <text x="822" y="1190" font-size="10" text-anchor="middle" fill="#334155">pc+4</text>
+            <text x="793" y="1138" font-size="9.5" text-anchor="middle" fill="#3730a3" font-weight="700">{alu[31:1],0}</text>
+            <rect x="797" y="992" width="50" height="20" fill="#fff" stroke="#f4901e" stroke-width="1.3" />
+            <text x="822" y="1006" font-size="9.8" text-anchor="middle" fill="#0f172a">jalr_src</text>
+            <rect x="620" y="1238" width="66" height="16" fill="#fff" />
+            <text x="653" y="1250" font-size="11" text-anchor="middle" fill="#0f172a">pc_branch</text>
+            <rect x="180" y="692" width="24" height="15" fill="#fff" />
+            <text x="192" y="703" font-size="10.5" text-anchor="middle" fill="#334155">pc</text>
+            <rect x="1004" y="985" width="46" height="20" fill="#fff" stroke="#1e3fd8" stroke-width="1.3" />
+            <text x="1027" y="999" font-size="9.8" text-anchor="middle" fill="#0f172a">jal_src</text>
+            <text x="974" y="1052" font-size="10" text-anchor="middle" fill="#0f172a">pc_src</text>
+            <rect x="1085" y="1037" width="52" height="20" fill="#fff" stroke="#e53935" stroke-width="1.3" />
+            <text x="1111" y="1051" font-size="10" text-anchor="middle" fill="#0f172a">branch</text>
+            <text x="1082" y="592" font-size="11" text-anchor="start" fill="#0f172a">b_taken</text>
+
+            <!-- APB Bus Labels -->
+            <rect x="1786" y="726" width="52" height="14" fill="#fff" />
+            <text x="1812" y="736" font-size="9.5" font-weight="700" text-anchor="middle" fill="#6d28d9">PRDATA0</text>
+            <rect x="1786" y="874" width="50" height="14" fill="#fff" />
+            <text x="1811" y="884" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">PREADY0</text>
+          </g>
+
+          <!-- Live Control Value Badges -->
+          <g id="layer-badges"></g>
+        </g>
+      </svg>
+
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoom-in" title="Zoom In">+</button>
+        <button class="zoom-btn" id="zoom-out" title="Zoom Out">-</button>
+        <button class="zoom-btn" id="zoom-reset" title="Fit">Fit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Draggable Split Resizer -->
+  <div class="resizer" id="resizer" title="Drag to resize Waveform panel"></div>
+
+  <!-- RIGHT: Verdi/nWave-style Timing Waveform Viewer -->
+  <aside class="wave-pane" id="wave-pane">
+    <div class="wave-toolbar">
+      <div class="wave-title">
+        <span>∿ TIMING WAVEFORM</span>
+        <span id="wave-cursor-tag" style="color:#fcd34d;">C1: FETCH</span>
+      </div>
+      <div class="wave-filters">
+        <button class="wf-btn active" data-filter="all">All</button>
+        <button class="wf-btn" data-filter="cpu">CPU</button>
+        <button class="wf-btn" data-filter="apb">APB</button>
+      </div>
+    </div>
+
+    <div class="wave-scroll" id="wave-scroll">
+      <svg id="wave-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <div class="wave-footer">
+      <div class="latch-strip">
+        <span id="footer-state" style="color:#38bdf8;font-weight:700;">c_cycle=FETCH | c_state=IDLE</span>
+        <span class="latch-pill" id="footer-latch">↑PCLK: q_instr &lt;= instr</span>
+      </div>
+      <div class="ctrl-strip" id="ctrl-strip"></div>
+    </div>
+  </aside>
+</div>
+
+<!-- Modal 1: func.c ROM & APB Memory Map -->
+<div class="modal-backdrop" id="rom-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>▤ sw/rv32i_inst.rom (func.c) &amp; APB_RAM Stack / Address Map</h2>
+      <button class="ctrl-btn" id="btn-close-rom-modal">✕ Close (ESC)</button>
+    </div>
+
+    <div class="modal-grid-2">
+      <div class="mem-box">
+        <h3>APB_RAM (256B, PSEL0: 0x1000_0000 ~ 0x1000_00FF)</h3>
+        <div class="stack-bar">
+          <div class="stack-seg" style="background:rgba(37,99,235,0.22);border:1px solid #3b82f6;color:#93c5fd;">
+            <span>MAIN STACK (sp: 0x100 → 0xD0)</span><span>[208..255] 48B</span>
+          </div>
+          <div class="stack-seg" style="background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#6ee7b7;">
+            <span>data[0..4]={5,3,1,2,4} → {5,4,3,2,1}</span><span>0xD4..0xE4</span>
+          </div>
+          <div class="stack-seg" style="background:rgba(245,158,11,0.16);border:1px solid #f59e0b;color:#fcd34d;">
+            <span>lui = 0x12345678</span><span>0xEC..0xEF</span>
+          </div>
+          <div class="stack-seg" style="background:rgba(99,102,241,0.2);border:1px solid #6366f1;color:#c7d2fe;">
+            <span>BUBBLE_SORT STACK (sp: 0xD0 → 0xA0)</span><span>[160..207] 48B</span>
+          </div>
+          <div class="stack-seg" style="background:rgba(217,119,6,0.2);border:1px solid #d97706;color:#fde68a;">
+            <span>SWAP STACK (sp: 0xA0 → 0x70)</span><span>[112..159] 48B</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mem-box">
+        <h3>APB_REQUESTER Slave Decode ({ADDR[31:28], ADDR[15:12]})</h3>
+        <table class="fmt-table" style="margin-bottom:0;">
+          <thead>
+            <tr><th>ADDR_DEC</th><th>Address Range</th><th>PSELx</th><th>mux_sel</th><th>Slave</th></tr>
+          </thead>
+          <tbody>
+            <tr><td style="color:#a78bfa;font-weight:700;">8'h10</td><td>0x1000_0xxx</td><td>6'b000001</td><td>3'd0</td><td style="color:#6ee7b7;font-weight:700;">APB_RAM (Active)</td></tr>
+            <tr><td>8'h20</td><td>0x2000_0xxx</td><td>6'b000010</td><td>3'd1</td><td style="color:#64748b;">GPO (tied 0)</td></tr>
+            <tr><td>8'h21</td><td>0x2000_1xxx</td><td>6'b000100</td><td>3'd2</td><td style="color:#64748b;">GPI (tied 0)</td></tr>
+            <tr><td>8'h22</td><td>0x2000_2xxx</td><td>6'b001000</td><td>3'd3</td><td style="color:#64748b;">GPIO (tied 0)</td></tr>
+            <tr><td>8'h23</td><td>0x2000_3xxx</td><td>6'b010000</td><td>3'd4</td><td style="color:#64748b;">FND (tied 0)</td></tr>
+            <tr><td>8'h24</td><td>0x2000_4xxx</td><td>6'b100000</td><td>3'd5</td><td style="color:#64748b;">UART (tied 0)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <table class="fmt-table">
+      <thead>
+        <tr><th>PC</th><th>Hex Word</th><th>Instruction (func.c)</th><th>C Context</th><th>Type</th><th>CPI</th></tr>
+      </thead>
+      <tbody id="rom-table-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal 2: APB Timing Comparison & FSM Table -->
+<div class="modal-backdrop" id="fsm-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>∿ CPU FSM (c_cycle) × APB FSM (c_state) Timing Summary</h2>
+      <button class="ctrl-btn" id="btn-close-fsm-modal">✕ Close (ESC)</button>
+    </div>
+
+    <table class="fmt-table">
+      <thead>
+        <tr>
+          <th>Type</th><th>CPI</th><th>CPU c_cycle Sequence</th><th>APB c_state</th>
+          <th>ir_en</th><th>transfer</th><th>wreq</th><th>dwe</th><th>write_en</th><th>pc_en</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="fmt-lbl" style="color:#fca5a5;">R / I / LUI / AUIPC / JAL / JALR</td>
+          <td><strong>3 cy</strong></td>
+          <td>FETCH → DECODE → EXCUTE</td>
+          <td style="color:#64748b;">IDLE</td>
+          <td>C1</td><td>0</td><td>0</td><td>0</td><td>C3</td><td>C3</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl" style="color:#f87171;">B-type (Taken / NT)</td>
+          <td><strong>3 cy</strong></td>
+          <td>FETCH → DECODE → EXCUTE</td>
+          <td style="color:#64748b;">IDLE</td>
+          <td>C1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>C3</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl" style="color:#fcd34d;">S-type (Store)</td>
+          <td><strong>6 cy</strong></td>
+          <td>FETCH → DECODE → EXCUTE → MEM ×3</td>
+          <td style="color:#38bdf8;font-weight:700;">C4:IDLE → C5:SETUP → C6:ACCESS</td>
+          <td>C1</td><td>C4</td><td>C4..C6</td><td>C6</td><td>0</td><td>C6 (PREADY)</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl" style="color:#5eead4;">IL-type (Load)</td>
+          <td><strong>7 cy</strong></td>
+          <td>FETCH → DECODE → EXCUTE → MEM ×3 → WB</td>
+          <td style="color:#38bdf8;font-weight:700;">C4:IDLE → C5:SETUP → C6:ACCESS</td>
+          <td>C1</td><td>C4</td><td>0</td><td>0</td><td>C7</td><td>C7</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="mem-box">
+      <h3>APB Write (S-type, 6cy) vs APB Read (IL-type, 7cy) Protocol Waveform</h3>
+      <svg id="modal-apb-wave" style="width:100%;display:block;" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: ISA 32-bit Bit-Layout Matrix -->
+<div class="modal-backdrop" id="fmt-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>⊞ RV32I 32-bit Instruction Bit-Field Alignment</h2>
+      <button class="ctrl-btn" id="btn-close-fmt-modal">✕ Close (ESC)</button>
+    </div>
+
+    <table class="fmt-table">
+      <thead>
+        <tr>
+          <th>Format</th>
+          <th style="width:4.5%">31</th>
+          <th style="width:16%">30 : 25</th>
+          <th style="width:12%">24 : 21</th>
+          <th style="width:4.5%">20</th>
+          <th style="width:15%">19 : 15</th>
+          <th style="width:10%">14 : 12</th>
+          <th style="width:12%">11 : 8</th>
+          <th style="width:4.5%">7</th>
+          <th style="width:16%">6 : 0</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="fmt-lbl">R-type</td>
+          <td colspan="2" class="fmt-cell" style="background:#b91c1c">funct7 [31:25]</td>
+          <td colspan="2" class="fmt-cell" style="background:#2563eb">rs2 [24:20]</td>
+          <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+          <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+          <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+          <td class="fmt-cell" style="background:#dc2626">011_0011</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl">I-type</td>
+          <td class="fmt-cell" style="background:#991b1b">imm[11]</td>
+          <td class="fmt-cell" style="background:#1d4ed8">imm[10:5]</td>
+          <td class="fmt-cell" style="background:#2563eb">imm[4:1]</td>
+          <td class="fmt-cell" style="background:#3b82f6">imm[0]</td>
+          <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+          <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+          <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+          <td class="fmt-cell" style="background:#1d4ed8">001/000/110</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl">S-type</td>
+          <td class="fmt-cell" style="background:#991b1b">imm[11]</td>
+          <td class="fmt-cell" style="background:#d97706">imm[10:5]</td>
+          <td colspan="2" class="fmt-cell" style="background:#2563eb">rs2 [24:20]</td>
+          <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+          <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+          <td class="fmt-cell" style="background:#b45309">imm[4:1]</td>
+          <td class="fmt-cell" style="background:#92400e">imm[0]</td>
+          <td class="fmt-cell" style="background:#92400e">010_0011</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl">B-type</td>
+          <td class="fmt-cell" style="background:#991b1b">imm[12]</td>
+          <td class="fmt-cell" style="background:#d97706">imm[10:5]</td>
+          <td colspan="2" class="fmt-cell" style="background:#2563eb">rs2 [24:20]</td>
+          <td class="fmt-cell" style="background:#0284c7">rs1 [19:15]</td>
+          <td class="fmt-cell" style="background:#7c3aed">funct3</td>
+          <td class="fmt-cell" style="background:#b45309">imm[4:1]</td>
+          <td class="fmt-cell" style="background:#be123c">imm[11]</td>
+          <td class="fmt-cell" style="background:#991b1b">110_0011</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl">U-type</td>
+          <td class="fmt-cell" style="background:#991b1b">imm[31]</td>
+          <td colspan="3" class="fmt-cell" style="background:#ea580c">imm[30:20]</td>
+          <td colspan="2" class="fmt-cell" style="background:#db2777">imm[19:12]</td>
+          <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+          <td class="fmt-cell" style="background:#c2410c">011/001_0111</td>
+        </tr>
+        <tr>
+          <td class="fmt-lbl">J-type</td>
+          <td class="fmt-cell" style="background:#991b1b">imm[20]</td>
+          <td colspan="2" class="fmt-cell" style="background:#1d4ed8">imm[10:1]</td>
+          <td class="fmt-cell" style="background:#be123c">imm[11]</td>
+          <td colspan="2" class="fmt-cell" style="background:#db2777">imm[19:12]</td>
+          <td colspan="2" class="fmt-cell" style="background:#059669">rd [11:7]</td>
+          <td class="fmt-cell" style="background:#5b21b6">110_1111</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. Exact Wire Geometry (RV32I_TOP = ROM + RV32I_CPU + APB_REQUESTER + APB_RAM)
+// ============================================================================
+const WIRES = {
+  // --- FETCH ---
+  w_pc_to_rom:          { d: "M 550 1121 H 575 V 1005 H 198 V 700 H 168", arrow: true, cat: "pc" },
+  w_rom_to_ir:          { d: "M 168 440 H 236", arrow: true, cat: "data" },
+  w_ctrl_ir_en:         { d: "M 450 68 H 265 V 385", arrow: true, cat: "ctrl", ctrlColor: "#0891b2" },
+
+  // --- DECODE ---
+  w_ir_to_bus:          { d: "M 294 440 H 310", arrow: false, cat: "data" },
+  w_bus_to_cu_f7:       { d: "M 310 440 V 90 H 450", arrow: true, cat: "data" },
+  w_bus_to_cu_f3:       { d: "M 310 440 V 125 H 450", arrow: true, cat: "data" },
+  w_bus_to_cu_op:       { d: "M 310 440 V 160 H 450", arrow: true, cat: "data" },
+  w_bus_to_ra1:         { d: "M 310 440 V 330 H 490", arrow: true, cat: "data" },
+  w_bus_to_ra2:         { d: "M 310 440 V 375 H 490", arrow: true, cat: "data" },
+  w_bus_to_wa:          { d: "M 310 440 V 420 H 490", arrow: true, cat: "data" },
+  w_bus_to_imm:         { d: "M 310 440 V 585 H 490", arrow: true, cat: "data" },
+  w_rd1_to_qrd1:        { d: "M 680 330 H 720", arrow: true, cat: "data" },
+  w_rd2_to_qrd2:        { d: "M 680 445 H 720", arrow: true, cat: "data" },
+  w_imm_to_qimm:        { d: "M 655 585 H 720", arrow: true, cat: "data" },
+
+  // --- CPU Control Outputs ---
+  w_ctrl_pc_en_top:     { d: "M 532 200 V 236", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_ctrl_pc_en_bot:     { d: "M 490 1064 V 1090", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_ctrl_we:            { d: "M 595 200 V 280", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_branch_top:    { d: "M 695 200 V 236", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_alu_src:       { d: "M 860 200 V 428", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_jal_top:       { d: "M 925 200 V 236", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
+  w_ctrl_alu_ctrl:      { d: "M 1005 200 V 321", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_ctrl_jalr_top:      { d: "M 1085 200 V 236", arrow: true, cat: "ctrl", ctrlColor: "#ea580c" },
+  w_ctrl_wb_src:        { d: "M 1165 200 V 661", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+
+  // --- EXCUTE ---
+  w_qrd1_to_alu:        { d: "M 774 330 H 970", arrow: true, cat: "data" },
+  w_qrd2_to_mx1:        { d: "M 774 445 H 835", arrow: true, cat: "data" },
+  w_qrd2_to_qwdata:     { d: "M 774 445 H 796 V 628 H 1240", arrow: true, cat: "data" },
+  w_qimm_to_mx1:        { d: "M 774 585 H 814 V 510 H 835", arrow: true, cat: "data" },
+  w_mx1_to_alu:         { d: "M 885 480 H 970", arrow: true, cat: "data" },
+  w_alu_to_qpaddr:      { d: "M 1050 420 H 1240", arrow: true, cat: "data" },
+  w_alu_to_wb0:         { d: "M 1050 420 H 1202 V 680 H 1185", arrow: true, cat: "data" },
+  w_alu_to_jalr_tag:    { d: "M 1050 420 H 1100 V 456", arrow: true, cat: "data" },
+  w_qimm_to_add1:       { d: "M 774 585 H 786 V 618 H 668 V 1045 H 700", arrow: true, cat: "data" },
+  w_qimm_to_wb2:        { d: "M 774 585 H 786 V 618 H 668 V 962 H 1318 V 780 H 1185", arrow: true, cat: "data" },
+  w_add1_to_wb3:        { d: "M 760 1065 H 780 V 938 H 1272 V 830 H 1185", arrow: true, cat: "data" },
+  w_add0_to_wb4:        { d: "M 760 1175 H 855 V 1225 H 1225 V 875 H 1185", arrow: true, cat: "data" },
+
+  // --- WB ---
+  w_qprdata_to_wb1:     { d: "M 1240 730 H 1185", arrow: true, cat: "data" },
+  w_wb_to_wd:           { d: "M 1145 775 H 1115 V 705 H 448 V 462 H 490", arrow: true, cat: "data" },
+
+  // --- PC / Branch / Jump ---
+  w_pc_to_add1:         { d: "M 550 1121 H 625 V 1085 H 700", arrow: true, cat: "pc" },
+  w_pc_to_add0:         { d: "M 550 1121 H 625 V 1155 H 700", arrow: true, cat: "pc" },
+  w_const4_to_add0:     { d: "M 672 1195 H 700", arrow: true, cat: "pc" },
+  w_add1_to_mx4:        { d: "M 760 1065 H 805", arrow: true, cat: "pc" },
+  w_jalr_target_to_mx4: { d: "M 793 1125 V 1095 H 805", arrow: true, cat: "pc" },
+  w_ctrl_jalr_bot:      { d: "M 822 1012 V 1041", arrow: true, cat: "ctrl", ctrlColor: "#ea580c" },
+  w_mx4_to_mx3:         { d: "M 840 1075 H 885", arrow: true, cat: "pc" },
+  w_add0_to_mx3:        { d: "M 760 1175 H 885", arrow: true, cat: "pc" },
+  w_mx3_to_pc:          { d: "M 925 1121 H 955 V 1248 H 395 V 1121 H 430", arrow: true, cat: "pc" },
+  w_btaken_to_and:      { d: "M 1034 464 H 1075 V 1023 H 1052", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_branch_bot:    { d: "M 1085 1047 H 1052", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_and_to_or:          { d: "M 1002 1035 H 992 V 1015 H 979", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ctrl_jal_bot:       { d: "M 1004 995 H 979", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
+  w_or_to_mx3:          { d: "M 936 1005 H 905 V 1042", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
+
+  // --- CPU <-> APB_REQUESTER Interface ---
+  w_cpu_transfer:       { d: "M 1290 102 H 1378 V 358 H 1430", arrow: true, cat: "ctrl", ctrlColor: "#7c3aed" },
+  w_cpu_wreq:           { d: "M 1290 128 H 1366 V 386 H 1430", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_cpu_mem_ctrl:       { d: "M 1290 154 H 2160 V 606 H 2128", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_cpu_addr:           { d: "M 1302 420 H 1430", arrow: true, cat: "apb" },
+  w_cpu_wdata:          { d: "M 1302 628 H 1366 V 454 H 1430", arrow: true, cat: "apb" },
+  w_apb_prdata_to_cpu:  { d: "M 1595 730 H 1302", arrow: true, cat: "apb" },
+  w_apb_pready_to_cpu:  { d: "M 1435 885 H 1392 V 76 H 1290", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_apb_pready_to_ctrl: { d: "M 1392 512 H 1430", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+
+  // --- Internal APB_REQUESTER ---
+  w_apb_addr_dec:       { d: "M 1498 546 V 588", arrow: true, cat: "apb" },
+  w_apb_pselx_fb:       { d: "M 1572 588 V 546", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
+  w_apb_mux_sel:        { d: "M 1517 674 V 768 H 1595", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
+  w_apb_done:           { d: "M 1690 546 V 704", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+
+  // --- APB Bus: REQUESTER -> APB_RAM (Slave 0) & Slaves 1..5 ---
+  w_apb_psel0:          { d: "M 1765 356 H 1858", arrow: true, cat: "apb" },
+  w_apb_psel_others:    { d: "M 1806 356 V 975 H 1835", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_apb_penable:        { d: "M 1765 386 H 1858", arrow: true, cat: "apb" },
+  w_apb_pwrite:         { d: "M 1765 416 H 1858", arrow: true, cat: "apb" },
+  w_apb_paddr:          { d: "M 1765 446 H 1858", arrow: true, cat: "apb" },
+  w_apb_pwdata:         { d: "M 1765 476 H 1858", arrow: true, cat: "apb" },
+
+  // --- APB_RAM Internal & Return Bus ---
+  w_ram_dwe:            { d: "M 1940 492 V 548", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ram_daddr:          { d: "M 2008 492 V 548", arrow: true, cat: "apb" },
+  w_ram_dwdata:         { d: "M 2082 492 V 548", arrow: true, cat: "apb" },
+  w_ram_prdata0:        { d: "M 1858 742 H 1763", arrow: true, cat: "apb" },
+  w_slaves_prdata:      { d: "M 1835 1030 H 1796 V 795 H 1763", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_ram_pready0:        { d: "M 1882 492 V 516 H 1818 V 885 H 1763", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+};
+
+const STAGE_LABEL = {
+  1: "FETCH", 2: "DECODE", 3: "EXCUTE",
+  4: "MEM (IDLE)", 5: "MEM (SETUP)", 6: "MEM (ACCESS)", 7: "WB"
+};
+
+function makeFetchStage(pcHex, instrHex) {
+  return {
+    cpuState: "FETCH", nextCpu: "DECODE", apbState: "IDLE",
+    latchTag: `q_instr <= ${instrHex}`,
+    wires: ["w_pc_to_rom", "w_rom_to_ir", "w_ctrl_ir_en"],
+    blocks: ["blk-pc", "blk-rom", "blk-cu"],
+    latchBlocks: ["blk-ir"],
+    badges: [
+      { x: 350, y: 68, text: "ir_en=1", bg: "#0891b2" },
+      { x: 532, y: 248, text: "pc_en=0", bg: "#64748b" },
+      { x: 100, y: 720, text: pcHex, bg: "#059669" },
+    ]
+  };
+}
+
+// ============================================================================
+// 2. Instruction Profiles (Exact RTL + sw/rv32i_inst.rom / func.c Values)
+// ============================================================================
+const TYPES = [
+  {
+    id: "ALL",
+    label: "System Overview",
+    cpi: 7,
+    cpiLabel: "3 / 6 / 7 CPI",
+    color: "#334155",
+    opcode: "RV32I_TOP + APB",
+    pc: "0x0000..0x01AC",
+    hex: "108 Words",
+    asm: "main() → bubble_sort() → swap()",
+    src: "func.c (sw/rv32i_inst.rom)",
+    rtl: "3cy: R/I/B/U/J  |  6cy: S-type (APB WR)  |  7cy: IL-type (APB RD)",
+    bits: [
+      { name: "funct7 / imm", range: "31:25", flex: 7, bg: "#475569" },
+      { name: "rs2 / imm", range: "24:20", flex: 5, bg: "#3b82f6" },
+      { name: "rs1", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "funct3", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd / imm", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "opcode", range: "6:0", flex: 7, bg: "#dc2626" },
+    ],
+    muxSel: {},
+    stages: {
+      1: { cpuState: "FETCH", nextCpu: "DECODE", apbState: "IDLE", latchTag: "q_instr", wires: [], blocks: [], latchBlocks: [] },
+      2: { cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE", latchTag: "q_RD1/2, q_imm", wires: [], blocks: [], latchBlocks: [] },
+      3: { cpuState: "EXCUTE", nextCpu: "FETCH / MEM", apbState: "IDLE", latchTag: "RF/PC or q_PADDR", wires: [], blocks: [], latchBlocks: [] },
+      4: { cpuState: "MEM", nextCpu: "MEM", apbState: "IDLE", latchTag: "APB q_PADDR/DEC", wires: [], blocks: [], latchBlocks: [] },
+      5: { cpuState: "MEM", nextCpu: "MEM", apbState: "SETUP", latchTag: "PSEL0=1", wires: [], blocks: [], latchBlocks: [] },
+      6: { cpuState: "MEM", nextCpu: "FETCH / WB", apbState: "ACCESS", latchTag: "RAM or q_PRDATA", wires: [], blocks: [], latchBlocks: [] },
+      7: { cpuState: "WB", nextCpu: "FETCH", apbState: "IDLE", latchTag: "RF[WA], PC", wires: [], blocks: [], latchBlocks: [] },
+    },
+    // Overview displays canonical 7-cycle APB Load waveform so user sees full CPU + APB interaction immediately
+    waveCols: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","MEM","MEM","MEM","WB","FETCH"] },
+      { grp: "CLK & FSM", name: "c_state",    type: "bus", color: "#38bdf8", vals: ["IDLE","IDLE","IDLE","IDLE","SETUP","ACCESS","IDLE","IDLE"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,0,0,0,0,1] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,0,0,0,0,1,0] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,0,0,0,0,1,0] },
+      { grp: "CPU↔APB",   name: "transfer",   type: "bit", color: "#a855f7", vals: [0,0,0,1,0,0,0,0] },
+      { grp: "CPU↔APB",   name: "wreq (S/L)", type: "bit", color: "#ef4444", vals: [0,0,0,0,0,0,0,0] },
+      { grp: "CPU↔APB",   name: "cpu_addr",   type: "bus", color: "#93c5fd", vals: ["--","--","--","100000D4","100000D4","100000D4","100000D4","100000D4"] },
+      { grp: "APB BUS",   name: "PSELx[0]",   type: "bit", color: "#fb923c", vals: [0,0,0,0,1,1,0,0] },
+      { grp: "APB BUS",   name: "PENABLE",    type: "bit", color: "#f97316", vals: [0,0,0,0,0,1,0,0] },
+      { grp: "APB BUS",   name: "PADDR",      type: "bus", color: "#fdba74", vals: ["0","0","0","0","100000D4","100000D4","0","0"] },
+      { grp: "APB BUS",   name: "PREADY",     type: "bit", color: "#22c55e", vals: [0,0,0,0,0,1,0,0] },
+      { grp: "APB RAM",   name: "PRDATA0",    type: "bus", color: "#c084fc", vals: ["0","0","0","0","0","00000005","0","0"] },
+      { grp: "CPU WB",    name: "q_PRDATA",   type: "bus", color: "#2dd4bf", vals: ["0","0","0","0","0","0","00000005","0"] },
+    ],
+    badgesAll: []
+  },
+  {
+    id: "S",
+    label: "S-type (Store)",
+    cpi: 6,
+    cpiLabel: "6 Cycles (APB WR)",
+    color: "#d97706",
+    opcode: "7'b010_0011 (SW)",
+    pc: "PC=0x0034",
+    hex: "0xFCF42A23",
+    asm: "SW a5(x15), -44(s0)",
+    src: "func.c: data[0] = 5;",
+    rtl: "addr=s0-44=0x100000D4 → APB(IDLE→SETUP→ACCESS) → RAM[0xD4]<=5 | PC<=0x0038",
+    bits: [
+      { name: "imm[11:5]", range: "31:25", flex: 7, bg: "#d97706" },
+      { name: "rs2=x15", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1=x8", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "010(SW)", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "imm[4:0]", range: "11:7", flex: 5, bg: "#b45309" },
+      { name: "0100011", range: "6:0", flex: 7, bg: "#92400e" },
+    ],
+    muxSel: { mx1: 1, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x0034", "0xFCF42A23"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=0x10000100, q_RD2<=5, q_imm<=-44",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_ra2","w_bus_to_imm","w_rd1_to_qrd1","w_rd2_to_qrd2","w_imm_to_qimm","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_cpu_mem_ctrl"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qrd1","blk-qrd2","blk-qimm"],
+        badges: [{ x: 860, y: 290, text: "src=1", bg: "#d97706" }, { x: 1005, y: 270, text: "ADD", bg: "#d97706" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "MEM", apbState: "IDLE",
+        latchTag: "q_PADDR<=0x100000D4, q_wdata<=5, transfer<=1",
+        wires: ["w_qrd1_to_alu","w_qimm_to_mx1","w_mx1_to_alu","w_alu_to_qpaddr","w_qrd2_to_qwdata","w_ctrl_alu_src","w_ctrl_alu_ctrl"],
+        blocks: ["blk-qrd1","blk-qrd2","blk-qimm","blk-mx1","blk-alu","blk-cu"],
+        latchBlocks: ["blk-qpaddr","blk-qwdata"],
+        badges: [{ x: 1120, y: 392, text: "0x100000D4", bg: "#d97706" }, { x: 1340, y: 102, text: "n_tr=1", bg: "#7c3aed" }]
+      },
+      4: {
+        cpuState: "MEM", nextCpu: "MEM", apbState: "IDLE",
+        latchTag: "APB: q_PADDR/q_PWDATA/q_PWRITE=1/ADDR_DEC=0x10, c_state<=SETUP",
+        wires: ["w_cpu_transfer","w_cpu_wreq","w_cpu_addr","w_cpu_wdata","w_cpu_mem_ctrl"],
+        blocks: ["blk-cu","blk-qpaddr","blk-qwdata","blk-apb-ctrl"],
+        latchBlocks: ["blk-apb-ff"],
+        badges: [
+          { x: 1350, y: 344, text: "tr=1", bg: "#7c3aed" },
+          { x: 1350, y: 374, text: "wreq=1", bg: "#dc2626" },
+          { x: 1602, y: 338, text: "IDLE→SETUP", bg: "#0284c7" }
+        ]
+      },
+      5: {
+        cpuState: "MEM", nextCpu: "MEM", apbState: "SETUP",
+        latchTag: "PSEL0=1, PENABLE=0, PWRITE=1, c_state<=ACCESS",
+        wires: ["w_cpu_wreq","w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_psel0","w_apb_pwrite","w_apb_paddr","w_apb_pwdata"],
+        blocks: ["blk-cu","blk-apb-ctrl","blk-apb-ff","blk-apb-dec","blk-apb-comp"],
+        latchBlocks: [],
+        badges: [
+          { x: 1812, y: 344, text: "PSEL0=1", bg: "#0284c7" },
+          { x: 1812, y: 374, text: "PEN=0", bg: "#64748b" },
+          { x: 1812, y: 404, text: "PWR=1", bg: "#dc2626" }
+        ]
+      },
+      6: {
+        cpuState: "MEM", nextCpu: "FETCH", apbState: "ACCESS",
+        latchTag: "RAM[0xD4]<=5, PC<=0x0038, c_cycle<=FETCH, c_state<=IDLE",
+        wires: ["w_cpu_wreq","w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_psel0","w_apb_penable","w_apb_pwrite","w_apb_paddr","w_apb_pwdata","w_ram_dwe","w_ram_daddr","w_ram_dwdata","w_ram_pready0","w_apb_pready_to_ctrl","w_apb_pready_to_cpu","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-cu","blk-apb-ctrl","blk-apb-ff","blk-apb-dec","blk-apb-comp","blk-apb-rdy","blk-add0","blk-mx3"],
+        latchBlocks: ["blk-ram","blk-pc"],
+        badges: [
+          { x: 1812, y: 374, text: "PEN=1", bg: "#0284c7" },
+          { x: 1940, y: 520, text: "dwe=1", bg: "#dc2626" },
+          { x: 1392, y: 200, text: "PREADY=1", bg: "#059669" },
+          { x: 532, y: 248, text: "pc_en=1", bg: "#059669" }
+        ]
+      },
+      7: { skipped: true, cpuState: "-", nextCpu: "-", apbState: "IDLE", wires: [], blocks: [], latchBlocks: [] }
+    },
+    waveCols: ["C1", "C2", "C3", "C4", "C5", "C6", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","MEM","MEM","MEM","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["0034","0034","0034","0034","0034","0034","0038"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","FCF42A23","FCF42A23","FCF42A23","FCF42A23","FCF42A23","FCF42A23"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,0,0,0,1] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,0,0,0,1,0] },
+      { grp: "CPU CTRL",  name: "alu_result", type: "bus", color: "#fbbf24", vals: ["--","--","100000D4","100000D4","100000D4","100000D4","--"] },
+      { grp: "CPU↔APB",   name: "transfer",   type: "bit", color: "#a855f7", vals: [0,0,0,1,0,0,0] },
+      { grp: "CPU↔APB",   name: "wreq",       type: "bit", color: "#ef4444", vals: [0,0,0,1,1,1,0] },
+      { grp: "CPU↔APB",   name: "q_PADDR",    type: "bus", color: "#93c5fd", vals: ["prev","prev","prev","100000D4","100000D4","100000D4","100000D4"] },
+      { grp: "CPU↔APB",   name: "q_wdata",    type: "bus", color: "#93c5fd", vals: ["prev","prev","prev","00000005","00000005","00000005","00000005"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#38bdf8", vals: ["IDLE","IDLE","IDLE","IDLE","SETUP","ACCESS","IDLE"] },
+      { grp: "APB BUS",   name: "ADDR_DEC",   type: "bus", color: "#a78bfa", vals: ["00","00","00","00","10(RAM)","10(RAM)","10(RAM)"] },
+      { grp: "APB BUS",   name: "PSELx[0]",   type: "bit", color: "#fb923c", vals: [0,0,0,0,1,1,0] },
+      { grp: "APB BUS",   name: "PENABLE",    type: "bit", color: "#f97316", vals: [0,0,0,0,0,1,0] },
+      { grp: "APB BUS",   name: "PWRITE",     type: "bit", color: "#f87171", vals: [0,0,0,0,1,1,0] },
+      { grp: "APB BUS",   name: "PADDR",      type: "bus", color: "#fdba74", vals: ["0","0","0","0","100000D4","100000D4","0"] },
+      { grp: "APB BUS",   name: "PWDATA",     type: "bus", color: "#fdba74", vals: ["0","0","0","0","00000005","00000005","0"] },
+      { grp: "APB RAM",   name: "dwe",        type: "bit", color: "#ef4444", vals: [0,0,0,0,0,1,0] },
+      { grp: "APB RAM",   name: "PREADY",     type: "bit", color: "#22c55e", vals: [0,0,0,0,0,1,0] },
+      { grp: "APB RAM",   name: "RAM[0xD4]",  type: "bus", color: "#f59e0b", vals: ["00000000","00000000","00000000","00000000","00000000","00000000","00000005"] },
+    ],
+    badgesAll: [
+      { x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" },
+      { x: 1350, y: 344, text: "tr:C4", bg: "#7c3aed" },
+      { x: 1812, y: 344, text: "PSEL0:C5..6", bg: "#0284c7" },
+      { x: 1940, y: 520, text: "dwe:C6", bg: "#dc2626" },
+      { x: 532, y: 248, text: "pc_en:C6", bg: "#059669" }
+    ]
+  },
+  {
+    id: "IL",
+    label: "IL-type (Load)",
+    cpi: 7,
+    cpiLabel: "7 Cycles (APB RD)",
+    color: "#0d9488",
+    opcode: "7'b000_0011 (LW)",
+    pc: "PC=0x00B4",
+    hex: "0x0007A703",
+    asm: "LW a4(x14), 0(a5)",
+    src: "func.c: arr[0] in bubble_sort",
+    rtl: "addr=0x100000D4 → APB(IDLE→SETUP→ACCESS) → q_PRDATA<=5 → x14<=5 | PC<=0x00B8",
+    bits: [
+      { name: "imm=0", range: "31:20", flex: 12, bg: "#0d9488" },
+      { name: "rs1=x15", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "010(LW)", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd=x14", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0000011", range: "6:0", flex: 7, bg: "#0f766e" },
+    ],
+    muxSel: { mx1: 1, mx2: 1, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x00B4", "0x0007A703"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=0x100000D4, q_imm<=0",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_wa","w_bus_to_imm","w_rd1_to_qrd1","w_imm_to_qimm","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_wb_src","w_cpu_mem_ctrl"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qrd1","blk-qimm"],
+        badges: [{ x: 860, y: 290, text: "src=1", bg: "#d97706" }, { x: 1165, y: 270, text: "wb=1", bg: "#0d9488" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "MEM", apbState: "IDLE",
+        latchTag: "q_PADDR<=0x100000D4, transfer<=1",
+        wires: ["w_qrd1_to_alu","w_qimm_to_mx1","w_mx1_to_alu","w_alu_to_qpaddr","w_ctrl_alu_src","w_ctrl_alu_ctrl"],
+        blocks: ["blk-qrd1","blk-qimm","blk-mx1","blk-alu","blk-cu"],
+        latchBlocks: ["blk-qpaddr"],
+        badges: [{ x: 1120, y: 392, text: "0x100000D4", bg: "#0d9488" }, { x: 1340, y: 102, text: "n_tr=1", bg: "#7c3aed" }]
+      },
+      4: {
+        cpuState: "MEM", nextCpu: "MEM", apbState: "IDLE",
+        latchTag: "APB: q_PADDR<=0x100000D4, q_PWRITE<=0, ADDR_DEC<=0x10, c_state<=SETUP",
+        wires: ["w_cpu_transfer","w_cpu_addr","w_cpu_mem_ctrl"],
+        blocks: ["blk-cu","blk-qpaddr","blk-apb-ctrl"],
+        latchBlocks: ["blk-apb-ff"],
+        badges: [
+          { x: 1350, y: 344, text: "tr=1", bg: "#7c3aed" },
+          { x: 1350, y: 374, text: "wreq=0", bg: "#64748b" },
+          { x: 1602, y: 338, text: "IDLE→SETUP", bg: "#0284c7" }
+        ]
+      },
+      5: {
+        cpuState: "MEM", nextCpu: "MEM", apbState: "SETUP",
+        latchTag: "PSEL0=1, PENABLE=0, PWRITE=0, c_state<=ACCESS",
+        wires: ["w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_psel0","w_apb_paddr"],
+        blocks: ["blk-cu","blk-apb-ctrl","blk-apb-ff","blk-apb-dec","blk-apb-comp"],
+        latchBlocks: [],
+        badges: [
+          { x: 1812, y: 344, text: "PSEL0=1", bg: "#0284c7" },
+          { x: 1812, y: 374, text: "PEN=0", bg: "#64748b" },
+          { x: 1812, y: 404, text: "PWR=0", bg: "#0d9488" }
+        ]
+      },
+      6: {
+        cpuState: "MEM", nextCpu: "WB", apbState: "ACCESS",
+        latchTag: "q_PRDATA<=0x00000005, c_cycle<=WB, c_state<=IDLE",
+        wires: ["w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_mux_sel","w_apb_done","w_apb_psel0","w_apb_penable","w_apb_paddr","w_ram_daddr","w_ram_prdata0","w_apb_prdata_to_cpu","w_ram_pready0","w_apb_pready_to_ctrl","w_apb_pready_to_cpu"],
+        blocks: ["blk-cu","blk-apb-ctrl","blk-apb-ff","blk-apb-dec","blk-apb-mux","blk-apb-rdy","blk-apb-comp","blk-ram"],
+        latchBlocks: ["blk-qprdata"],
+        badges: [
+          { x: 1812, y: 374, text: "PEN=1", bg: "#0284c7" },
+          { x: 1812, y: 760, text: "0x00000005", bg: "#7c3aed" },
+          { x: 1392, y: 200, text: "PREADY=1", bg: "#059669" },
+          { x: 1690, y: 630, text: "done=1", bg: "#059669" }
+        ]
+      },
+      7: {
+        cpuState: "WB", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "RF[x14]<=0x00000005, PC<=0x00B8, c_cycle<=FETCH",
+        wires: ["w_qprdata_to_wb1","w_wb_to_wd","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qprdata","blk-mx2","blk-add0","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-rf","blk-pc"],
+        badges: [
+          { x: 532, y: 248, text: "pc_en=1", bg: "#059669" },
+          { x: 595, y: 248, text: "we=1", bg: "#d97706" },
+          { x: 1165, y: 270, text: "wb=1", bg: "#0d9488" }
+        ]
+      }
+    },
+    waveCols: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","MEM","MEM","MEM","WB","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["00B4","00B4","00B4","00B4","00B4","00B4","00B4","00B8"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","0007A703","0007A703","0007A703","0007A703","0007A703","0007A703","0007A703"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,0,0,0,0,1] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,0,0,0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,0,0,0,0,1,0] },
+      { grp: "CPU↔APB",   name: "transfer",   type: "bit", color: "#a855f7", vals: [0,0,0,1,0,0,0,0] },
+      { grp: "CPU↔APB",   name: "wreq",       type: "bit", color: "#ef4444", vals: [0,0,0,0,0,0,0,0] },
+      { grp: "CPU↔APB",   name: "q_PADDR",    type: "bus", color: "#93c5fd", vals: ["prev","prev","prev","100000D4","100000D4","100000D4","100000D4","100000D4"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#38bdf8", vals: ["IDLE","IDLE","IDLE","IDLE","SETUP","ACCESS","IDLE","IDLE"] },
+      { grp: "APB BUS",   name: "ADDR_DEC",   type: "bus", color: "#a78bfa", vals: ["00","00","00","00","10(RAM)","10(RAM)","10(RAM)","10(RAM)"] },
+      { grp: "APB BUS",   name: "PSELx[0]",   type: "bit", color: "#fb923c", vals: [0,0,0,0,1,1,0,0] },
+      { grp: "APB BUS",   name: "PENABLE",    type: "bit", color: "#f97316", vals: [0,0,0,0,0,1,0,0] },
+      { grp: "APB BUS",   name: "PADDR",      type: "bus", color: "#fdba74", vals: ["0","0","0","0","100000D4","100000D4","0","0"] },
+      { grp: "APB RAM",   name: "PREADY",     type: "bit", color: "#22c55e", vals: [0,0,0,0,0,1,0,0] },
+      { grp: "APB RAM",   name: "done",       type: "bit", color: "#10b981", vals: [0,0,0,0,0,1,0,0] },
+      { grp: "APB RAM",   name: "PRDATA0",    type: "bus", color: "#c084fc", vals: ["0","0","0","0","0","00000005","0","0"] },
+      { grp: "APB RAM",   name: "PRDATA",     type: "bus", color: "#2dd4bf", vals: ["0","0","0","0","0","00000005","0","0"] },
+      { grp: "CPU WB",    name: "q_PRDATA",   type: "bus", color: "#2dd4bf", vals: ["0","0","0","0","0","0","00000005","0"] },
+      { grp: "CPU WB",    name: "RF[x14]",    type: "bus", color: "#fbbf24", vals: ["old","old","old","old","old","old","old","00000005"] },
+    ],
+    badgesAll: [
+      { x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" },
+      { x: 1350, y: 344, text: "tr:C4", bg: "#7c3aed" },
+      { x: 1812, y: 344, text: "PSEL0:C5..6", bg: "#0284c7" },
+      { x: 1812, y: 760, text: "RD:C6", bg: "#7c3aed" },
+      { x: 595, y: 248, text: "we:C7", bg: "#d97706" },
+      { x: 532, y: 248, text: "pc_en:C7", bg: "#059669" }
+    ]
+  },
+  {
+    id: "R",
+    label: "R-type",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#e53935",
+    opcode: "7'b011_0011 (ADD)",
+    pc: "PC=0x00B0",
+    hex: "0x00F707B3",
+    asm: "ADD a5(x15), a4(x14), a5(x15)",
+    src: "func.c: &arr[i] = arr + i*4",
+    rtl: "x15 <= 0x100000D4 + 0x00000004 = 0x100000D8  |  PC <= 0x00B4",
+    bits: [
+      { name: "0000000", range: "31:25", flex: 7, bg: "#b91c1c" },
+      { name: "rs2=x15", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1=x14", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "000", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd=x15", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0110011", range: "6:0", flex: 7, bg: "#dc2626" },
+    ],
+    muxSel: { mx1: 0, mx2: 0, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x00B0", "0x00F707B3"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=0x100000D4, q_RD2<=0x4",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f7","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_ra2","w_bus_to_wa","w_rd1_to_qrd1","w_rd2_to_qrd2","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_wb_src"],
+        blocks: ["blk-ir","blk-cu","blk-rf"],
+        latchBlocks: ["blk-qrd1","blk-qrd2"],
+        badges: [{ x: 860, y: 290, text: "src=0", bg: "#d97706" }, { x: 1005, y: 270, text: "ADD", bg: "#d97706" }, { x: 1165, y: 270, text: "wb=0", bg: "#d97706" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "RF[x15]<=0x100000D8, PC<=0x00B4",
+        wires: ["w_qrd1_to_alu","w_qrd2_to_mx1","w_mx1_to_alu","w_alu_to_wb0","w_wb_to_wd","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qrd1","blk-qrd2","blk-mx1","blk-alu","blk-mx2","blk-add0","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-rf","blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 595, y: 248, text: "we=1", bg: "#d97706" }, { x: 1120, y: 392, text: "0x100000D8", bg: "#e53935" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["00B0","00B0","00B0","00B4"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","00F707B3","00F707B3","00F707B3"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "alu_src",    type: "bit", color: "#fbbf24", vals: [0,0,0,0] },
+      { grp: "DATAPATH",  name: "q_RD1",      type: "bus", color: "#93c5fd", vals: ["prev","prev","100000D4","100000D4"] },
+      { grp: "DATAPATH",  name: "q_RD2",      type: "bus", color: "#93c5fd", vals: ["prev","prev","00000004","00000004"] },
+      { grp: "DATAPATH",  name: "alu_result", type: "bus", color: "#f87171", vals: ["--","--","100000D8","--"] },
+      { grp: "DATAPATH",  name: "WD",         type: "bus", color: "#fbbf24", vals: ["--","--","100000D8","--"] },
+      { grp: "DATAPATH",  name: "RF[x15]",    type: "bus", color: "#f87171", vals: ["00000004","00000004","00000004","100000D8"] },
+      { grp: "APB BUS",   name: "transfer",   type: "bit", color: "#a855f7", vals: [0,0,0,0] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+      { grp: "APB BUS",   name: "PSELx[0]",   type: "bit", color: "#fb923c", vals: [0,0,0,0] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 595, y: 248, text: "we:C3", bg: "#d97706" }, { x: 532, y: 248, text: "pc_en:C3", bg: "#059669" }]
+  },
+  {
+    id: "I",
+    label: "I-type (ALU)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#2563eb",
+    opcode: "7'b001_0011 (ADDI)",
+    pc: "PC=0x0004",
+    hex: "0x10010113",
+    asm: "ADDI sp(x2), sp(x2), 256",
+    src: "rom boot: sp = 0x1000_0100",
+    rtl: "x2 <= 0x10000000 + 0x00000100 = 0x10000100  |  PC <= 0x0008",
+    bits: [
+      { name: "imm=256 (0x100)", range: "31:20", flex: 12, bg: "#2563eb" },
+      { name: "rs1=x2", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "000", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd=x2", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0010011", range: "6:0", flex: 7, bg: "#1d4ed8" },
+    ],
+    muxSel: { mx1: 1, mx2: 0, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x0004", "0x10010113"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=0x10000000, q_imm<=0x100",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f7","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_wa","w_bus_to_imm","w_rd1_to_qrd1","w_imm_to_qimm","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_wb_src"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qrd1","blk-qimm"],
+        badges: [{ x: 860, y: 290, text: "src=1", bg: "#d97706" }, { x: 1165, y: 270, text: "wb=0", bg: "#d97706" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "RF[x2]<=0x10000100, PC<=0x0008",
+        wires: ["w_qrd1_to_alu","w_qimm_to_mx1","w_mx1_to_alu","w_alu_to_wb0","w_wb_to_wd","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qrd1","blk-qimm","blk-mx1","blk-alu","blk-mx2","blk-add0","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-rf","blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 595, y: 248, text: "we=1", bg: "#d97706" }, { x: 1120, y: 392, text: "0x10000100", bg: "#2563eb" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["0004","0004","0004","0008"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["10000137","10010113","10010113","10010113"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "alu_src",    type: "bit", color: "#fbbf24", vals: [0,1,1,0] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_RD1",      type: "bus", color: "#93c5fd", vals: ["prev","prev","10000000","10000000"] },
+      { grp: "DATAPATH",  name: "q_imm",      type: "bus", color: "#60a5fa", vals: ["prev","prev","00000100","00000100"] },
+      { grp: "DATAPATH",  name: "alu_result", type: "bus", color: "#3b82f6", vals: ["--","--","10000100","--"] },
+      { grp: "DATAPATH",  name: "RF[x2/sp]",  type: "bus", color: "#60a5fa", vals: ["10000000","10000000","10000000","10000100"] },
+      { grp: "APB BUS",   name: "transfer",   type: "bit", color: "#a855f7", vals: [0,0,0,0] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 860, y: 290, text: "src=1", bg: "#d97706" }, { x: 595, y: 248, text: "we:C3", bg: "#d97706" }, { x: 532, y: 248, text: "pc_en:C3", bg: "#059669" }]
+  },
+  {
+    id: "B_T",
+    label: "B-type (Taken)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#dc2626",
+    opcode: "7'b110_0011 (BGE)",
+    pc: "PC=0x00D0",
+    hex: "0x02F75A63",
+    asm: "BGE a4(x14), a5(x15), +52",
+    src: "func.c: arr[0]=5 >= arr[1]=3 (skip swap)",
+    rtl: "5 >= 3 (b_taken=1, pc_src=1) → PC <= 0x00D0 + 0x34 = 0x0104",
+    bits: [
+      { name: "imm[12,10:5]", range: "31:25", flex: 7, bg: "#dc2626" },
+      { name: "rs2=x15", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1=x14", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "101(BGE)", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "imm[4:1,11]", range: "11:7", flex: 5, bg: "#b91c1c" },
+      { name: "1100011", range: "6:0", flex: 7, bg: "#991b1b" },
+    ],
+    muxSel: { mx1: 0, mx4: 0, mx3: 1 },
+    stages: {
+      1: makeFetchStage("0x00D0", "0x02F75A63"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=5, q_RD2<=3, q_imm<=+52 (0x34)",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_ra2","w_bus_to_imm","w_rd1_to_qrd1","w_rd2_to_qrd2","w_imm_to_qimm","w_ctrl_branch_top","w_ctrl_alu_src","w_ctrl_alu_ctrl"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qrd1","blk-qrd2","blk-qimm"],
+        badges: [{ x: 695, y: 248, text: "br=1", bg: "#dc2626" }, { x: 860, y: 290, text: "src=0", bg: "#d97706" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "b_taken=1 → PC <= 0x0104",
+        wires: ["w_qrd1_to_alu","w_qrd2_to_mx1","w_mx1_to_alu","w_qimm_to_add1","w_pc_to_add1","w_btaken_to_and","w_ctrl_branch_bot","w_and_to_or","w_or_to_mx3","w_add1_to_mx4","w_mx4_to_mx3","w_mx3_to_pc","w_ctrl_branch_top","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qrd1","blk-qrd2","blk-qimm","blk-mx1","blk-alu","blk-cmp","blk-add1","blk-and","blk-or","blk-mx4","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 1075, y: 540, text: "b_taken=1", bg: "#dc2626" }, { x: 905, y: 1020, text: "sel=1", bg: "#059669" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["00D0","00D0","00D0","0104"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","02F75A63","02F75A63","02F75A63"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "branch",     type: "bit", color: "#ef4444", vals: [0,1,1,0] },
+      { grp: "CPU CTRL",  name: "b_taken",    type: "bit", color: "#ef4444", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_src",     type: "bit", color: "#f97316", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_RD1 (a4)", type: "bus", color: "#93c5fd", vals: ["prev","prev","00000005","00000005"] },
+      { grp: "DATAPATH",  name: "q_RD2 (a5)", type: "bus", color: "#93c5fd", vals: ["prev","prev","00000003","00000003"] },
+      { grp: "DATAPATH",  name: "pc_mux_1",   type: "bus", color: "#34d399", vals: ["--","--","00000104","--"] },
+      { grp: "DATAPATH",  name: "pc_branch",  type: "bus", color: "#10b981", vals: ["00D4","00D4","00000104","0108"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 1075, y: 540, text: "b_taken=1", bg: "#dc2626" }, { x: 532, y: 248, text: "pc_en:C3", bg: "#059669" }]
+  },
+  {
+    id: "B_NT",
+    label: "B-type (Not-Taken)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#64748b",
+    opcode: "7'b110_0011 (BGE)",
+    pc: "PC=0x00D0",
+    hex: "0x02F75A63",
+    asm: "BGE a4(x14), a5(x15), +52",
+    src: "func.c: arr[2]=1 < arr[3]=2 (enter swap)",
+    rtl: "1 < 2 (b_taken=0, pc_src=0) → PC <= 0x00D0 + 4 = 0x00D4",
+    bits: [
+      { name: "imm[12,10:5]", range: "31:25", flex: 7, bg: "#64748b" },
+      { name: "rs2=x15", range: "24:20", flex: 5, bg: "#2563eb" },
+      { name: "rs1=x14", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "101(BGE)", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "imm[4:1,11]", range: "11:7", flex: 5, bg: "#475569" },
+      { name: "1100011", range: "6:0", flex: 7, bg: "#334155" },
+    ],
+    muxSel: { mx1: 0, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x00D0", "0x02F75A63"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=1, q_RD2<=2",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_ra2","w_rd1_to_qrd1","w_rd2_to_qrd2","w_ctrl_branch_top","w_ctrl_alu_src","w_ctrl_alu_ctrl"],
+        blocks: ["blk-ir","blk-cu","blk-rf"],
+        latchBlocks: ["blk-qrd1","blk-qrd2"],
+        badges: [{ x: 695, y: 248, text: "br=1", bg: "#dc2626" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "b_taken=0 → PC <= 0x00D4",
+        wires: ["w_qrd1_to_alu","w_qrd2_to_mx1","w_mx1_to_alu","w_btaken_to_and","w_ctrl_branch_bot","w_and_to_or","w_or_to_mx3","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_branch_top","w_ctrl_alu_src","w_ctrl_alu_ctrl","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qrd1","blk-qrd2","blk-mx1","blk-alu","blk-cmp","blk-and","blk-or","blk-add0","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 1075, y: 540, text: "b_taken=0", bg: "#475569" }, { x: 905, y: 1020, text: "sel=0", bg: "#059669" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["00D0","00D0","00D0","00D4"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","02F75A63","02F75A63","02F75A63"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "branch",     type: "bit", color: "#ef4444", vals: [0,1,1,0] },
+      { grp: "CPU CTRL",  name: "b_taken",    type: "bit", color: "#64748b", vals: [0,0,0,0] },
+      { grp: "CPU CTRL",  name: "pc_src",     type: "bit", color: "#64748b", vals: [0,0,0,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_RD1 (a4)", type: "bus", color: "#93c5fd", vals: ["prev","prev","00000001","00000001"] },
+      { grp: "DATAPATH",  name: "q_RD2 (a5)", type: "bus", color: "#93c5fd", vals: ["prev","prev","00000002","00000002"] },
+      { grp: "DATAPATH",  name: "pc_branch",  type: "bus", color: "#10b981", vals: ["00D4","00D4","000000D4","00D8"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 1075, y: 540, text: "b_taken=0", bg: "#475569" }, { x: 532, y: 248, text: "pc_en:C3", bg: "#059669" }]
+  },
+  {
+    id: "LUI",
+    label: "U-type (LUI)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#ea580c",
+    opcode: "7'b011_0111 (LUI)",
+    pc: "PC=0x006C",
+    hex: "0x123457B7",
+    asm: "LUI a5(x15), 0x12345",
+    src: "func.c: lui = 0x12345678;",
+    rtl: "x15 <= 0x1234_5000 (wb_src=2)  |  PC <= 0x0070",
+    bits: [
+      { name: "imm[31:12]=0x12345", range: "31:12", flex: 20, bg: "#ea580c" },
+      { name: "rd=x15", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0110111", range: "6:0", flex: 7, bg: "#c2410c" },
+    ],
+    muxSel: { mx2: 2, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x006C", "0x123457B7"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_imm_extend <= 0x12345000",
+        wires: ["w_ir_to_bus","w_bus_to_cu_op","w_bus_to_wa","w_bus_to_imm","w_imm_to_qimm","w_ctrl_wb_src"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qimm"],
+        badges: [{ x: 1165, y: 270, text: "wb=2", bg: "#ea580c" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "RF[x15]<=0x12345000, PC<=0x0070",
+        wires: ["w_qimm_to_wb2","w_wb_to_wd","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qimm","blk-mx2","blk-add0","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-rf","blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 595, y: 248, text: "we=1", bg: "#d97706" }, { x: 1165, y: 270, text: "wb=2", bg: "#ea580c" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["006C","006C","006C","0070"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","123457B7","123457B7","123457B7"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "wb_src",     type: "bus", color: "#fb923c", vals: ["0","2(LUI)","2(LUI)","0"] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_imm",      type: "bus", color: "#fb923c", vals: ["prev","prev","12345000","12345000"] },
+      { grp: "DATAPATH",  name: "WD",         type: "bus", color: "#fb923c", vals: ["--","--","12345000","--"] },
+      { grp: "DATAPATH",  name: "RF[x15]",    type: "bus", color: "#f97316", vals: ["00000000","00000000","00000000","12345000"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 1165, y: 270, text: "wb=2", bg: "#ea580c" }, { x: 595, y: 248, text: "we:C3", bg: "#d97706" }]
+  },
+  {
+    id: "AUIPC",
+    label: "U-type (AUIPC)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#db2777",
+    opcode: "7'b001_0111 (AUIPC)",
+    pc: "PC=0x0100",
+    hex: "0x00001717",
+    asm: "AUIPC a4(x14), 0x00001",
+    src: "RTL ISA (LA_type)",
+    rtl: "x14 <= 0x0100 + 0x1000 = 0x1100 (wb_src=3)  |  PC <= 0x0104",
+    bits: [
+      { name: "imm[31:12]=0x00001", range: "31:12", flex: 20, bg: "#db2777" },
+      { name: "rd=x14", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "0010111", range: "6:0", flex: 7, bg: "#be185d" },
+    ],
+    muxSel: { mx2: 3, mx3: 0 },
+    stages: {
+      1: makeFetchStage("0x0100", "0x00001717"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_imm_extend <= 0x00001000",
+        wires: ["w_ir_to_bus","w_bus_to_cu_op","w_bus_to_wa","w_bus_to_imm","w_imm_to_qimm","w_ctrl_wb_src"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qimm"],
+        badges: [{ x: 1165, y: 270, text: "wb=3", bg: "#db2777" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "RF[x14]<=0x00001100, PC<=0x0104",
+        wires: ["w_qimm_to_add1","w_pc_to_add1","w_add1_to_wb3","w_wb_to_wd","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qimm","blk-add1","blk-mx2","blk-add0","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-rf","blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 595, y: 248, text: "we=1", bg: "#d97706" }, { x: 1165, y: 270, text: "wb=3", bg: "#db2777" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["0100","0100","0100","0104"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","00001717","00001717","00001717"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "wb_src",     type: "bus", color: "#f472b6", vals: ["0","3(AUIPC)","3(AUIPC)","0"] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_imm",      type: "bus", color: "#f472b6", vals: ["prev","prev","00001000","00001000"] },
+      { grp: "DATAPATH",  name: "pc_mux_1",   type: "bus", color: "#ec4899", vals: ["--","--","00001100","--"] },
+      { grp: "DATAPATH",  name: "RF[x14]",    type: "bus", color: "#ec4899", vals: ["old","old","old","00001100"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 1165, y: 270, text: "wb=3", bg: "#db2777" }, { x: 595, y: 248, text: "we:C3", bg: "#d97706" }]
+  },
+  {
+    id: "JAL",
+    label: "J-type (JAL)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#7c3aed",
+    opcode: "7'b110_1111 (JAL)",
+    pc: "PC=0x0068",
+    hex: "0x014000EF",
+    asm: "JAL ra(x1), +20",
+    src: "func.c: bubble_sort(data, 5);",
+    rtl: "ra(x1) <= 0x006C (PC+4)  |  PC <= 0x0068 + 0x14 = 0x007C",
+    bits: [
+      { name: "imm[20,10:1,11,19:12]=+20", range: "31:12", flex: 20, bg: "#7c3aed" },
+      { name: "rd=x1(ra)", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "1101111", range: "6:0", flex: 7, bg: "#5b21b6" },
+    ],
+    muxSel: { mx2: 4, mx4: 0, mx3: 1 },
+    stages: {
+      1: makeFetchStage("0x0068", "0x014000EF"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_imm_extend <= +20 (0x14)",
+        wires: ["w_ir_to_bus","w_bus_to_cu_op","w_bus_to_wa","w_bus_to_imm","w_imm_to_qimm","w_ctrl_jal_top","w_ctrl_wb_src"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qimm"],
+        badges: [{ x: 925, y: 248, text: "jal=1", bg: "#2563eb" }, { x: 1165, y: 270, text: "wb=4", bg: "#7c3aed" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "RF[x1]<=0x006C, PC<=0x007C",
+        wires: ["w_qimm_to_add1","w_pc_to_add1","w_pc_to_add0","w_const4_to_add0","w_add0_to_wb4","w_wb_to_wd","w_ctrl_jal_bot","w_or_to_mx3","w_add1_to_mx4","w_mx4_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_jal_top","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qimm","blk-add1","blk-add0","blk-mx2","blk-or","blk-mx4","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-rf","blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 595, y: 248, text: "we=1", bg: "#d97706" }, { x: 905, y: 1020, text: "sel=1", bg: "#059669" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["0068","0068","0068","007C"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","014000EF","014000EF","014000EF"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "jal_src",    type: "bit", color: "#3b82f6", vals: [0,1,1,0] },
+      { grp: "CPU CTRL",  name: "write_en",   type: "bit", color: "#f59e0b", vals: [0,0,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_imm",      type: "bus", color: "#a78bfa", vals: ["prev","prev","00000014","00000014"] },
+      { grp: "DATAPATH",  name: "pc_mux_0",   type: "bus", color: "#c084fc", vals: ["006C","006C","006C","0080"] },
+      { grp: "DATAPATH",  name: "pc_branch",  type: "bus", color: "#10b981", vals: ["006C","006C","0000007C","0080"] },
+      { grp: "DATAPATH",  name: "RF[x1/ra]",  type: "bus", color: "#a78bfa", vals: ["old","old","old","0000006C"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 925, y: 248, text: "jal=1", bg: "#2563eb" }, { x: 532, y: 248, text: "pc_en:C3", bg: "#059669" }]
+  },
+  {
+    id: "JALR",
+    label: "J-type (JALR)",
+    cpi: 3,
+    cpiLabel: "3 Cycles",
+    color: "#4f46e5",
+    opcode: "7'b110_0111 (RET)",
+    pc: "PC=0x0158",
+    hex: "0x00008067",
+    asm: "JALR x0, 0(ra)",
+    src: "func.c: return 0; (bubble_sort ret)",
+    rtl: "PC <= (ra + 0) & ~1 = 0x006C  |  rd=x0 (ignored)",
+    bits: [
+      { name: "imm=0", range: "31:20", flex: 12, bg: "#4f46e5" },
+      { name: "rs1=x1(ra)", range: "19:15", flex: 5, bg: "#0284c7" },
+      { name: "000", range: "14:12", flex: 3, bg: "#7c3aed" },
+      { name: "rd=x0", range: "11:7", flex: 5, bg: "#059669" },
+      { name: "1100111", range: "6:0", flex: 7, bg: "#3730a3" },
+    ],
+    muxSel: { mx1: 1, mx2: 4, mx4: 1, mx3: 1 },
+    stages: {
+      1: makeFetchStage("0x0158", "0x00008067"),
+      2: {
+        cpuState: "DECODE", nextCpu: "EXCUTE", apbState: "IDLE",
+        latchTag: "q_RD1<=0x006C (ra), q_imm<=0",
+        wires: ["w_ir_to_bus","w_bus_to_cu_f3","w_bus_to_cu_op","w_bus_to_ra1","w_bus_to_wa","w_bus_to_imm","w_rd1_to_qrd1","w_imm_to_qimm","w_ctrl_alu_src","w_ctrl_jal_top","w_ctrl_alu_ctrl","w_ctrl_jalr_top","w_ctrl_wb_src"],
+        blocks: ["blk-ir","blk-cu","blk-rf","blk-imm"],
+        latchBlocks: ["blk-qrd1","blk-qimm"],
+        badges: [{ x: 860, y: 290, text: "src=1", bg: "#d97706" }, { x: 925, y: 248, text: "jal=1", bg: "#2563eb" }, { x: 1085, y: 248, text: "jalr=1", bg: "#ea580c" }]
+      },
+      3: {
+        cpuState: "EXCUTE", nextCpu: "FETCH", apbState: "IDLE",
+        latchTag: "PC <= (0x006C + 0) & ~1 = 0x006C",
+        wires: ["w_qrd1_to_alu","w_qimm_to_mx1","w_mx1_to_alu","w_alu_to_jalr_tag","w_pc_to_add0","w_const4_to_add0","w_add0_to_wb4","w_wb_to_wd","w_ctrl_jalr_bot","w_ctrl_jal_bot","w_or_to_mx3","w_jalr_target_to_mx4","w_mx4_to_mx3","w_mx3_to_pc","w_ctrl_we","w_ctrl_alu_src","w_ctrl_jal_top","w_ctrl_alu_ctrl","w_ctrl_jalr_top","w_ctrl_wb_src","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        blocks: ["blk-qrd1","blk-qimm","blk-mx1","blk-alu","blk-add0","blk-mx2","blk-or","blk-mx4","blk-mx3","blk-cu"],
+        latchBlocks: ["blk-pc"],
+        badges: [{ x: 532, y: 248, text: "pc_en=1", bg: "#059669" }, { x: 1085, y: 248, text: "jalr=1", bg: "#ea580c" }, { x: 905, y: 1020, text: "sel=1", bg: "#059669" }]
+      },
+      4: { skipped: true }, 5: { skipped: true }, 6: { skipped: true }, 7: { skipped: true }
+    },
+    waveCols: ["C1", "C2", "C3", "NEXT"],
+    wave: [
+      { grp: "CLK & FSM", name: "PCLK",       type: "clk", color: "#38bdf8" },
+      { grp: "CLK & FSM", name: "c_cycle",    type: "bus", color: "#60a5fa", vals: ["FETCH","DECODE","EXCUTE","FETCH"] },
+      { grp: "CLK & FSM", name: "pc[31:0]",   type: "bus", color: "#34d399", vals: ["0158","0158","0158","006C"] },
+      { grp: "CLK & FSM", name: "q_instr",    type: "bus", color: "#94a3b8", vals: ["prev","00008067","00008067","00008067"] },
+      { grp: "CPU CTRL",  name: "ir_en",      type: "bit", color: "#06b6d4", vals: [1,0,0,1] },
+      { grp: "CPU CTRL",  name: "jal_src",    type: "bit", color: "#3b82f6", vals: [0,1,1,0] },
+      { grp: "CPU CTRL",  name: "jalr_src",   type: "bit", color: "#f97316", vals: [0,1,1,0] },
+      { grp: "CPU CTRL",  name: "pc_en",      type: "bit", color: "#10b981", vals: [0,0,1,0] },
+      { grp: "DATAPATH",  name: "q_RD1 (ra)", type: "bus", color: "#93c5fd", vals: ["prev","prev","0000006C","0000006C"] },
+      { grp: "DATAPATH",  name: "alu_result", type: "bus", color: "#818cf8", vals: ["--","--","0000006C","--"] },
+      { grp: "DATAPATH",  name: "jalr_mux",   type: "bus", color: "#818cf8", vals: ["--","--","0000006C","--"] },
+      { grp: "DATAPATH",  name: "pc_branch",  type: "bus", color: "#10b981", vals: ["015C","015C","0000006C","0070"] },
+      { grp: "APB BUS",   name: "c_state",    type: "bus", color: "#64748b", vals: ["IDLE","IDLE","IDLE","IDLE"] },
+    ],
+    badgesAll: [{ x: 350, y: 68, text: "ir_en:C1", bg: "#0891b2" }, { x: 1085, y: 248, text: "jalr=1", bg: "#ea580c" }, { x: 532, y: 248, text: "pc_en:C3", bg: "#059669" }]
+  }
+];
+
+// Key func.c ROM entries for Modal table
+const FUNC_ROM_ENTRIES = [
+  { pc: "0x0000", hex: "10000137", asm: "LUI   sp, 0x10000",      src: "boot: sp = 0x1000_0000",       type: "LUI",  cpi: "3cy" },
+  { pc: "0x0004", hex: "10010113", asm: "ADDI  sp, sp, 256",      src: "boot: sp = 0x1000_0100",       type: "I",    cpi: "3cy" },
+  { pc: "0x0008", hex: "fd010113", asm: "ADDI  sp, sp, -48",      src: "main: stack frame alloc",      type: "I",    cpi: "3cy" },
+  { pc: "0x0034", hex: "fcf42a23", asm: "SW    a5, -44(s0)",      src: "main: data[0] = 5 (0x100000D4)", type: "S",  cpi: "6cy" },
+  { pc: "0x0068", hex: "014000ef", asm: "JAL   ra, +20",          src: "main: bubble_sort(data, 5)",   type: "JAL",  cpi: "3cy" },
+  { pc: "0x006C", hex: "123457b7", asm: "LUI   a5, 0x12345",      src: "main: lui = 0x12345678",       type: "LUI",  cpi: "3cy" },
+  { pc: "0x0074", hex: "fef42623", asm: "SW    a5, -20(s0)",      src: "main: M[0x100000EC] <= 12345678", type: "S", cpi: "6cy" },
+  { pc: "0x0078", hex: "0000006f", asm: "JAL   x0, 0",            src: "main: while(1);",              type: "JAL",  cpi: "3cy" },
+  { pc: "0x00B0", hex: "00f707b3", asm: "ADD   a5, a4, a5",       src: "bubble_sort: &arr[i]",         type: "R",    cpi: "3cy" },
+  { pc: "0x00B4", hex: "0007a703", asm: "LW    a4, 0(a5)",        src: "bubble_sort: load arr[i]",     type: "IL",   cpi: "7cy" },
+  { pc: "0x00D0", hex: "02f75a63", asm: "BGE   a4, a5, +52",      src: "bubble_sort: arr[i] >= arr[i+1]", type: "B_T", cpi: "3cy" },
+  { pc: "0x0100", hex: "05c000ef", asm: "JAL   ra, +92",          src: "bubble_sort: call swap()",     type: "JAL",  cpi: "3cy" },
+  { pc: "0x0158", hex: "00008067", asm: "JALR  x0, 0(ra)",        src: "bubble_sort: return 0;",       type: "JALR", cpi: "3cy" },
+  { pc: "0x01AC", hex: "00008067", asm: "JALR  x0, 0(ra)",        src: "swap: return;",                type: "JALR", cpi: "3cy" },
+];
+
+// ============================================================================
+// 3. Build SVG Wires & Interactive Engine
+// ============================================================================
+const SVG_NS = "http://www.w3.org/2000/svg";
+const layerWires = document.getElementById("layer-wires");
+const layerOverlays = document.getElementById("layer-overlays");
+const layerPulses = document.getElementById("layer-pulses");
+const layerBadges = document.getElementById("layer-badges");
+
+const wireEls = {};
+const overlayEls = {};
+
+Object.entries(WIRES).forEach(([id, cfg]) => {
+  const p = document.createElementNS(SVG_NS, "path");
+  p.setAttribute("id", id);
+  p.setAttribute("d", cfg.d);
+  p.setAttribute("class", "wire-base");
+  if (cfg.arrow) p.setAttribute("marker-end", "url(#arr-default)");
+  layerWires.appendChild(p);
+  wireEls[id] = p;
+
+  const ov = document.createElementNS(SVG_NS, "path");
+  ov.setAttribute("d", cfg.d);
+  ov.setAttribute("class", "wire-flow-overlay");
+  layerOverlays.appendChild(ov);
+  overlayEls[id] = ov;
+});
+
+// Shared wire junction dots
+const JUNCTIONS = [
+  [310, 440], [310, 330], [310, 375], [310, 420], [310, 160], [310, 125],
+  [796, 445], [786, 585], [668, 962],
+  [1100, 420], [1202, 420],
+  [575, 1121], [625, 1121], [780, 1065], [855, 1175],
+  [1392, 512], [1806, 356]
+];
+JUNCTIONS.forEach(([cx, cy]) => {
+  const c = document.createElementNS(SVG_NS, "circle");
+  c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", "2.6");
+  c.setAttribute("fill", "#334155");
+  layerWires.appendChild(c);
+});
+
+// App State (Start on S-type APB Store so APB + Waveform immediately shine!)
+let currentType = TYPES[1]; // S-type (6cy)
+let currentStage = 1;       // 0 = all, 1..cpi = cycle
+let waveFilter = "all";     // all | cpu | apb
+let isPlaying = true;
+let isTouring = false;
+let animTimer = null;
+let speed = 1.0;
+
+// Build Type Buttons
+const typeBar = document.getElementById("type-bar");
+TYPES.forEach(tp => {
+  const btn = document.createElement("button");
+  btn.className = "type-btn";
+  btn.dataset.id = tp.id;
+  btn.innerHTML = `<span class="dot" style="background:${tp.color}"></span>${tp.label}<span class="cpi-tag">${tp.id === "ALL" ? "3/6/7cy" : tp.cpi + "cy"}</span>`;
+  btn.addEventListener("click", () => { stopTour(); selectType(tp.id, true); });
+  typeBar.appendChild(btn);
+});
+
+// Stage Pill Listeners
+document.querySelectorAll(".stage-pill").forEach(pill => {
+  pill.addEventListener("click", () => {
+    const st = Number(pill.dataset.stage);
+    if (st > 0 && currentType.id !== "ALL" && st > currentType.cpi) return;
+    pauseAnim();
+    currentStage = st;
+    renderState();
+  });
+});
+
+// Waveform Group Filters
+document.querySelectorAll(".wf-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    waveFilter = b.dataset.filter;
+    document.querySelectorAll(".wf-btn").forEach(x => x.classList.toggle("active", x === b));
+    renderWaveform();
+  });
+});
+
+// Header Controls
+const btnPlay = document.getElementById("btn-play");
+const btnPrev = document.getElementById("btn-prev");
+const btnNext = document.getElementById("btn-next");
+const btnAllStages = document.getElementById("btn-all-stages");
+const btnTour = document.getElementById("btn-tour");
+const btnWideWave = document.getElementById("btn-wide-wave");
+const speedSelect = document.getElementById("speed-select");
+
+btnPlay.addEventListener("click", () => { if (isPlaying) pauseAnim(); else startAnim(); });
+btnPrev.addEventListener("click", () => {
+  pauseAnim();
+  const maxC = currentType.cpi;
+  currentStage = (currentStage <= 1) ? maxC : currentStage - 1;
+  renderState();
+});
+btnNext.addEventListener("click", () => {
+  pauseAnim();
+  const maxC = currentType.cpi;
+  currentStage = (currentStage === 0 || currentStage >= maxC) ? 1 : currentStage + 1;
+  renderState();
+});
+btnAllStages.addEventListener("click", () => { pauseAnim(); currentStage = 0; renderState(); });
+btnTour.addEventListener("click", () => {
+  if (isTouring) { stopTour(); }
+  else {
+    isTouring = true;
+    btnTour.classList.add("active");
+    btnTour.textContent = "⏹ Stop Tour";
+    if (currentType.id === "ALL") selectType("S", false);
+    currentStage = 1;
+    startAnim();
+  }
+});
+btnWideWave.addEventListener("click", () => {
+  document.body.classList.toggle("wide-wave");
+  btnWideWave.classList.toggle("active", document.body.classList.contains("wide-wave"));
+  renderWaveform();
+});
+speedSelect.addEventListener("change", () => {
+  speed = parseFloat(speedSelect.value);
+  document.documentElement.style.setProperty("--anim-dur", `${(1.0 / speed).toFixed(2)}s`);
+  if (isPlaying) { clearInterval(animTimer); scheduleTick(); }
+});
+
+function stopTour() {
+  isTouring = false;
+  btnTour.classList.remove("active");
+  btnTour.textContent = "↻ Auto Tour";
+}
+function pauseAnim() {
+  isPlaying = false;
+  clearInterval(animTimer);
+  btnPlay.textContent = "▶ Play";
+  btnPlay.classList.remove("active");
+  btnPlay.classList.add("primary");
+}
+function startAnim() {
+  if (currentType.id === "ALL") selectType("S", false);
+  isPlaying = true;
+  btnPlay.textContent = "⏸ Pause";
+  btnPlay.classList.remove("primary");
+  btnPlay.classList.add("active");
+  if (currentStage === 0 || currentStage > currentType.cpi) currentStage = 1;
+  renderState();
+  clearInterval(animTimer);
+  scheduleTick();
+}
+function scheduleTick() {
+  const intervalMs = Math.round(1750 / speed);
+  animTimer = setInterval(() => {
+    const maxC = currentType.cpi;
+    if (currentStage < maxC) {
+      currentStage++;
+    } else if (isTouring) {
+      const idx = TYPES.findIndex(t => t.id === currentType.id);
+      const nextIdx = (idx + 1 >= TYPES.length) ? 1 : idx + 1;
+      currentType = TYPES[nextIdx];
+      currentStage = 1;
+    } else {
+      currentStage = 1;
+    }
+    renderState();
+  }, intervalMs);
+}
+function selectType(typeId, autoStartStage = false) {
+  currentType = TYPES.find(t => t.id === typeId) || TYPES[0];
+  if (typeId === "ALL") { pauseAnim(); currentStage = 0; }
+  else if (autoStartStage) {
+    currentStage = isPlaying ? 1 : 1;
+    if (isPlaying) { clearInterval(animTimer); scheduleTick(); }
+  } else if (currentStage > currentType.cpi) {
+    currentStage = 1;
+  }
+  renderState();
+}
+
+function getCtrlMarker(color) {
+  if (color === "#ef4444") return "url(#arr-ctrl-red)";
+  if (color === "#2563eb" || color === "#0284c7") return "url(#arr-ctrl-blue)";
+  if (color === "#ea580c") return "url(#arr-ctrl-orange)";
+  if (color === "#0891b2") return "url(#arr-ctrl-cyan)";
+  if (color === "#059669") return "url(#arr-ctrl-emerald)";
+  if (color === "#7c3aed") return "url(#arr-ctrl-purple)";
+  return "url(#arr-ctrl-amber)";
+}
+
+// ============================================================================
+// 4. Verdi / nWave-Style Timing Waveform Renderer (Interactive SVG)
+// ============================================================================
+function renderWaveformToSvg(svgEl, waveCols, waveSignals, activeColIdx, interactive, filterMode) {
+  const filtered = waveSignals.filter(s => {
+    if (filterMode === "cpu") return !s.grp.includes("APB");
+    if (filterMode === "apb") return s.grp === "CLK & FSM" || s.grp.includes("APB") || s.grp === "CPU WB";
+    return true;
+  });
+
+  const nCols = waveCols.length;
+  const labelW = 104;
+  const valW = 74;
+  const waveX0 = labelW + valW;
+  const colW = Math.max(54, Math.min(76, Math.floor((Math.max(480, svgEl.clientWidth || 560) - waveX0 - 10) / nCols)));
+  const totalW = waveX0 + nCols * colW + 8;
+
+  const headerH = 26;
+  const grpH = 18;
+  const rowH = 24;
+
+  // Build rows with group dividers
+  const rows = [];
+  let lastGrp = null;
+  filtered.forEach(sig => {
+    if (sig.grp !== lastGrp) {
+      rows.push({ kind: "grp", label: sig.grp });
+      lastGrp = sig.grp;
+    }
+    rows.push({ kind: "sig", sig });
+  });
+
+  const totalH = headerH + rows.reduce((acc, r) => acc + (r.kind === "grp" ? grpH : rowH), 0) + 8;
+  svgEl.setAttribute("viewBox", `0 0 ${totalW} ${totalH}`);
+  svgEl.style.height = `${totalH}px`;
+
+  let out = [];
+  // Background
+  out.push(`<rect x="0" y="0" width="${totalW}" height="${totalH}" fill="#070b14" />`);
+  out.push(`<rect x="0" y="0" width="${waveX0}" height="${totalH}" fill="#0c1322" />`);
+  out.push(`<line x1="${labelW}" y1="0" x2="${labelW}" y2="${totalH}" stroke="#1e293b" stroke-width="1" />`);
+  out.push(`<line x1="${waveX0}" y1="0" x2="${waveX0}" y2="${totalH}" stroke="#334155" stroke-width="1.2" />`);
+
+  // Header row
+  out.push(`<rect x="0" y="0" width="${totalW}" height="${headerH}" fill="#0f172a" />`);
+  out.push(`<line x1="0" y1="${headerH}" x2="${totalW}" y2="${headerH}" stroke="#334155" stroke-width="1" />`);
+  out.push(`<text x="8" y="17" font-family="Consolas,monospace" font-size="10" font-weight="700" fill="#94a3b8">SIGNAL</text>`);
+  out.push(`<text x="${labelW + 6}" y="17" font-family="Consolas,monospace" font-size="10" font-weight="700" fill="#fcd34d">VALUE</text>`);
+
+  // Active cycle column highlight band
+  if (activeColIdx >= 0 && activeColIdx < nCols) {
+    const cx = waveX0 + activeColIdx * colW;
+    out.push(`<rect x="${cx}" y="${headerH}" width="${colW}" height="${totalH - headerH}" fill="rgba(56,189,248,0.13)" />`);
+    out.push(`<line x1="${cx}" y1="${headerH}" x2="${cx}" y2="${totalH}" stroke="#38bdf8" stroke-width="1.3" />`);
+    out.push(`<line x1="${cx + colW}" y1="${headerH}" x2="${cx + colW}" y2="${totalH}" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" />`);
+  }
+
+  // Vertical clock grid lines + cycle headers
+  for (let i = 0; i < nCols; i++) {
+    const x = waveX0 + i * colW;
+    const isNext = (waveCols[i] === "NEXT");
+    const isAct = (i === activeColIdx);
+    out.push(`<line x1="${x}" y1="${headerH}" x2="${x}" y2="${totalH}" stroke="${isNext ? "#475569" : "#1e293b"}" stroke-width="1" stroke-dasharray="${isNext ? "4 2" : "2 3"}" />`);
+    if (isAct) {
+      out.push(`<rect x="${x + 2}" y="3" width="${colW - 4}" height="${headerH - 6}" rx="4" fill="#0284c7" />`);
+    }
+    out.push(`<text x="${x + colW / 2}" y="17" font-family="Consolas,monospace" font-size="10.2" font-weight="800" text-anchor="middle" fill="${isAct ? "#ffffff" : (isNext ? "#94a3b8" : "#cbd5e1")}">${waveCols[i]}</text>`);
+  }
+
+  // Rows
+  let y = headerH;
+  rows.forEach(r => {
+    if (r.kind === "grp") {
+      out.push(`<rect x="0" y="${y}" width="${totalW}" height="${grpH}" fill="#111c33" />`);
+      out.push(`<line x1="0" y1="${y}" x2="${totalW}" y2="${y}" stroke="#1e293b" stroke-width="1" />`);
+      out.push(`<text x="8" y="${y + 12.5}" font-family="Consolas,monospace" font-size="9.2" font-weight="800" fill="#38bdf8">▸ ${r.label}</text>`);
+      y += grpH;
+      return;
+    }
+
+    const s = r.sig;
+    const midY = y + rowH / 2;
+    const topY = y + 4;
+    const botY = y + rowH - 4;
+    out.push(`<line x1="0" y1="${y + rowH}" x2="${totalW}" y2="${y + rowH}" stroke="#131c2e" stroke-width="1" />`);
+    out.push(`<text x="8" y="${midY + 3.5}" font-family="Consolas,monospace" font-size="10.2" font-weight="700" fill="${s.color}">${s.name}</text>`);
+
+    // Current value in VALUE column
+    const valIdx = (activeColIdx >= 0 && activeColIdx < nCols) ? activeColIdx : (nCols - 2);
+    let curValText = s.type === "clk" ? "↑PCLK" : String(s.vals[Math.min(valIdx, s.vals.length - 1)]);
+    const isHighlightVal = (s.type === "bit" && curValText === "1") || (s.type === "bus" && !["0","--","IDLE","prev","old","00","00000000"].includes(curValText));
+    out.push(`<text x="${labelW + 6}" y="${midY + 3.5}" font-family="Consolas,monospace" font-size="9.8" font-weight="${isHighlightVal ? "800" : "600"}" fill="${isHighlightVal ? "#fef08a" : "#64748b"}">${curValText.slice(0, 10)}</text>`);
+
+    if (s.type === "clk") {
+      let d = `M ${waveX0} ${botY}`;
+      for (let i = 0; i < nCols; i++) {
+        const x0 = waveX0 + i * colW;
+        const xm = x0 + colW * 0.5;
+        const x1 = x0 + colW;
+        d += ` L ${x0} ${topY} L ${xm} ${topY} L ${xm} ${botY} L ${x1} ${botY}`;
+        // Small rising-edge arrow
+        out.push(`<polygon points="${x0 - 2.5},${midY + 2} ${x0},${midY - 3} ${x0 + 2.5},${midY + 2}" fill="#38bdf8" />`);
+      }
+      out.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6" />`);
+    } else if (s.type === "bit") {
+      let d = "";
+      for (let i = 0; i < nCols; i++) {
+        const v = s.vals[i] ? 1 : 0;
+        const x0 = waveX0 + i * colW;
+        const x1 = x0 + colW;
+        const yy = v ? topY : botY;
+        if (v) {
+          out.push(`<rect x="${x0}" y="${topY}" width="${colW}" height="${botY - topY}" fill="${hexToRgba(s.color, 0.18)}" />`);
+        }
+        if (i === 0) d = `M ${x0} ${yy} L ${x1} ${yy}`;
+        else d += ` L ${x0} ${yy} L ${x1} ${yy}`;
+      }
+      out.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.8" />`);
+    } else if (s.type === "bus") {
+      // Group consecutive identical values into continuous bus segments
+      let i = 0;
+      const slant = 4;
+      while (i < nCols) {
+        const val = s.vals[i];
+        let j = i + 1;
+        while (j < nCols && s.vals[j] === val) j++;
+        const x0 = waveX0 + i * colW;
+        const x1 = waveX0 + j * colW;
+        const isMuted = ["0","--","IDLE","prev","old","00","00000000"].includes(val);
+        const strokeCol = isMuted ? "#475569" : s.color;
+        const fillCol = isMuted ? "rgba(30,41,59,0.45)" : hexToRgba(s.color, 0.2);
+        const textCol = isMuted ? "#64748b" : "#f8fafc";
+
+        const pts = `${x0},${midY} ${x0 + slant},${topY} ${x1 - slant},${topY} ${x1},${midY} ${x1 - slant},${botY} ${x0 + slant},${botY}`;
+        out.push(`<polygon points="${pts}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.4" />`);
+
+        const segW = x1 - x0;
+        const maxChars = Math.max(3, Math.floor((segW - 10) / 5.8));
+        const disp = val.length > maxChars ? val.slice(0, maxChars - 1) + "…" : val;
+        out.push(`<text x="${(x0 + x1) / 2}" y="${midY + 3.4}" font-family="Consolas,monospace" font-size="9.5" font-weight="700" text-anchor="middle" fill="${textCol}">${disp}</text>`);
+        i = j;
+      }
+    }
+    y += rowH;
+  });
+
+  // Clickable transparent hitboxes per cycle column
+  if (interactive) {
+    for (let i = 0; i < nCols; i++) {
+      const x = waveX0 + i * colW;
+      const stageNum = i + 1;
+      const isClickable = (waveCols[i] !== "NEXT");
+      if (isClickable) {
+        out.push(`<rect class="wave-col-hit" data-stage="${stageNum}" x="${x}" y="0" width="${colW}" height="${totalH}" fill="transparent" style="cursor:pointer" />`);
+      }
+    }
+  }
+
+  svgEl.innerHTML = out.join("");
+
+  if (interactive) {
+    svgEl.querySelectorAll(".wave-col-hit").forEach(hit => {
+      hit.addEventListener("click", () => {
+        const st = Number(hit.dataset.stage);
+        if (currentType.id !== "ALL" && st > currentType.cpi) return;
+        pauseAnim();
+        currentStage = st;
+        renderState();
+      });
+    });
+  }
+}
+
+function renderWaveform() {
+  const tp = currentType;
+  const activeColIdx = (currentStage > 0) ? (currentStage - 1) : -1;
+  const svgEl = document.getElementById("wave-svg");
+  renderWaveformToSvg(svgEl, tp.waveCols, tp.wave, activeColIdx, true, waveFilter);
+
+  const cursorTag = document.getElementById("wave-cursor-tag");
+  if (tp.id === "ALL") {
+    cursorTag.textContent = "7-Cycle APB Load Reference";
+  } else if (currentStage === 0) {
+    cursorTag.textContent = `ALL (${tp.cpi} Cycles)`;
+  } else {
+    cursorTag.textContent = `C${currentStage}: ${STAGE_LABEL[currentStage]}`;
+  }
+}
+
+// Modal comparative APB Write + Read timing diagram
+function renderModalApbWave() {
+  const svgEl = document.getElementById("modal-apb-wave");
+  const cols = ["C1:F", "C2:D", "C3:E", "C4:MEM", "C5:MEM", "C6:MEM", "C7:WB", "NEXT"];
+  const sigs = [
+    { grp: "CLOCK",       name: "PCLK",        type: "clk", color: "#38bdf8" },
+    { grp: "S-TYPE (6cy)",name: "S:c_cycle",   type: "bus", color: "#fbbf24", vals: ["FETCH","DECODE","EXCUTE","MEM","MEM","MEM","FETCH","DECODE"] },
+    { grp: "S-TYPE (6cy)",name: "S:c_state",   type: "bus", color: "#38bdf8", vals: ["IDLE","IDLE","IDLE","IDLE","SETUP","ACCESS","IDLE","IDLE"] },
+    { grp: "S-TYPE (6cy)",name: "S:transfer",  type: "bit", color: "#a855f7", vals: [0,0,0,1,0,0,0,0] },
+    { grp: "S-TYPE (6cy)",name: "S:PSEL0",     type: "bit", color: "#fb923c", vals: [0,0,0,0,1,1,0,0] },
+    { grp: "S-TYPE (6cy)",name: "S:PENABLE",   type: "bit", color: "#f97316", vals: [0,0,0,0,0,1,0,0] },
+    { grp: "S-TYPE (6cy)",name: "S:dwe/PREADY",type: "bit", color: "#ef4444", vals: [0,0,0,0,0,1,0,0] },
+    { grp: "S-TYPE (6cy)",name: "S:pc_en",     type: "bit", color: "#10b981", vals: [0,0,0,0,0,1,0,0] },
+    { grp: "IL-TYPE (7cy)",name: "L:c_cycle",  type: "bus", color: "#2dd4bf", vals: ["FETCH","DECODE","EXCUTE","MEM","MEM","MEM","WB","FETCH"] },
+    { grp: "IL-TYPE (7cy)",name: "L:c_state",  type: "bus", color: "#38bdf8", vals: ["IDLE","IDLE","IDLE","IDLE","SETUP","ACCESS","IDLE","IDLE"] },
+    { grp: "IL-TYPE (7cy)",name: "L:PSEL0",    type: "bit", color: "#fb923c", vals: [0,0,0,0,1,1,0,0] },
+    { grp: "IL-TYPE (7cy)",name: "L:PENABLE",  type: "bit", color: "#f97316", vals: [0,0,0,0,0,1,0,0] },
+    { grp: "IL-TYPE (7cy)",name: "L:PREADY",   type: "bit", color: "#22c55e", vals: [0,0,0,0,0,1,0,0] },
+    { grp: "IL-TYPE (7cy)",name: "L:PRDATA",   type: "bus", color: "#c084fc", vals: ["0","0","0","0","0","00000005","0","0"] },
+    { grp: "IL-TYPE (7cy)",name: "L:q_PRDATA", type: "bus", color: "#2dd4bf", vals: ["0","0","0","0","0","0","00000005","0"] },
+    { grp: "IL-TYPE (7cy)",name: "L:we/pc_en", type: "bit", color: "#10b981", vals: [0,0,0,0,0,0,1,0] },
+  ];
+  renderWaveformToSvg(svgEl, cols, sigs, -1, false, "all");
+}
+
+// ============================================================================
+// 5. Render State (Sync Diagram + FSM Nodes + Waveform + Footer Telemetry)
+// ============================================================================
+function renderFooterTelemetry() {
+  const tp = currentType;
+  const st = (currentStage > 0) ? tp.stages[currentStage] : null;
+  const fState = document.getElementById("footer-state");
+  const fLatch = document.getElementById("footer-latch");
+  const strip = document.getElementById("ctrl-strip");
+
+  if (!st || tp.id === "ALL") {
+    fState.textContent = "RV32I_TOP: 3cy(ALU/BR/J) | 6cy(APB WR) | 7cy(APB RD)";
+    fLatch.textContent = "Click any cycle column in waveform to step";
+    strip.innerHTML = `<span class="sig-chip"><strong>PCLK</strong> posedge</span><span class="sig-chip apb-on"><strong>PSEL0</strong> 0x1000_0xxx</span><span class="sig-chip on"><strong>PREADY</strong> 0-wait</span>`;
+    return;
+  }
+
+  fState.textContent = `C${currentStage}: c_cycle=${st.cpuState} → ${st.nextCpu} | APB=${st.apbState}`;
+  fLatch.textContent = `↑PCLK: ${st.latchTag || "-"}`;
+
+  // Extract key signals from waveform column at currentStage-1
+  const colIdx = currentStage - 1;
+  const keys = ["ir_en", "pc_en", "write_en", "transfer", "wreq", "PSELx[0]", "PENABLE", "PWRITE", "dwe", "PREADY", "done", "b_taken"];
+  const chips = [];
+  tp.wave.forEach(s => {
+    if (!keys.includes(s.name)) return;
+    const v = s.vals[colIdx];
+    const isOn = (v === 1 || v === "1");
+    let cls = "";
+    if (isOn) {
+      if (["PSELx[0]", "PENABLE", "PWRITE", "transfer"].includes(s.name)) cls = "apb-on";
+      else if (["wreq", "dwe", "write_en", "b_taken"].includes(s.name)) cls = "wr-on";
+      else cls = "on";
+    }
+    chips.push(`<span class="sig-chip ${cls}"><strong>${s.name}</strong>=${v}</span>`);
+  });
+  strip.innerHTML = chips.join("");
+}
+
+function renderState() {
+  const isOverview = currentType.id === "ALL";
+  const maxC = currentType.cpi;
+
+  // 1. Type buttons
+  document.querySelectorAll(".type-btn").forEach(btn => {
+    const sel = btn.dataset.id === currentType.id;
+    btn.classList.toggle("selected", sel);
+    btn.style.background = sel ? currentType.color : "#162033";
+    btn.style.borderColor = sel ? currentType.color : "#263248";
+  });
+
+  document.getElementById("legend-data-line").style.background = currentType.color;
+  document.getElementById("arr-data-path").setAttribute("fill", currentType.color);
+
+  // 2. Stage pills
+  document.querySelectorAll(".stage-pill").forEach(pill => {
+    const st = Number(pill.dataset.stage);
+    pill.classList.remove("current", "reached", "skipped");
+    if (!isOverview && st > maxC) {
+      pill.classList.add("skipped");
+    } else {
+      if (st === currentStage) pill.classList.add("current");
+      else if (currentStage > 0 && st > 0 && st < currentStage) pill.classList.add("reached");
+    }
+  });
+
+  // 3. CPU FSM & APB FSM Nodes
+  const stObj = (!isOverview && currentStage > 0) ? currentType.stages[currentStage] : null;
+  const cpuMap = { FETCH: 1, DECODE: 2, EXCUTE: 3, MEM: 4, WB: 5 };
+  const apbMap = { IDLE: 0, SETUP: 1, ACCESS: 2 };
+  const activeCpuIdx = stObj ? (cpuMap[stObj.cpuState] || 0) : 0;
+  const activeApbIdx = stObj ? (apbMap[stObj.apbState] ?? 0) : -1;
+
+  for (let i = 1; i <= 5; i++) {
+    const node = document.getElementById(`fsm-${i}`);
+    node.classList.remove("fsm-active", "fsm-visited", "fsm-unused");
+    if (!isOverview) {
+      const maxCpuNode = (currentType.id === "IL") ? 5 : (currentType.id === "S" ? 4 : 3);
+      if (i > maxCpuNode) node.classList.add("fsm-unused");
+      else if (activeCpuIdx > 0) {
+        if (i === activeCpuIdx) node.classList.add("fsm-active");
+        else if (i < activeCpuIdx) node.classList.add("fsm-visited");
+      }
+    }
+  }
+
+  for (let i = 0; i <= 2; i++) {
+    const node = document.getElementById(`apb-${i}`);
+    node.classList.remove("apb-active", "fsm-visited", "fsm-unused");
+    if (!isOverview) {
+      const usesApb = (currentType.id === "S" || currentType.id === "IL");
+      if (!usesApb && i > 0) node.classList.add("fsm-unused");
+      else if (activeApbIdx >= 0) {
+        if (i === activeApbIdx) node.classList.add("apb-active");
+        else if (usesApb && currentStage >= 5 && i < activeApbIdx) node.classList.add("fsm-visited");
+      }
+    }
+  }
+
+  // 4. Collect wires & blocks
+  const currentWires = new Set();
+  const trailWires = new Set();
+  const currentBlocks = new Set();
+  const trailBlocks = new Set();
+  const latchBlocks = new Set();
+
+  if (!isOverview) {
+    if (currentStage === 0) {
+      for (let s = 1; s <= maxC; s++) {
+        const o = currentType.stages[s];
+        if (!o || o.skipped) continue;
+        o.wires.forEach(w => currentWires.add(w));
+        o.blocks.forEach(b => currentBlocks.add(b));
+        (o.latchBlocks || []).forEach(b => latchBlocks.add(b));
+      }
+    } else {
+      for (let s = 1; s < currentStage; s++) {
+        const o = currentType.stages[s];
+        if (!o || o.skipped) continue;
+        o.wires.forEach(w => trailWires.add(w));
+        o.blocks.forEach(b => trailBlocks.add(b));
+        (o.latchBlocks || []).forEach(b => trailBlocks.add(b));
+      }
+      if (stObj && !stObj.skipped) {
+        stObj.wires.forEach(w => currentWires.add(w));
+        stObj.blocks.forEach(b => currentBlocks.add(b));
+        (stObj.latchBlocks || []).forEach(b => latchBlocks.add(b));
+      }
+    }
+  }
+
+  // 5. Style wires
+  layerPulses.innerHTML = "";
+  Object.entries(WIRES).forEach(([id, cfg]) => {
+    const el = wireEls[id];
+    const ov = overlayEls[id];
+    el.setAttribute("class", "wire-base");
+    el.style.stroke = "";
+    el.style.strokeWidth = "";
+    ov.setAttribute("class", "wire-flow-overlay");
+
+    if (isOverview) {
+      if (cfg.cat === "apb") {
+        el.style.stroke = "#0284c7"; el.style.strokeWidth = "1.8";
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-apb)");
+      } else if (cfg.cat === "ctrl" && cfg.ctrlColor) {
+        el.style.stroke = cfg.ctrlColor; el.style.strokeWidth = "1.5";
+        if (cfg.arrow) el.setAttribute("marker-end", getCtrlMarker(cfg.ctrlColor));
+      } else {
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-default)");
+      }
+      return;
+    }
+
+    if (currentWires.has(id)) {
+      if (cfg.cat === "pc") {
+        el.classList.add("wire-active-pc");
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-pc)");
+      } else if (cfg.cat === "apb") {
+        el.classList.add("wire-active-apb");
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-apb)");
+      } else if (cfg.cat === "ctrl") {
+        el.classList.add("wire-active-ctrl");
+        el.style.stroke = cfg.ctrlColor || "#f59e0b";
+        if (cfg.arrow) el.setAttribute("marker-end", getCtrlMarker(cfg.ctrlColor));
+      } else {
+        el.classList.add("wire-active-data");
+        el.style.stroke = currentType.color;
+        if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-data)");
+      }
+
+      if (cfg.cat !== "ctrl") {
+        ov.classList.add("flowing");
+        const dotColor = cfg.cat === "pc" ? "#10b981" : (cfg.cat === "apb" ? "#0284c7" : currentType.color);
+        spawnMovingDot(cfg.d, dotColor);
+      }
+    } else if (trailWires.has(id)) {
+      el.classList.add("wire-trail");
+      el.style.stroke = cfg.cat === "pc" ? "#059669" : (cfg.cat === "apb" ? "#0284c7" : (cfg.ctrlColor || currentType.color));
+      if (cfg.arrow) el.setAttribute("marker-end", cfg.cat === "apb" ? "url(#arr-apb)" : "url(#arr-default)");
+    } else {
+      el.classList.add("wire-dimmed");
+      if (cfg.arrow) el.setAttribute("marker-end", "url(#arr-dim)");
+    }
+  });
+
+  // 6. Style blocks
+  document.querySelectorAll(".hw-block").forEach(blk => {
+    const shape = blk.querySelector(".block-shape, .ff-shape");
+    blk.classList.remove("block-dimmed", "block-trail");
+    shape.classList.remove("block-active", "block-latching");
+    shape.style.stroke = "";
+    shape.style.fill = "";
+    if (isOverview) return;
+
+    if (latchBlocks.has(blk.id)) {
+      shape.classList.add("block-latching");
+    } else if (currentBlocks.has(blk.id)) {
+      const isApbBlk = blk.id.startsWith("blk-apb") || blk.id === "blk-ram";
+      const col = isApbBlk ? "#0284c7" : currentType.color;
+      shape.classList.add("block-active");
+      shape.style.stroke = col;
+      shape.style.fill = hexToRgba(col, 0.08);
+    } else if (trailBlocks.has(blk.id)) {
+      blk.classList.add("block-trail");
+      shape.style.stroke = currentType.color;
+      shape.style.fill = hexToRgba(currentType.color, 0.04);
+    } else {
+      blk.classList.add("block-dimmed");
+    }
+  });
+
+  // 7. Highlight MUX ports
+  ["mx1-p0","mx1-p1","mx2-p0","mx2-p1","mx2-p2","mx2-p3","mx2-p4","mx4-p0","mx4-p1","mx3-p0","mx3-p1"].forEach(pid => {
+    const el = document.getElementById(pid);
+    el.setAttribute("fill", "#0f172a");
+    el.setAttribute("font-size", pid.startsWith("mx2") || pid.startsWith("mx4") ? "12" : "13");
+  });
+  if (!isOverview && currentType.muxSel && (currentStage === 0 || currentStage >= 3)) {
+    Object.entries(currentType.muxSel).forEach(([mx, port]) => {
+      const el = document.getElementById(`${mx}-p${port}`);
+      if (el) {
+        el.setAttribute("fill", mx === "mx3" || mx === "mx4" ? "#059669" : currentType.color);
+        el.setAttribute("font-size", "15.5");
+      }
+    });
+  }
+
+  // 8. Live badges + ↑PCLK latch tags
+  layerBadges.innerHTML = "";
+  if (!isOverview) {
+    const badgesToDraw = (currentStage === 0) ? (currentType.badgesAll || []) : ((stObj && stObj.badges) || []);
+    badgesToDraw.forEach(b => drawSvgBadge(b.x, b.y, b.text, b.bg));
+    if (currentStage > 0) {
+      const LATCH_POS = {
+        "blk-ir":       { x: 265, y: 374 },
+        "blk-qrd1":     { x: 747, y: 296 },
+        "blk-qrd2":     { x: 747, y: 411 },
+        "blk-qimm":     { x: 747, y: 551 },
+        "blk-qpaddr":   { x: 1271, y: 386 },
+        "blk-qwdata":   { x: 1271, y: 594 },
+        "blk-qprdata":  { x: 1271, y: 696 },
+        "blk-apb-ff":   { x: 1602, y: 344 },
+        "blk-pc":       { x: 490, y: 1164 },
+        "blk-rf":       { x: 585, y: 512 },
+        "blk-ram":      { x: 1993, y: 537 },
+      };
+      latchBlocks.forEach(bid => {
+        const pos = LATCH_POS[bid];
+        if (pos) drawSvgBadge(pos.x, pos.y, "↑PCLK", "#d97706");
+      });
+    }
+  }
+
+  // 9. Sync Right Waveform Pane
+  renderWaveform();
+  renderFooterTelemetry();
+}
+
+function drawSvgBadge(x, y, text, bg) {
+  const g = document.createElementNS(SVG_NS, "g");
+  g.setAttribute("class", "live-badge");
+  const w = Math.max(40, text.length * 6.8 + 11);
+  const rect = document.createElementNS(SVG_NS, "rect");
+  rect.setAttribute("x", x - w / 2); rect.setAttribute("y", y - 9.5);
+  rect.setAttribute("width", w); rect.setAttribute("height", 19);
+  rect.setAttribute("fill", bg); rect.setAttribute("stroke", "#fff"); rect.setAttribute("stroke-width", "1.2");
+  const txt = document.createElementNS(SVG_NS, "text");
+  txt.setAttribute("x", x); txt.setAttribute("y", y);
+  txt.textContent = text;
+  g.appendChild(rect); g.appendChild(txt);
+  layerBadges.appendChild(g);
+}
+
+function spawnMovingDot(pathD, color) {
+  const dur = (1.35 / speed).toFixed(2) + "s";
+  const c = document.createElementNS(SVG_NS, "circle");
+  c.setAttribute("r", "5.0"); c.setAttribute("fill", color);
+  c.setAttribute("stroke", "#fff"); c.setAttribute("stroke-width", "1.6");
+  c.setAttribute("filter", "url(#glow)");
+  const anim = document.createElementNS(SVG_NS, "animateMotion");
+  anim.setAttribute("dur", dur); anim.setAttribute("repeatCount", "indefinite"); anim.setAttribute("path", pathD);
+  c.appendChild(anim);
+  layerPulses.appendChild(c);
+}
+
+function hexToRgba(hex, alpha) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// ============================================================================
+// 6. Pan/Zoom, Split Resizer, Modals & Keyboard Shortcuts
+// ============================================================================
+const viewport = document.getElementById("svg-viewport");
+const panGroup = document.getElementById("pan-zoom-group");
+let scale = 1, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0;
+
+function applyTransform() { panGroup.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale})`); }
+document.getElementById("zoom-in").addEventListener("click", () => { scale = Math.min(2.8, scale * 1.18); applyTransform(); });
+document.getElementById("zoom-out").addEventListener("click", () => { scale = Math.max(0.6, scale / 1.18); applyTransform(); });
+document.getElementById("zoom-reset").addEventListener("click", () => { scale = 1; tx = 0; ty = 0; applyTransform(); });
+
+viewport.addEventListener("wheel", e => {
+  e.preventDefault();
+  scale = Math.max(0.6, Math.min(2.8, scale * (e.deltaY < 0 ? 1.1 : 0.91)));
+  applyTransform();
+}, { passive: false });
+viewport.addEventListener("mousedown", e => { dragging = true; sx = e.clientX - tx; sy = e.clientY - ty; });
+window.addEventListener("mousemove", e => {
+  if (dragging) { tx = e.clientX - sx; ty = e.clientY - sy; applyTransform(); }
+});
+window.addEventListener("mouseup", () => { dragging = false; });
+
+// Draggable Split Resizer
+const resizer = document.getElementById("resizer");
+const wavePane = document.getElementById("wave-pane");
+let resizing = false;
+resizer.addEventListener("mousedown", () => { resizing = true; resizer.classList.add("dragging"); document.body.classList.remove("wide-wave"); btnWideWave.classList.remove("active"); });
+window.addEventListener("mousemove", e => {
+  if (!resizing) return;
+  const newW = Math.max(420, Math.min(window.innerWidth * 0.72, window.innerWidth - e.clientX));
+  wavePane.style.width = `${newW}px`;
+  renderWaveform();
+});
+window.addEventListener("mouseup", () => { if (resizing) { resizing = false; resizer.classList.remove("dragging"); } });
+window.addEventListener("resize", () => renderWaveform());
+
+// Populate func.c ROM table modal
+const romBody = document.getElementById("rom-table-body");
+romBody.innerHTML = FUNC_ROM_ENTRIES.map(r => `
+  <tr class="rom-row" data-type="${r.type}">
+    <td style="color:#38bdf8;font-weight:700;">${r.pc}</td>
+    <td style="color:#94a3b8;">0x${r.hex}</td>
+    <td style="color:#f8fafc;font-weight:700;text-align:left;padding-left:10px;">${r.asm}</td>
+    <td style="color:#fcd34d;text-align:left;padding-left:10px;">${r.src}</td>
+    <td style="color:#6ee7b7;font-weight:700;">${r.type}</td>
+    <td>${r.cpi}</td>
+  </tr>
+`).join("");
+romBody.querySelectorAll(".rom-row").forEach(row => {
+  row.addEventListener("click", () => {
+    romModal.classList.remove("open");
+    stopTour();
+    selectType(row.dataset.type, true);
+  });
+});
+
+// Modals
+const romModal = document.getElementById("rom-modal");
+const fsmModal = document.getElementById("fsm-modal");
+const fmtModal = document.getElementById("fmt-modal");
+
+document.getElementById("btn-rom-modal").addEventListener("click", () => romModal.classList.add("open"));
+document.getElementById("btn-close-rom-modal").addEventListener("click", () => romModal.classList.remove("open"));
+romModal.addEventListener("click", e => { if (e.target === romModal) romModal.classList.remove("open"); });
+
+document.getElementById("btn-fsm-modal").addEventListener("click", () => { fsmModal.classList.add("open"); renderModalApbWave(); });
+document.getElementById("btn-close-fsm-modal").addEventListener("click", () => fsmModal.classList.remove("open"));
+fsmModal.addEventListener("click", e => { if (e.target === fsmModal) fsmModal.classList.remove("open"); });
+
+document.getElementById("btn-fmt-modal").addEventListener("click", () => fmtModal.classList.add("open"));
+document.getElementById("btn-close-fmt-modal").addEventListener("click", () => fmtModal.classList.remove("open"));
+fmtModal.addEventListener("click", e => { if (e.target === fmtModal) fmtModal.classList.remove("open"); });
+
+window.addEventListener("keydown", e => {
+  if (e.code === "Escape") {
+    romModal.classList.remove("open");
+    fsmModal.classList.remove("open");
+    fmtModal.classList.remove("open");
+    return;
+  }
+  if (e.code === "Space") { e.preventDefault(); if (isPlaying) pauseAnim(); else startAnim(); }
+  else if (e.code === "ArrowRight") btnNext.click();
+  else if (e.code === "ArrowLeft") btnPrev.click();
+});
+
+// Initialize
+startAnim();
+</script>
+</body>
+</html>
