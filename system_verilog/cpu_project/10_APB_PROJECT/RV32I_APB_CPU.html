@@ -194,6 +194,7 @@
     cursor: col-resize;
     flex-shrink: 0;
     transition: background 0.15s ease;
+    display: none;
   }
 
   .resizer:hover, .resizer.dragging { background: #3b82f6; }
@@ -203,13 +204,15 @@
     min-width: 420px;
     max-width: 72vw;
     background: var(--panel);
-    display: flex;
+    display: none;
     flex-direction: column;
     min-height: 0;
     flex-shrink: 0;
   }
 
-  body.wide-wave .wave-pane { width: 58vw !important; }
+  body.wave-open .resizer { display: block; }
+  body.wave-open .wave-pane { display: flex; }
+  body.wave-open.wide-wave .wave-pane { width: 58vw !important; }
 
   /* Stage Bar above Diagram */
   .stage-bar {
@@ -640,8 +643,8 @@
 
   @media (max-width: 1120px) {
     .main-layout { flex-direction: column; }
-    .resizer { display: none; }
-    .wave-pane { width: 100% !important; min-width: 0; max-width: none; height: 48vh; border-top: 1px solid var(--border); }
+    .resizer, body.wave-open .resizer { display: none; }
+    body.wave-open .wave-pane { width: 100% !important; min-width: 0; max-width: none; height: 48vh; border-top: 1px solid var(--border); }
     .modal-grid-2 { grid-template-columns: 1fr; }
   }
 </style>
@@ -661,6 +664,7 @@
       <button id="btn-next" class="ctrl-btn">Next ▶</button>
       <button id="btn-all-stages" class="ctrl-btn">All Cycles</button>
       <button id="btn-tour" class="ctrl-btn">↻ Auto Tour</button>
+      <button id="btn-toggle-wave" class="ctrl-btn">∿ Waveform</button>
       <button id="btn-wide-wave" class="ctrl-btn">⛶ Wide Wave</button>
       <button id="btn-rom-modal" class="ctrl-btn">▤ func.c ROM &amp; Map</button>
       <button id="btn-fsm-modal" class="ctrl-btn">∿ APB Timing &amp; FSM</button>
@@ -753,11 +757,11 @@
           <!-- Static Module Hierarchy Frames -->
           <g id="layer-frames" font-family="Consolas, Arial, sans-serif">
             <!-- RV32I_TOP Outer Frame -->
-            <rect x="12" y="10" width="2158" height="1270" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="7 4" />
-            <text x="2156" y="30" font-size="13" font-weight="800" text-anchor="end" fill="#475569">RV32I_TOP (rtl/RV32I_TOP.sv)</text>
+            <rect x="12" y="10" width="2156" height="1270" fill="#ffffff" stroke="#64748b" stroke-width="1.4" stroke-dasharray="7 4" />
+            <text x="2156" y="29" font-size="13" font-weight="800" text-anchor="end" fill="#334155">RV32I_TOP (rtl/RV32I_TOP.sv)</text>
 
             <!-- RV32I_CPU Frame -->
-            <rect x="212" y="28" width="1138" height="1238" rx="4" fill="#ffffff" stroke="#1f5e4b" stroke-width="1.8" />
+            <rect x="212" y="28" width="1138" height="1238" fill="#ffffff" stroke="#1f5e4b" stroke-width="1.8" />
             <text x="1338" y="47" font-size="13" font-weight="700" text-anchor="end" fill="#1f5e4b">U_RV32I_CPU (RV32I_CPU.sv)</text>
 
             <!-- data_path Frame -->
@@ -766,94 +770,65 @@
 
             <!-- Stage Column Guides -->
             <line x1="265" y1="365" x2="265" y2="515" stroke="#bfdbfe" stroke-width="1" stroke-dasharray="4 4" />
-            <rect x="223" y="502" width="84" height="17" rx="4" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.9" />
+            <rect x="223" y="502" width="84" height="17" rx="3" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.9" />
             <text x="265" y="514" font-size="9" font-weight="700" text-anchor="middle" fill="#1e40af">FETCH→DECODE</text>
 
             <line x1="747" y1="274" x2="747" y2="626" stroke="#c7d2fe" stroke-width="1.1" stroke-dasharray="4 4" />
-            <rect x="696" y="266" width="102" height="17" rx="4" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="0.9" />
+            <rect x="696" y="266" width="102" height="17" rx="3" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="0.9" />
             <text x="747" y="278" font-size="9" font-weight="700" text-anchor="middle" fill="#3730a3">DECODE→EXCUTE</text>
 
             <line x1="1271" y1="355" x2="1271" y2="668" stroke="#fde68a" stroke-width="1.1" stroke-dasharray="4 4" />
-            <rect x="1226" y="346" width="90" height="17" rx="4" fill="#fef3c7" stroke="#fcd34d" stroke-width="0.9" />
+            <rect x="1226" y="346" width="90" height="17" rx="3" fill="#fef3c7" stroke="#fcd34d" stroke-width="0.9" />
             <text x="1271" y="358" font-size="9" font-weight="700" text-anchor="middle" fill="#92400e">EXCUTE→MEM</text>
 
-            <rect x="1232" y="762" width="78" height="17" rx="4" fill="#ccfbf1" stroke="#5eead4" stroke-width="0.9" />
+            <rect x="1232" y="762" width="78" height="17" rx="3" fill="#ccfbf1" stroke="#5eead4" stroke-width="0.9" />
             <text x="1271" y="774" font-size="9" font-weight="700" text-anchor="middle" fill="#115e59">MEM→WB</text>
 
-            <!-- APB_REQUESTER Frame -->
-            <rect x="1410" y="185" width="375" height="1081" rx="4" fill="#f8fbff" stroke="#0284c7" stroke-width="1.8" />
-            <text x="1774" y="205" font-size="12.5" font-weight="800" text-anchor="end" fill="#0369a1">U_APB_REQUESTER (Master)</text>
+            <!-- APB_REQUESTER Frame (Standard Hierarchy Box) -->
+            <rect x="1405" y="185" width="380" height="1081" fill="#ffffff" stroke="#1f5e4b" stroke-width="1.8" />
+            <text x="1775" y="205" font-size="12.5" font-weight="700" text-anchor="end" fill="#1f5e4b">U_APB_REQUESTER (APB_REQUESTER.sv)</text>
 
-            <!-- APB_RAM Frame (Slave 0) -->
-            <rect x="1835" y="185" width="315" height="685" rx="4" fill="#fdfcff" stroke="#7c3aed" stroke-width="1.8" />
-            <text x="2138" y="205" font-size="12.5" font-weight="800" text-anchor="end" fill="#6d28d9">U_APB_RAM (Slave 0: 0x10)</text>
-
-            <!-- Static APB Address Map Box inside APB_REQUESTER -->
-            <rect x="1430" y="950" width="335" height="295" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1" />
-            <text x="1442" y="971" font-size="11.5" font-weight="800" fill="#0f172a">APB Address Map (ADDR_DEC)</text>
-            <text x="1442" y="988" font-size="9.5" fill="#64748b">ADDR_DEC = {ADDR[31:28], ADDR[15:12]}</text>
-            <line x1="1438" y1="996" x2="1757" y2="996" stroke="#e2e8f0" stroke-width="1" />
-            <g font-size="10.5" font-weight="700">
-              <rect x="1440" y="1005" width="315" height="24" rx="4" fill="#ede9fe" stroke="#a78bfa" />
-              <text x="1450" y="1021" fill="#5b21b6">8'h10  0x1000_0xxx  PSELx[0]  RAM (256B)</text>
-
-              <rect x="1440" y="1035" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
-              <text x="1450" y="1050" fill="#64748b">8'h20  0x2000_0xxx  PSELx[1]  GPO  (0)</text>
-
-              <rect x="1440" y="1063" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
-              <text x="1450" y="1078" fill="#64748b">8'h21  0x2000_1xxx  PSELx[2]  GPI  (0)</text>
-
-              <rect x="1440" y="1091" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
-              <text x="1450" y="1106" fill="#64748b">8'h22  0x2000_2xxx  PSELx[3]  GPIO (0)</text>
-
-              <rect x="1440" y="1119" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
-              <text x="1450" y="1134" fill="#64748b">8'h23  0x2000_3xxx  PSELx[4]  FND  (0)</text>
-
-              <rect x="1440" y="1147" width="315" height="22" rx="4" fill="#f8fafc" stroke="#e2e8f0" />
-              <text x="1450" y="1162" fill="#64748b">8'h24  0x2000_4xxx  PSELx[5]  UART (0)</text>
-            </g>
-            <rect x="1440" y="1182" width="315" height="52" rx="4" fill="#f0fdf4" stroke="#86efac" />
-            <text x="1450" y="1199" font-size="10" font-weight="800" fill="#166534">func.c Stack Init (sw/rv32i_inst.rom)</text>
-            <text x="1450" y="1214" font-size="10" fill="#15803d">sp = 0x1000_0100 (LUI 0x10000 + ADDI 256)</text>
-            <text x="1450" y="1227" font-size="10" fill="#15803d">data[0..4] @ 0x1000_00D4..E4 → PSEL0</text>
+            <!-- APB_RAM Frame (Slave 0 Standard Hierarchy Box) -->
+            <rect x="1862" y="185" width="286" height="675" fill="#ffffff" stroke="#334155" stroke-width="1.8" />
+            <text x="2138" y="205" font-size="12.5" font-weight="700" text-anchor="end" fill="#334155">U_APB_RAM (Slave 0 : 0x1000_0xxx)</text>
           </g>
 
           <!-- Hardware Functional Blocks -->
           <g id="layer-blocks" font-family="Consolas, Arial, sans-serif">
             <!-- Control Unit (U_CONTROL) -->
             <g id="blk-cu" class="hw-block">
-              <rect class="block-shape" x="450" y="52" width="840" height="148" />
+              <rect class="block-shape" x="450" y="52" width="840" height="148" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="520" y="71" font-size="12.5" font-weight="800" fill="#0f172a">Control Unit (U_CONTROL) — CPU FSM</text>
               <text x="459" y="72" font-size="10.5" font-weight="700" fill="#0891b2">ir_en</text>
               <text x="459" y="94" font-size="11" fill="#0f172a">[31:25]</text>
               <text x="459" y="129" font-size="11" fill="#0f172a">[14:12]</text>
               <text x="459" y="164" font-size="11" fill="#0f172a">[6:0]</text>
-              <polygon points="450,178 462,185 450,192" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+              <polygon points="450,178 462,185 450,192" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />
 
               <!-- Internal CPU 5-State FSM -->
-              <rect x="524" y="79" width="644" height="76" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
-              <text x="534" y="93" font-size="9.5" font-weight="700" fill="#64748b">cycle_t c_cycle</text>
+              <rect x="524" y="79" width="644" height="76" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
+              <text x="534" y="93" font-size="9.5" font-weight="700" fill="#475569">cycle_t c_cycle</text>
 
-              <path d="M 632 108 H 658" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
-              <path d="M 748 108 H 774" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
-              <path d="M 866 108 H 892" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
-              <path d="M 978 108 H 1004" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 632 108 H 658" stroke="#475569" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 748 108 H 774" stroke="#475569" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 866 108 H 892" stroke="#475569" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 978 108 H 1004" stroke="#475569" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
               <!-- MEM Wait Self-loop (!PREADY) -->
               <path d="M 950 96 C 958 82, 916 82, 924 95" stroke="#0284c7" stroke-width="1.2" fill="none" marker-end="url(#arr-fsm)" />
               <text x="937" y="83" font-size="8.2" font-weight="700" fill="#0284c7" text-anchor="middle">!PREADY</text>
 
-              <path d="M 820 122 V 137 H 588 V 124" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 2" fill="none" marker-end="url(#arr-fsm)" />
-              <text x="710" y="135" font-size="8.5" fill="#64748b" text-anchor="middle">R/I/B/U/J (3cy)</text>
-              <path d="M 936 122 V 144 H 582 V 124" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 2" fill="none" />
-              <text x="886" y="142" font-size="8.5" fill="#64748b" text-anchor="middle">S &amp; PREADY (6cy)</text>
-              <path d="M 1046 122 V 150 H 576 V 124" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="3 2" fill="none" />
-              <text x="1000" y="149" font-size="8.5" fill="#64748b" text-anchor="middle">IL (7cy)</text>
+              <path d="M 820 122 V 137 H 588 V 124" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3 2" fill="none" marker-end="url(#arr-fsm)" />
+              <text x="710" y="135" font-size="8.5" fill="#475569" text-anchor="middle">R/I/B/U/J (3cy)</text>
+              <path d="M 936 122 V 144 H 582 V 124" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3 2" fill="none" />
+              <text x="886" y="142" font-size="8.5" fill="#475569" text-anchor="middle">S &amp; PREADY (6cy)</text>
+              <path d="M 1046 122 V 150 H 576 V 124" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3 2" fill="none" />
+              <text x="1000" y="149" font-size="8.5" fill="#475569" text-anchor="middle">IL (7cy)</text>
 
-              <g id="fsm-1" class="fsm-node"><rect x="548" y="96" width="84" height="25" /><text x="590" y="112">1:FETCH</text></g>
-              <g id="fsm-2" class="fsm-node"><rect x="660" y="96" width="88" height="25" /><text x="704" y="112">2:DECODE</text></g>
-              <g id="fsm-3" class="fsm-node"><rect x="776" y="96" width="90" height="25" /><text x="821" y="112">3:EXCUTE</text></g>
-              <g id="fsm-4" class="fsm-node"><rect x="894" y="96" width="84" height="25" /><text x="936" y="112">4:MEM</text></g>
-              <g id="fsm-5" class="fsm-node"><rect x="1006" y="96" width="80" height="25" /><text x="1046" y="112">5:WB</text></g>
+              <g id="fsm-1" class="fsm-node"><rect x="548" y="96" width="84" height="25" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="590" y="112" font-size="10.5" font-weight="700" fill="#1e293b" text-anchor="middle">1:FETCH</text></g>
+              <g id="fsm-2" class="fsm-node"><rect x="660" y="96" width="88" height="25" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="704" y="112" font-size="10.5" font-weight="700" fill="#1e293b" text-anchor="middle">2:DECODE</text></g>
+              <g id="fsm-3" class="fsm-node"><rect x="776" y="96" width="90" height="25" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="821" y="112" font-size="10.5" font-weight="700" fill="#1e293b" text-anchor="middle">3:EXCUTE</text></g>
+              <g id="fsm-4" class="fsm-node"><rect x="894" y="96" width="84" height="25" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="936" y="112" font-size="10.5" font-weight="700" fill="#1e293b" text-anchor="middle">4:MEM</text></g>
+              <g id="fsm-5" class="fsm-node"><rect x="1006" y="96" width="80" height="25" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="1046" y="112" font-size="10.5" font-weight="700" fill="#1e293b" text-anchor="middle">5:WB</text></g>
 
               <!-- Right ports of Control Unit -->
               <text x="1282" y="80" font-size="11" font-weight="700" text-anchor="end" fill="#059669">PREADY</text>
@@ -862,55 +837,43 @@
               <text x="1282" y="158" font-size="11" font-weight="700" text-anchor="end" fill="#d97706">mem_control</text>
 
               <!-- Bottom Control Unit Output Tags -->
-              <rect x="508" y="170" width="48" height="22" fill="#fff" stroke="#059669" stroke-width="1.4" />
+              <rect x="508" y="170" width="48" height="22" fill="#ffffff" stroke="#059669" stroke-width="1.4" />
               <text x="532" y="185" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f172a">pc_en</text>
               <text x="595" y="187" font-size="11" text-anchor="middle" fill="#0f172a">write_en</text>
-              <rect x="669" y="170" width="52" height="22" fill="#fff" stroke="#e53935" stroke-width="1.4" />
+              <rect x="669" y="170" width="52" height="22" fill="#ffffff" stroke="#e53935" stroke-width="1.4" />
               <text x="695" y="185" font-size="10.5" text-anchor="middle" fill="#0f172a">branch</text>
               <text x="860" y="187" font-size="11" text-anchor="middle" fill="#0f172a">alu_src</text>
-              <rect x="902" y="170" width="46" height="22" fill="#fff" stroke="#1e3fd8" stroke-width="1.4" />
+              <rect x="902" y="170" width="46" height="22" fill="#ffffff" stroke="#1e3fd8" stroke-width="1.4" />
               <text x="925" y="185" font-size="10" text-anchor="middle" fill="#0f172a">jal_src</text>
               <text x="1005" y="187" font-size="11" text-anchor="middle" fill="#0f172a">alu_control</text>
-              <rect x="1059" y="170" width="52" height="22" fill="#fff" stroke="#f4901e" stroke-width="1.4" />
+              <rect x="1059" y="170" width="52" height="22" fill="#ffffff" stroke="#f4901e" stroke-width="1.4" />
               <text x="1085" y="185" font-size="10" text-anchor="middle" fill="#0f172a">jalr_src</text>
               <text x="1165" y="187" font-size="11" text-anchor="middle" fill="#0f172a">wb_src</text>
             </g>
 
-            <!-- ROM (U_INSTRUCTION_MEM) -->
+            <!-- ROM (U_INSTRUCTION_MEM) — Standard Hardware ROM Block -->
             <g id="blk-rom" class="hw-block">
-              <text x="98" y="218" font-size="12.5" font-weight="800" text-anchor="middle" fill="#0f172a">U_INSTRUCTION_MEM</text>
-              <text x="98" y="236" font-size="11" font-weight="700" text-anchor="middle" fill="#059669">func.c ROM (108w)</text>
-              <text x="98" y="253" font-size="10" text-anchor="middle" fill="#64748b">sw/rv32i_inst.rom</text>
-              <rect class="block-shape" x="28" y="280" width="140" height="520" />
+              <text x="98" y="216" font-size="13" font-weight="800" text-anchor="middle" fill="#0f172a">ROM</text>
+              <text x="98" y="234" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">Instruction Memory</text>
+              <text x="98" y="252" font-size="10" text-anchor="middle" fill="#475569">(U_INSTRUCTION_MEM)</text>
+              <rect class="block-shape" x="28" y="280" width="140" height="520" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="158" y="444" font-size="12" text-anchor="end" fill="#0f172a">instr</text>
               <text x="158" y="704" font-size="12" text-anchor="end" fill="#0f172a">instr_addr</text>
-              <!-- Mini func.c labels inside ROM -->
-              <rect x="40" y="310" width="116" height="44" rx="4" fill="#f0fdf4" stroke="#86efac" />
-              <text x="98" y="328" font-size="9.5" font-weight="700" text-anchor="middle" fill="#166534">0x0000: sp init</text>
-              <text x="98" y="344" font-size="9" text-anchor="middle" fill="#15803d">0x0008: main()</text>
-
-              <rect x="40" y="366" width="116" height="40" rx="4" fill="#eff6ff" stroke="#93c5fd" />
-              <text x="98" y="383" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1e40af">0x007C:</text>
-              <text x="98" y="398" font-size="9" text-anchor="middle" fill="#1d4ed8">bubble_sort()</text>
-
-              <rect x="40" y="510" width="116" height="40" rx="4" fill="#fef3c7" stroke="#fcd34d" />
-              <text x="98" y="527" font-size="9.5" font-weight="700" text-anchor="middle" fill="#92400e">0x015C:</text>
-              <text x="98" y="542" font-size="9" text-anchor="middle" fill="#b45309">swap(*a, *b)</text>
             </g>
 
             <!-- IR FF (q_instr) -->
             <g id="blk-ir" class="hw-block hw-ff">
-              <rect class="ff-shape" x="236" y="385" width="58" height="110" rx="4" />
+              <rect class="ff-shape" x="236" y="385" width="58" height="110" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="265" y="401" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0891b2">EN</text>
               <text x="265" y="432" font-size="13" font-weight="800" text-anchor="middle" fill="#1e3a8a">IR</text>
               <text x="265" y="450" font-size="10.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_instr</text>
-              <text x="265" y="466" font-size="9" text-anchor="middle" fill="#64748b">32b FF</text>
-              <polygon points="236,478 246,484 236,490" fill="#fff" stroke="#1d4ed8" stroke-width="1.2" />
+              <text x="265" y="466" font-size="9" text-anchor="middle" fill="#475569">32b FF</text>
+              <polygon points="236,478 246,484 236,490" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.2" />
             </g>
 
             <!-- Register File -->
             <g id="blk-rf" class="hw-block">
-              <rect class="block-shape" x="490" y="280" width="190" height="220" />
+              <rect class="block-shape" x="490" y="280" width="190" height="220" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="595" y="300" font-size="11.5" text-anchor="middle" fill="#0f172a">write_en</text>
               <text x="585" y="488" font-size="12.5" font-weight="800" text-anchor="middle" fill="#0f172a">Register File</text>
               <text x="500" y="334" font-size="11.5" fill="#0f172a">RA1</text>
@@ -919,80 +882,80 @@
               <text x="500" y="460" font-size="11.5" fill="#0f172a">WD</text>
               <text x="672" y="334" font-size="11.5" text-anchor="end" fill="#0f172a">RD1</text>
               <text x="672" y="449" font-size="11.5" text-anchor="end" fill="#0f172a">RD2</text>
-              <polygon points="490,478 501,485 490,492" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+              <polygon points="490,478 501,485 490,492" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />
             </g>
 
             <!-- imm_Extend -->
             <g id="blk-imm" class="hw-block">
-              <rect class="block-shape" x="490" y="565" width="165" height="40" />
+              <rect class="block-shape" x="490" y="565" width="165" height="40" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="572" y="590" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0f172a">imm_Extend</text>
             </g>
 
             <!-- DECODE -> EXCUTE FFs -->
             <g id="blk-qrd1" class="hw-block hw-ff">
-              <rect class="ff-shape" x="720" y="306" width="54" height="48" rx="4" />
+              <rect class="ff-shape" x="720" y="306" width="54" height="48" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="747" y="328" font-size="11" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_RD1</text>
-              <text x="747" y="343" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
-              <polygon points="720,342 728,347 720,352" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <text x="747" y="343" font-size="9" text-anchor="middle" fill="#475569">FF</text>
+              <polygon points="720,342 728,347 720,352" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
             <g id="blk-qrd2" class="hw-block hw-ff">
-              <rect class="ff-shape" x="720" y="421" width="54" height="48" rx="4" />
+              <rect class="ff-shape" x="720" y="421" width="54" height="48" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="747" y="443" font-size="11" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_RD2</text>
-              <text x="747" y="458" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
-              <polygon points="720,457 728,462 720,467" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <text x="747" y="458" font-size="9" text-anchor="middle" fill="#475569">FF</text>
+              <polygon points="720,457 728,462 720,467" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
             <g id="blk-qimm" class="hw-block hw-ff">
-              <rect class="ff-shape" x="720" y="561" width="54" height="48" rx="4" />
+              <rect class="ff-shape" x="720" y="561" width="54" height="48" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="747" y="582" font-size="10.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_imm</text>
-              <text x="747" y="596" font-size="8.5" text-anchor="middle" fill="#64748b">_extend</text>
-              <polygon points="720,597 728,602 720,607" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <text x="747" y="596" font-size="8.5" text-anchor="middle" fill="#475569">_extend</text>
+              <polygon points="720,597 728,602 720,607" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
             <!-- MX1: EXTEND_MUX -->
             <g id="blk-mx1" class="hw-block">
-              <polygon class="block-shape" points="835,420 885,435 885,525 835,540" />
+              <polygon class="block-shape" points="835,420 885,435 885,525 835,540" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text id="mx1-p0" x="847" y="449" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
               <text id="mx1-p1" x="847" y="514" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
             </g>
 
             <!-- ALU + comp -->
             <g id="blk-alu" class="hw-block">
-              <polygon class="block-shape" points="970,300 1050,348 1050,492 970,540 970,446 993.4,420 970,394" />
+              <polygon class="block-shape" points="970,300 1050,348 1050,492 970,540 970,446 993.4,420 970,394" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="988" y="335" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">a</text>
               <text x="988" y="499" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">b</text>
             </g>
             <g id="blk-cmp" class="hw-block">
-              <rect class="block-shape" x="994" y="452" width="40" height="24" />
+              <rect class="block-shape" x="994" y="452" width="40" height="24" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="1014" y="468" font-size="10" font-weight="700" text-anchor="middle" fill="#0f172a">comp</text>
             </g>
 
             <!-- CPU <-> APB Boundary FFs: q_PADDR, q_wdata, q_PRDATA -->
             <g id="blk-qpaddr" class="hw-block hw-ff">
-              <rect class="ff-shape" x="1240" y="396" width="62" height="48" rx="4" />
+              <rect class="ff-shape" x="1240" y="396" width="62" height="48" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="1271" y="418" font-size="10.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_PADDR</text>
-              <text x="1271" y="433" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
-              <polygon points="1240,432 1248,437 1240,442" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <text x="1271" y="433" font-size="9" text-anchor="middle" fill="#475569">FF</text>
+              <polygon points="1240,432 1248,437 1240,442" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
             <g id="blk-qwdata" class="hw-block hw-ff">
-              <rect class="ff-shape" x="1240" y="604" width="62" height="48" rx="4" />
+              <rect class="ff-shape" x="1240" y="604" width="62" height="48" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="1271" y="626" font-size="10.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_wdata</text>
-              <text x="1271" y="641" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
-              <polygon points="1240,640 1248,645 1240,650" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <text x="1271" y="641" font-size="9" text-anchor="middle" fill="#475569">FF</text>
+              <polygon points="1240,640 1248,645 1240,650" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
             <g id="blk-qprdata" class="hw-block hw-ff">
-              <rect class="ff-shape" x="1240" y="706" width="62" height="48" rx="4" />
+              <rect class="ff-shape" x="1240" y="706" width="62" height="48" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.65" />
               <text x="1271" y="728" font-size="10" font-weight="800" text-anchor="middle" fill="#1e3a8a">q_PRDATA</text>
-              <text x="1271" y="743" font-size="9" text-anchor="middle" fill="#64748b">FF</text>
-              <polygon points="1302,742 1294,747 1302,752" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <text x="1271" y="743" font-size="9" text-anchor="middle" fill="#475569">FF</text>
+              <polygon points="1302,742 1294,747 1302,752" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
             <!-- MX2: DATA_MEM_MUX (5:1 WB MUX) -->
             <g id="blk-mx2" class="hw-block">
-              <polygon class="block-shape" points="1145,672 1185,650 1185,900 1145,878" />
+              <polygon class="block-shape" points="1145,672 1185,650 1185,900 1145,878" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text id="mx2-p0" x="1172" y="684" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
               <text id="mx2-p1" x="1172" y="734" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
               <text id="mx2-p2" x="1172" y="784" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">2</text>
@@ -1002,192 +965,230 @@
 
             <!-- PC Subsystem -->
             <g id="blk-pc" class="hw-block hw-ff">
-              <rect class="block-shape" x="430" y="1090" width="120" height="62" />
+              <rect class="block-shape" x="430" y="1090" width="120" height="62" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="490" y="1105" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">EN (pc_en)</text>
               <text x="490" y="1127" font-size="14" font-weight="800" text-anchor="middle" fill="#0f172a">PC</text>
               <text x="490" y="1143" font-size="9.5" text-anchor="middle" fill="#475569">U_PC_REG</text>
-              <polygon points="430,1134 441,1141 430,1148" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+              <polygon points="430,1134 441,1141 430,1148" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />
             </g>
 
             <g id="blk-add1" class="hw-block">
-              <polygon class="block-shape" points="700,1025 760,1041 760,1089 700,1105 700,1077 710.8,1065 700,1053" />
+              <polygon class="block-shape" points="700,1025 760,1041 760,1089 700,1105 700,1077 710.8,1065 700,1053" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="719" y="1048" font-size="9.5" text-anchor="middle" fill="#0f172a">q_imm</text>
               <text x="741" y="1070" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">+</text>
               <text x="719" y="1088" font-size="10" text-anchor="middle" fill="#0f172a">pc</text>
             </g>
 
             <g id="blk-add0" class="hw-block">
-              <polygon class="block-shape" points="700,1135 760,1151 760,1199 700,1215 700,1187 710.8,1175 700,1163" />
+              <polygon class="block-shape" points="700,1135 760,1151 760,1199 700,1215 700,1187 710.8,1175 700,1163" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text x="719" y="1158" font-size="10" text-anchor="middle" fill="#0f172a">pc</text>
               <text x="741" y="1180" font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">+</text>
               <text x="719" y="1198" font-size="10" text-anchor="middle" fill="#0f172a">4</text>
             </g>
 
             <g id="blk-mx4" class="hw-block">
-              <polygon class="block-shape" points="805,1035 840,1047 840,1103 805,1115" />
+              <polygon class="block-shape" points="805,1035 840,1047 840,1103 805,1115" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text id="mx4-p0" x="816" y="1069" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
               <text id="mx4-p1" x="816" y="1099" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
             </g>
 
             <g id="blk-mx3" class="hw-block">
-              <polygon class="block-shape" points="885,1035 925,1050 925,1190 885,1205" />
+              <polygon class="block-shape" points="885,1035 925,1050 925,1190 885,1205" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
               <text id="mx3-p1" x="897" y="1079" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
               <text id="mx3-p0" x="897" y="1179" font-size="13" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
             </g>
 
             <g id="blk-or" class="hw-block">
-              <path class="block-shape" d="M 982,985 Q 956.7,985 936,1005 Q 956.7,1025 982,1025 Q 972,1005 982,985 Z" />
+              <path class="block-shape" d="M 982,985 Q 956.7,985 936,1005 Q 956.7,1025 982,1025 Q 972,1005 982,985 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
             </g>
 
             <g id="blk-and" class="hw-block">
-              <path class="block-shape" d="M 1052,1013 L 1024,1013 A 22,22 0 0,0 1024,1057 L 1052,1057 Z" />
+              <path class="block-shape" d="M 1052,1013 L 1024,1013 A 22,22 0 0,0 1024,1057 L 1052,1057 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
             </g>
 
-            <!-- ==================== APB_REQUESTER BLOCKS ==================== -->
+            <!-- ==================== APB_REQUESTER (STANDARD SCHEMATIC) ==================== -->
             <!-- U_APB_CONTROLLER -->
             <g id="blk-apb-ctrl" class="hw-block">
-              <rect class="block-shape" x="1430" y="218" width="335" height="328" rx="4" />
-              <text x="1597" y="236" font-size="12" font-weight="800" text-anchor="middle" fill="#0369a1">U_APB_CONTROLLER (APB FSM)</text>
+              <rect class="block-shape" x="1425" y="218" width="340" height="320" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1595" y="236" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">APB_CONTROLLER (U_APB_CONTROLLER)</text>
 
-              <!-- APB 3-State FSM -->
-              <rect x="1442" y="246" width="311" height="92" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
-              <text x="1450" y="260" font-size="9" font-weight="700" fill="#64748b">apb_req_t c_state</text>
+              <!-- Standard APB 3-State FSM -->
+              <rect x="1437" y="245" width="316" height="90" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
+              <text x="1445" y="259" font-size="9" font-weight="700" fill="#475569">apb_req_t c_state</text>
 
-              <path d="M 1532 286 H 1554" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
-              <path d="M 1640 286 H 1662" stroke="#64748b" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
-              <path d="M 1704 300 V 326 H 1492 V 302" stroke="#94a3b8" stroke-width="1.15" stroke-dasharray="3 2" fill="none" marker-end="url(#arr-fsm)" />
-              <text x="1598" y="322" font-size="8.5" font-weight="700" fill="#059669" text-anchor="middle">PREADY &amp; !transfer</text>
-              <text x="1543" y="278" font-size="8" font-weight="700" fill="#7c3aed" text-anchor="middle">tr</text>
+              <path d="M 1525 285 H 1553" stroke="#475569" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 1637 285 H 1663" stroke="#475569" stroke-width="1.3" fill="none" marker-end="url(#arr-fsm)" />
+              <path d="M 1718 272 C 1726 258, 1684 258, 1692 271" stroke="#0284c7" stroke-width="1.15" fill="none" marker-end="url(#arr-fsm)" />
+              <text x="1705" y="258" font-size="8" font-weight="700" fill="#0284c7" text-anchor="middle">!PREADY</text>
+              <path d="M 1705 298 V 324 H 1485 V 300" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3 2" fill="none" marker-end="url(#arr-fsm)" />
+              <text x="1595" y="320" font-size="8.2" font-weight="700" fill="#475569" text-anchor="middle">PREADY &amp; !transfer</text>
+              <text x="1540" y="277" font-size="8" font-weight="700" fill="#475569" text-anchor="middle">tr</text>
 
-              <g id="apb-0" class="fsm-node"><rect x="1450" y="273" width="82" height="26" /><text x="1491" y="290">0:IDLE</text></g>
-              <g id="apb-1" class="fsm-node"><rect x="1556" y="273" width="84" height="26" /><text x="1598" y="290">1:SETUP</text></g>
-              <g id="apb-2" class="fsm-node"><rect x="1664" y="273" width="82" height="26" /><text x="1705" y="290">2:ACCESS</text></g>
+              <g id="apb-0" class="fsm-node"><rect x="1445" y="272" width="80" height="26" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="1485" y="289" font-size="10" font-weight="700" fill="#1e293b" text-anchor="middle">0:IDLE</text></g>
+              <g id="apb-1" class="fsm-node"><rect x="1555" y="272" width="82" height="26" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="1596" y="289" font-size="10" font-weight="700" fill="#1e293b" text-anchor="middle">1:SETUP</text></g>
+              <g id="apb-2" class="fsm-node"><rect x="1665" y="272" width="80" height="26" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2" /><text x="1705" y="289" font-size="10" font-weight="700" fill="#1e293b" text-anchor="middle">2:ACCESS</text></g>
 
-              <!-- Port labels on U_APB_CONTROLLER -->
-              <text x="1438" y="362" font-size="10" font-weight="700" fill="#7c3aed">transfer</text>
-              <text x="1438" y="390" font-size="10" font-weight="700" fill="#dc2626">write_en</text>
-              <text x="1438" y="424" font-size="10" font-weight="700" fill="#0f172a">ADDR</text>
-              <text x="1438" y="458" font-size="10" font-weight="700" fill="#0f172a">wreq(data)</text>
-              <text x="1438" y="516" font-size="10" font-weight="700" fill="#059669">PREADY</text>
+              <!-- Left Input Ports (CPU Side) -->
+              <text x="1433" y="362" font-size="10" font-weight="700" fill="#0f172a">transfer</text>
+              <text x="1433" y="390" font-size="10" font-weight="700" fill="#0f172a">write_en</text>
+              <text x="1433" y="424" font-size="10" font-weight="700" fill="#0f172a">ADDR</text>
+              <text x="1433" y="458" font-size="10" font-weight="700" fill="#0f172a">wreq</text>
+              <text x="1433" y="516" font-size="10" font-weight="700" fill="#059669">PREADY</text>
 
-              <text x="1757" y="360" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PSELx</text>
-              <text x="1757" y="390" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PENABLE</text>
-              <text x="1757" y="420" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PWRITE</text>
-              <text x="1757" y="450" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PADDR</text>
-              <text x="1757" y="480" font-size="10" font-weight="700" text-anchor="end" fill="#0284c7">PWDATA</text>
+              <!-- Right Output Ports (APB Master Side) -->
+              <text x="1757" y="360" font-size="10" font-weight="700" text-anchor="end" fill="#0f172a">PSELx</text>
+              <text x="1757" y="390" font-size="10" font-weight="700" text-anchor="end" fill="#0f172a">PENABLE</text>
+              <text x="1757" y="420" font-size="10" font-weight="700" text-anchor="end" fill="#0f172a">PWRITE</text>
+              <text x="1757" y="450" font-size="10" font-weight="700" text-anchor="end" fill="#0f172a">PADDR</text>
+              <text x="1757" y="480" font-size="10" font-weight="700" text-anchor="end" fill="#0f172a">PWDATA</text>
 
-              <text x="1498" y="538" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">ADDR_DEC</text>
-              <text x="1572" y="538" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0284c7">pselx</text>
-              <text x="1690" y="538" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">done</text>
-              <polygon points="1430,524 1441,531 1430,538" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+              <!-- Bottom Internal Ports -->
+              <text x="1488" y="531" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">ADDR_DEC</text>
+              <text x="1562" y="531" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">pselx</text>
+              <text x="1612" y="531" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">done</text>
+              <polygon points="1425,522 1436,528 1425,534" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />
             </g>
 
-            <!-- Internal APB Latch FFs inside U_APB_CONTROLLER -->
+            <!-- Internal APB Request Latch FF -->
             <g id="blk-apb-ff" class="hw-block hw-ff">
-              <rect class="ff-shape" x="1508" y="352" width="188" height="142" rx="5" />
-              <text x="1602" y="370" font-size="10" font-weight="800" text-anchor="middle" fill="#1e3a8a">APB Req Latch FFs</text>
-              <text x="1602" y="388" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PWRITE &lt;= write_en</text>
-              <text x="1602" y="406" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PADDR  &lt;= ADDR</text>
-              <text x="1602" y="424" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PWDATA &lt;= wreq</text>
-              <text x="1602" y="442" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">ADDR_DEC &lt;= {A[31:28],</text>
-              <text x="1602" y="456" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">              A[15:12]}</text>
-              <text x="1602" y="482" font-size="8.8" font-weight="700" text-anchor="middle" fill="#64748b">en: IDLE &amp;&amp; transfer</text>
-              <polygon points="1508,476 1517,482 1508,488" fill="#fff" stroke="#1d4ed8" stroke-width="1.1" />
+              <rect class="ff-shape" x="1508" y="352" width="180" height="134" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5" />
+              <text x="1598" y="370" font-size="10" font-weight="800" text-anchor="middle" fill="#1e3a8a">Req Latch Reg (FF)</text>
+              <text x="1598" y="391" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PWRITE  (1b)</text>
+              <text x="1598" y="408" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PADDR   (32b)</text>
+              <text x="1598" y="425" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">q_PWDATA  (32b)</text>
+              <text x="1598" y="442" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">ADDR_DEC  (8b)</text>
+              <text x="1598" y="468" font-size="8.5" text-anchor="middle" fill="#475569">en: transfer &amp; ready</text>
+              <polygon points="1508,468 1517,474 1508,480" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.1" />
             </g>
 
-            <!-- U_ADDR_DECODER -->
+            <!-- U_ADDR_DECODER (Standard Decoder Block) -->
             <g id="blk-apb-dec" class="hw-block">
-              <rect class="block-shape" x="1435" y="588" width="165" height="86" rx="4" />
-              <text x="1517" y="608" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">U_ADDR_DECODER</text>
-              <text x="1517" y="628" font-size="9.8" text-anchor="middle" fill="#334155">8'h10 → PSEL0, sel=0</text>
-              <text x="1517" y="644" font-size="9.5" text-anchor="middle" fill="#64748b">8'h20..24 → PSEL1..5</text>
-              <text x="1517" y="664" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0284c7">mux_sel[2:0] / pselx</text>
+              <rect class="block-shape" x="1425" y="590" width="160" height="86" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1488" y="604" font-size="9" text-anchor="middle" fill="#0f172a">select[7:0]</text>
+              <text x="1562" y="604" font-size="9" text-anchor="middle" fill="#0f172a">PSELx</text>
+              <text x="1505" y="632" font-size="11.5" font-weight="800" text-anchor="middle" fill="#0f172a">Address Decoder</text>
+              <text x="1505" y="648" font-size="9.5" text-anchor="middle" fill="#475569">(U_ADDR_DECODER)</text>
+              <text x="1505" y="669" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">mux_sel[2:0]</text>
             </g>
 
-            <!-- U_MUX_6X1 + done gate -->
+            <!-- U_MUX_6X1 + done 2:1 MUX (Standard Trapezoid MUX Symbols) -->
             <g id="blk-apb-mux" class="hw-block">
-              <rect class="block-shape" x="1595" y="704" width="168" height="114" rx="4" />
-              <text x="1679" y="724" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">U_MUX_6X1 + done</text>
-              <text x="1604" y="746" font-size="10" font-weight="700" fill="#0d9488">PRDATA</text>
-              <text x="1754" y="746" font-size="10" font-weight="700" text-anchor="end" fill="#6d28d9">PRDATA0</text>
-              <text x="1754" y="798" font-size="9.5" text-anchor="end" fill="#94a3b8">PRDATA1..5 (0)</text>
-              <text x="1679" y="772" font-size="9.5" text-anchor="middle" fill="#334155">done ? w_rdata : 0</text>
+              <!-- 6:1 Read Data MUX Trapezoid -->
+              <polygon class="block-shape" points="1676,695 1742,668 1742,862 1676,835" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1729" y="704" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f172a">0</text>
+              <text x="1729" y="734" font-size="10.5" font-weight="700" text-anchor="middle" fill="#475569">1</text>
+              <text x="1729" y="762" font-size="10.5" font-weight="700" text-anchor="middle" fill="#475569">2</text>
+              <text x="1729" y="790" font-size="10.5" font-weight="700" text-anchor="middle" fill="#475569">3</text>
+              <text x="1729" y="818" font-size="10.5" font-weight="700" text-anchor="middle" fill="#475569">4</text>
+              <text x="1729" y="846" font-size="10.5" font-weight="700" text-anchor="middle" fill="#475569">5</text>
+              <text x="1700" y="762" font-size="10.5" font-weight="800" text-anchor="middle" fill="#0f172a">6:1</text>
+              <text x="1700" y="776" font-size="10" font-weight="700" text-anchor="middle" fill="#0f172a">MUX</text>
+
+              <!-- Internal net w_rdata: 6:1 MUX -> 2:1 done MUX -->
+              <path d="M 1676 765 H 1666 V 718 H 1634" fill="none" stroke="#0f172a" stroke-width="1.35" marker-end="url(#arr-default)" />
+              <text x="1655" y="707" font-size="8.5" text-anchor="middle" fill="#475569">w_rdata</text>
+
+              <!-- 2:1 done Gating MUX Trapezoid (done ? w_rdata : 0) -->
+              <polygon class="block-shape" points="1590,705 1634,689 1634,771 1590,755" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1624" y="722" font-size="10.5" font-weight="700" text-anchor="middle" fill="#0f172a">1</text>
+              <text x="1624" y="754" font-size="10.5" font-weight="700" text-anchor="middle" fill="#475569">0</text>
+              <!-- Constant 0 input stub -->
+              <path d="M 1647 750 H 1634" fill="none" stroke="#475569" stroke-width="1.2" />
+              <text x="1651" y="754" font-size="9.5" font-weight="700" text-anchor="start" fill="#475569">0</text>
+
+              <text x="1698" y="658" font-size="9.5" font-weight="700" text-anchor="middle" fill="#334155">U_MUX_6X1</text>
             </g>
 
-            <!-- PREADY Combinational Gate -->
+            <!-- PREADY Combinational Logic (Standard IEEE AND / OR-Reduce / AND Gates) -->
             <g id="blk-apb-rdy" class="hw-block">
-              <rect class="block-shape" x="1435" y="852" width="328" height="66" rx="4" />
-              <text x="1599" y="874" font-size="11" font-weight="800" text-anchor="middle" fill="#059669">PREADY Combinational Logic</text>
-              <text x="1599" y="896" font-size="10.2" font-weight="700" text-anchor="middle" fill="#0f172a">PREADY = PENABLE &amp; (|(PREADY_SLAVE &amp; PSELx))</text>
+              <!-- Bitwise AND: PREADY_SLAVE[5:0] & PSELx[5:0] -->
+              <path class="block-shape" d="M 1734,958 L 1708,958 A 22,22 0 0,0 1708,1002 L 1734,1002 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1713" y="984" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">&amp;</text>
+
+              <!-- Wire: Bitwise AND -> OR-Reduce -->
+              <path d="M 1686 980 H 1641" fill="none" stroke="#0f172a" stroke-width="1.35" marker-end="url(#arr-default)" />
+
+              <!-- OR-Reduction Gate: |(PREADY_SLAVE & PSELx) -->
+              <path class="block-shape" d="M 1646,960 Q 1620,960 1598,980 Q 1620,1000 1646,1000 Q 1636,980 1646,960 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1624" y="984" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">|</text>
+
+              <!-- Wire: OR-Reduce -> Final AND -->
+              <path d="M 1598 980 H 1540" fill="none" stroke="#0f172a" stroke-width="1.35" marker-end="url(#arr-default)" />
+
+              <!-- Final AND Gate: PENABLE & (...) -->
+              <path class="block-shape" d="M 1540,970 L 1514,970 A 22,22 0 0,0 1514,1014 L 1540,1014 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1519" y="996" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">&amp;</text>
+
+              <!-- Clean schematic caption -->
+              <text x="1605" y="1038" font-size="9.5" font-weight="700" text-anchor="middle" fill="#334155">PREADY = PENABLE &amp; |(PREADY_SLAVE &amp; PSELx)</text>
             </g>
 
-            <!-- ==================== APB_RAM (SLAVE 0) ==================== -->
+            <!-- ==================== APB_RAM (SLAVE 0 — STANDARD SCHEMATIC) ==================== -->
             <!-- U_APB_COMPLETER -->
             <g id="blk-apb-comp" class="hw-block">
-              <rect class="block-shape" x="1858" y="240" width="270" height="252" rx="4" />
-              <text x="1993" y="262" font-size="12" font-weight="800" text-anchor="middle" fill="#6d28d9">U_APB_COMPLETER</text>
-              <text x="1993" y="280" font-size="9.8" text-anchor="middle" fill="#64748b">if (PSEL0 &amp;&amp; PENABLE)</text>
+              <rect class="block-shape" x="1882" y="240" width="248" height="262" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="2006" y="264" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">APB_COMPLETER</text>
+              <text x="2006" y="281" font-size="10" text-anchor="middle" fill="#475569">(U_APB_COMPLETER)</text>
+              <text x="2006" y="302" font-size="9.5" text-anchor="middle" fill="#64748b">PSEL0 &amp;&amp; PENABLE (0-wait)</text>
 
-              <text x="1868" y="360" font-size="10.5" font-weight="700" fill="#0284c7">PSEL0</text>
-              <text x="1868" y="390" font-size="10.5" font-weight="700" fill="#0284c7">PENABLE</text>
-              <text x="1868" y="420" font-size="10.5" font-weight="700" fill="#0284c7">PWRITE</text>
-              <text x="1868" y="450" font-size="10.5" font-weight="700" fill="#0284c7">PADDR</text>
-              <text x="1868" y="480" font-size="10.5" font-weight="700" fill="#0284c7">PWDATA</text>
+              <!-- Left Input Ports -->
+              <text x="1892" y="360" font-size="10.5" font-weight="700" fill="#0f172a">PSEL0</text>
+              <text x="1892" y="390" font-size="10.5" font-weight="700" fill="#0f172a">PENABLE</text>
+              <text x="1892" y="420" font-size="10.5" font-weight="700" fill="#0f172a">PWRITE</text>
+              <text x="1892" y="450" font-size="10.5" font-weight="700" fill="#0f172a">PADDR</text>
+              <text x="1892" y="480" font-size="10.5" font-weight="700" fill="#0f172a">PWDATA</text>
 
-              <rect x="1952" y="316" width="160" height="122" rx="5" fill="#f5f3ff" stroke="#c4b5fd" />
-              <text x="2032" y="336" font-size="9.8" font-weight="700" text-anchor="middle" fill="#5b21b6">dwe = PWRITE</text>
-              <text x="2032" y="356" font-size="9.8" font-weight="700" text-anchor="middle" fill="#5b21b6">daddr = PADDR[7:0]</text>
-              <text x="2032" y="376" font-size="9.8" font-weight="700" text-anchor="middle" fill="#5b21b6">dwdata = PWDATA</text>
-              <text x="2032" y="398" font-size="9.8" font-weight="800" text-anchor="middle" fill="#059669">PREADY0 = 1</text>
-              <text x="2032" y="420" font-size="8.8" text-anchor="middle" fill="#64748b">0-wait completer</text>
-
-              <text x="1882" y="486" font-size="8.8" font-weight="700" text-anchor="middle" fill="#059669">PREADY0</text>
-              <text x="1940" y="486" font-size="9.5" font-weight="700" text-anchor="middle" fill="#dc2626">dwe</text>
-              <text x="2008" y="486" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">daddr</text>
-              <text x="2082" y="486" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">dwdata</text>
+              <!-- Bottom Output Ports (cleanly separated from PWDATA) -->
+              <text x="1926" y="496" font-size="9" font-weight="700" text-anchor="middle" fill="#059669">PREADY0</text>
+              <text x="1982" y="496" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">dwe</text>
+              <text x="2036" y="496" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">daddr</text>
+              <text x="2094" y="496" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">dwdata</text>
             </g>
 
-            <!-- U_DATA_RAM -->
+            <!-- U_DATA_RAM (Standard Hardware RAM Block) -->
             <g id="blk-ram" class="hw-block hw-ff">
-              <rect class="block-shape" x="1858" y="548" width="270" height="296" rx="4" />
-              <text x="1993" y="570" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">U_DATA_RAM (256B)</text>
-              <text x="1993" y="586" font-size="9.8" text-anchor="middle" fill="#64748b">logic [7:0] data_mem[0:255]</text>
-              <text x="2118" y="610" font-size="10" font-weight="700" text-anchor="end" fill="#d97706">mem_control</text>
-              <text x="1868" y="746" font-size="11" font-weight="700" fill="#6d28d9">PRDATA0</text>
+              <rect class="block-shape" x="1882" y="556" width="248" height="286" fill="#ffffff" stroke="#0f172a" stroke-width="1.35" />
+              <text x="1982" y="571" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">dwe</text>
+              <text x="2036" y="571" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">daddr</text>
+              <text x="2094" y="571" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">dwdata</text>
+              <text x="2122" y="610" font-size="10" font-weight="700" text-anchor="end" fill="#0f172a">mem_control</text>
 
-              <!-- func.c Stack Regions inside RAM -->
-              <rect x="1878" y="625" width="230" height="36" rx="4" fill="#dbeafe" stroke="#60a5fa" />
-              <text x="1993" y="641" font-size="9.8" font-weight="800" text-anchor="middle" fill="#1e3a8a">MAIN STACK [0xD0..0xFF]</text>
-              <text x="1993" y="654" font-size="9" text-anchor="middle" fill="#1d4ed8">data[0..4]@D4..E4 | lui@EC</text>
+              <text x="2006" y="684" font-size="14" font-weight="800" text-anchor="middle" fill="#0f172a">RAM</text>
+              <text x="2006" y="704" font-size="12" font-weight="700" text-anchor="middle" fill="#0f172a">Data Memory</text>
+              <text x="2006" y="723" font-size="10" text-anchor="middle" fill="#475569">(U_DATA_RAM : 256B)</text>
+              <text x="2006" y="756" font-size="9.2" text-anchor="middle" fill="#64748b">Sync WR: SB / SH / SW</text>
+              <text x="2006" y="772" font-size="9.2" text-anchor="middle" fill="#64748b">Comb RD: LB / LH / LW / LBU / LHU</text>
 
-              <rect x="1878" y="668" width="230" height="30" rx="4" fill="#e0e7ff" stroke="#818cf8" />
-              <text x="1993" y="687" font-size="9.8" font-weight="700" text-anchor="middle" fill="#3730a3">BUBBLE STACK [0xA0..0xCF]</text>
-
-              <rect x="1878" y="705" width="230" height="30" rx="4" fill="#fef3c7" stroke="#fbbf24" />
-              <text x="1993" y="724" font-size="9.8" font-weight="700" text-anchor="middle" fill="#92400e">SWAP STACK [0x70..0x9F]</text>
-
-              <text x="1993" y="778" font-size="9.5" text-anchor="middle" fill="#475569">Write: @(posedge PCLK) SB/SH/SW</text>
-              <text x="1993" y="794" font-size="9.5" text-anchor="middle" fill="#475569">Read : always_comb LB/LH/LW/LBU/LHU</text>
-              <polygon points="1858,822 1871,830 1858,838" fill="#fff" stroke="#0f172a" stroke-width="1.2" />
+              <text x="1892" y="704" font-size="11" font-weight="700" fill="#0f172a">PRDATA0</text>
+              <polygon points="1882,812 1895,820 1882,828" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />
             </g>
 
-            <!-- Slaves 1..5 (Unimplemented) -->
+            <!-- APB Slaves 1..5 (Standard Peripheral Slave Blocks on Shared Bus) -->
             <g id="blk-slaves-unused" class="hw-block">
-              <rect class="block-shape" x="1835" y="915" width="315" height="328" rx="4" stroke-dasharray="6 4" />
-              <text x="1992" y="940" font-size="11.5" font-weight="800" text-anchor="middle" fill="#64748b">APB Slaves 1..5 (Tied Off)</text>
-              <g font-size="10.5" fill="#64748b">
-                <rect x="1855" y="956" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
-                <text x="1992" y="979" text-anchor="middle">PSELx[1]: GPO  (0x2000_0xxx)</text>
-                <rect x="1855" y="1002" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
-                <text x="1992" y="1025" text-anchor="middle">PSELx[2]: GPI  (0x2000_1xxx)</text>
-                <rect x="1855" y="1048" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
-                <text x="1992" y="1071" text-anchor="middle">PSELx[3]: GPIO (0x2000_2xxx)</text>
-                <rect x="1855" y="1094" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
-                <text x="1992" y="1117" text-anchor="middle">PSELx[4]: FND  (0x2000_3xxx)</text>
-                <rect x="1855" y="1140" width="275" height="38" rx="4" fill="#f8fafc" stroke="#cbd5e1" />
-                <text x="1992" y="1163" text-anchor="middle">PSELx[5]: UART (0x2000_4xxx)</text>
-              </g>
-              <text x="1992" y="1210" font-size="10" font-weight="700" text-anchor="middle" fill="#94a3b8">PRDATA1..5 = 32'h0 | PREADY[5:1] = 5'b0</text>
+              <rect class="block-shape" x="1862" y="892" width="286" height="374" fill="#ffffff" stroke="#64748b" stroke-width="1.35" stroke-dasharray="6 4" />
+              <text x="2005" y="912" font-size="11" font-weight="800" text-anchor="middle" fill="#475569">APB Slaves 1..5 (Reserved / Tied-Off)</text>
+
+              <rect x="1882" y="924" width="248" height="50" fill="#ffffff" stroke="#64748b" stroke-width="1.15" />
+              <text x="2006" y="946" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">Slave 1 : GPO</text>
+              <text x="2006" y="963" font-size="9.5" text-anchor="middle" fill="#64748b">PSELx[1] | 0x2000_0xxx</text>
+
+              <rect x="1882" y="984" width="248" height="50" fill="#ffffff" stroke="#64748b" stroke-width="1.15" />
+              <text x="2006" y="1006" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">Slave 2 : GPI</text>
+              <text x="2006" y="1023" font-size="9.5" text-anchor="middle" fill="#64748b">PSELx[2] | 0x2000_1xxx</text>
+
+              <rect x="1882" y="1044" width="248" height="50" fill="#ffffff" stroke="#64748b" stroke-width="1.15" />
+              <text x="2006" y="1066" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">Slave 3 : GPIO</text>
+              <text x="2006" y="1083" font-size="9.5" text-anchor="middle" fill="#64748b">PSELx[3] | 0x2000_2xxx</text>
+
+              <rect x="1882" y="1104" width="248" height="50" fill="#ffffff" stroke="#64748b" stroke-width="1.15" />
+              <text x="2006" y="1126" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">Slave 4 : FND</text>
+              <text x="2006" y="1143" font-size="9.5" text-anchor="middle" fill="#64748b">PSELx[4] | 0x2000_3xxx</text>
+
+              <rect x="1882" y="1164" width="248" height="50" fill="#ffffff" stroke="#64748b" stroke-width="1.15" />
+              <text x="2006" y="1186" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">Slave 5 : UART</text>
+              <text x="2006" y="1203" font-size="9.5" text-anchor="middle" fill="#64748b">PSELx[5] | 0x2000_4xxx</text>
+
+              <text x="2005" y="1244" font-size="9.5" font-weight="700" text-anchor="middle" fill="#64748b">PRDATA[1..5] = 32'h0  |  PREADY[5:1] = 5'b0</text>
             </g>
           </g>
 
@@ -1276,10 +1277,21 @@
             <text x="1082" y="592" font-size="11" text-anchor="start" fill="#0f172a">b_taken</text>
 
             <!-- APB Bus Labels -->
-            <rect x="1786" y="726" width="52" height="14" fill="#fff" />
-            <text x="1812" y="736" font-size="9.5" font-weight="700" text-anchor="middle" fill="#6d28d9">PRDATA0</text>
-            <rect x="1786" y="874" width="50" height="14" fill="#fff" />
-            <text x="1811" y="884" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">PREADY0</text>
+            <rect x="1792" y="684" width="54" height="14" fill="#ffffff" />
+            <text x="1819" y="694" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0f172a">PRDATA0</text>
+            <rect x="1792" y="998" width="54" height="14" fill="#ffffff" />
+            <text x="1819" y="1008" font-size="9.5" font-weight="700" text-anchor="middle" fill="#059669">PREADY0</text>
+            <rect x="1552" y="866" width="52" height="13" fill="#ffffff" />
+            <text x="1578" y="876" font-size="9" font-weight="700" text-anchor="middle" fill="#0284c7">mux_sel</text>
+            <rect x="1590" y="612" width="44" height="13" fill="#ffffff" />
+            <text x="1612" y="622" font-size="9" font-weight="700" text-anchor="middle" fill="#059669">done</text>
+            <rect x="1736" y="950" width="42" height="13" fill="#ffffff" />
+            <text x="1757" y="960" font-size="8.5" font-weight="700" text-anchor="middle" fill="#0284c7">PSELx</text>
+            <rect x="1578" y="1006" width="48" height="13" fill="#ffffff" />
+            <text x="1602" y="1016" font-size="8.5" font-weight="700" text-anchor="middle" fill="#0284c7">PENABLE</text>
+            <rect x="1792" y="874" width="58" height="13" fill="#ffffff" />
+            <text x="1821" y="884" font-size="8.5" font-weight="700" text-anchor="middle" fill="#475569">APB BUS</text>
+            <text x="1768" y="902" font-size="8" font-weight="700" text-anchor="end" fill="#64748b">PRDATA[1..5]</text>
           </g>
 
           <!-- Live Control Value Badges -->
@@ -1309,6 +1321,7 @@
         <button class="wf-btn active" data-filter="all">All</button>
         <button class="wf-btn" data-filter="cpu">CPU</button>
         <button class="wf-btn" data-filter="apb">APB</button>
+        <button class="wf-btn" id="btn-close-wave" title="Hide Waveform">✕</button>
       </div>
     </div>
 
@@ -1594,36 +1607,46 @@ const WIRES = {
   w_or_to_mx3:          { d: "M 936 1005 H 905 V 1042", arrow: true, cat: "ctrl", ctrlColor: "#2563eb" },
 
   // --- CPU <-> APB_REQUESTER Interface ---
-  w_cpu_transfer:       { d: "M 1290 102 H 1378 V 358 H 1430", arrow: true, cat: "ctrl", ctrlColor: "#7c3aed" },
-  w_cpu_wreq:           { d: "M 1290 128 H 1366 V 386 H 1430", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
-  w_cpu_mem_ctrl:       { d: "M 1290 154 H 2160 V 606 H 2128", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
-  w_cpu_addr:           { d: "M 1302 420 H 1430", arrow: true, cat: "apb" },
-  w_cpu_wdata:          { d: "M 1302 628 H 1366 V 454 H 1430", arrow: true, cat: "apb" },
-  w_apb_prdata_to_cpu:  { d: "M 1595 730 H 1302", arrow: true, cat: "apb" },
-  w_apb_pready_to_cpu:  { d: "M 1435 885 H 1392 V 76 H 1290", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
-  w_apb_pready_to_ctrl: { d: "M 1392 512 H 1430", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_cpu_transfer:       { d: "M 1290 102 H 1378 V 358 H 1425", arrow: true, cat: "ctrl", ctrlColor: "#7c3aed" },
+  w_cpu_wreq:           { d: "M 1290 128 H 1366 V 386 H 1425", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_cpu_mem_ctrl:       { d: "M 1290 154 H 2158 V 606 H 2130", arrow: true, cat: "ctrl", ctrlColor: "#f59e0b" },
+  w_cpu_addr:           { d: "M 1302 420 H 1425", arrow: true, cat: "apb" },
+  w_cpu_wdata:          { d: "M 1302 628 H 1366 V 454 H 1425", arrow: true, cat: "apb" },
+  w_apb_prdata_to_cpu:  { d: "M 1590 730 H 1302", arrow: true, cat: "apb" },
+  w_apb_pready_to_cpu:  { d: "M 1492 992 H 1392 V 76 H 1290", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_apb_pready_to_ctrl: { d: "M 1392 512 H 1425", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
 
   // --- Internal APB_REQUESTER ---
-  w_apb_addr_dec:       { d: "M 1498 546 V 588", arrow: true, cat: "apb" },
-  w_apb_pselx_fb:       { d: "M 1572 588 V 546", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
-  w_apb_mux_sel:        { d: "M 1517 674 V 768 H 1595", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
-  w_apb_done:           { d: "M 1690 546 V 704", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_apb_addr_dec:       { d: "M 1488 538 V 590", arrow: true, cat: "apb" },
+  w_apb_pselx_fb:       { d: "M 1562 590 V 538", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
+  w_apb_mux_sel:        { d: "M 1505 676 V 874 H 1709 V 849", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
+  w_apb_done:           { d: "M 1612 538 V 697", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_apb_psel_to_rdy:    { d: "M 1798 968 H 1734", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
+  w_apb_pen_to_rdy:     { d: "M 1810 1022 H 1554 V 1004 H 1540", arrow: true, cat: "ctrl", ctrlColor: "#0284c7" },
 
-  // --- APB Bus: REQUESTER -> APB_RAM (Slave 0) & Slaves 1..5 ---
-  w_apb_psel0:          { d: "M 1765 356 H 1858", arrow: true, cat: "apb" },
-  w_apb_psel_others:    { d: "M 1806 356 V 975 H 1835", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
-  w_apb_penable:        { d: "M 1765 386 H 1858", arrow: true, cat: "apb" },
-  w_apb_pwrite:         { d: "M 1765 416 H 1858", arrow: true, cat: "apb" },
-  w_apb_paddr:          { d: "M 1765 446 H 1858", arrow: true, cat: "apb" },
-  w_apb_pwdata:         { d: "M 1765 476 H 1858", arrow: true, cat: "apb" },
+  // --- APB Shared Bus: REQUESTER -> APB_RAM (Slave 0) & Slaves 1..5 ---
+  w_apb_psel0:          { d: "M 1765 356 H 1882", arrow: true, cat: "apb" },
+  w_apb_psel_others:    { d: "M 1798 356 V 1190 H 1862", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_apb_penable:        { d: "M 1765 386 H 1882", arrow: true, cat: "apb" },
+  w_apb_penable_bus:    { d: "M 1810 386 V 1070 H 1862", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_apb_pwrite:         { d: "M 1765 416 H 1882", arrow: true, cat: "apb" },
+  w_apb_pwrite_bus:     { d: "M 1820 416 V 1010 H 1862", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_apb_paddr:          { d: "M 1765 446 H 1882", arrow: true, cat: "apb" },
+  w_apb_paddr_bus:      { d: "M 1830 446 V 950 H 1862", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_apb_pwdata:         { d: "M 1765 476 H 1882", arrow: true, cat: "apb" },
+  w_apb_pwdata_bus:     { d: "M 1840 476 V 1130 H 1862", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
 
   // --- APB_RAM Internal & Return Bus ---
-  w_ram_dwe:            { d: "M 1940 492 V 548", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
-  w_ram_daddr:          { d: "M 2008 492 V 548", arrow: true, cat: "apb" },
-  w_ram_dwdata:         { d: "M 2082 492 V 548", arrow: true, cat: "apb" },
-  w_ram_prdata0:        { d: "M 1858 742 H 1763", arrow: true, cat: "apb" },
-  w_slaves_prdata:      { d: "M 1835 1030 H 1796 V 795 H 1763", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
-  w_ram_pready0:        { d: "M 1882 492 V 516 H 1818 V 885 H 1763", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
+  w_ram_dwe:            { d: "M 1982 502 V 556", arrow: true, cat: "ctrl", ctrlColor: "#ef4444" },
+  w_ram_daddr:          { d: "M 2036 502 V 556", arrow: true, cat: "apb" },
+  w_ram_dwdata:         { d: "M 2094 502 V 556", arrow: true, cat: "apb" },
+  w_ram_prdata0:        { d: "M 1882 700 H 1742", arrow: true, cat: "apb" },
+  w_slaves_prdata:      { d: "M 1862 945 H 1774 V 730 H 1742", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_slaves_prdata_2:    { d: "M 1774 758 H 1742", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_slaves_prdata_3:    { d: "M 1774 786 H 1742", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_slaves_prdata_4:    { d: "M 1774 814 H 1742", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_slaves_prdata_5:    { d: "M 1774 842 H 1742", arrow: true, cat: "ctrl", ctrlColor: "#94a3b8" },
+  w_ram_pready0:        { d: "M 1926 502 V 524 H 1852 V 992 H 1734", arrow: true, cat: "ctrl", ctrlColor: "#059669" },
 };
 
 const STAGE_LABEL = {
@@ -1767,12 +1790,12 @@ const TYPES = [
       6: {
         cpuState: "MEM", nextCpu: "FETCH", apbState: "ACCESS",
         latchTag: "RAM[0xD4]<=5, PC<=0x0038, c_cycle<=FETCH, c_state<=IDLE",
-        wires: ["w_cpu_wreq","w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_psel0","w_apb_penable","w_apb_pwrite","w_apb_paddr","w_apb_pwdata","w_ram_dwe","w_ram_daddr","w_ram_dwdata","w_ram_pready0","w_apb_pready_to_ctrl","w_apb_pready_to_cpu","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
+        wires: ["w_cpu_wreq","w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_psel0","w_apb_penable","w_apb_pwrite","w_apb_paddr","w_apb_pwdata","w_apb_psel_to_rdy","w_apb_pen_to_rdy","w_ram_dwe","w_ram_daddr","w_ram_dwdata","w_ram_pready0","w_apb_pready_to_ctrl","w_apb_pready_to_cpu","w_pc_to_add0","w_const4_to_add0","w_add0_to_mx3","w_mx3_to_pc","w_ctrl_pc_en_top","w_ctrl_pc_en_bot"],
         blocks: ["blk-cu","blk-apb-ctrl","blk-apb-ff","blk-apb-dec","blk-apb-comp","blk-apb-rdy","blk-add0","blk-mx3"],
         latchBlocks: ["blk-ram","blk-pc"],
         badges: [
-          { x: 1812, y: 374, text: "PEN=1", bg: "#0284c7" },
-          { x: 1940, y: 520, text: "dwe=1", bg: "#dc2626" },
+          { x: 1824, y: 372, text: "PEN=1", bg: "#0284c7" },
+          { x: 1982, y: 528, text: "dwe=1", bg: "#dc2626" },
           { x: 1392, y: 200, text: "PREADY=1", bg: "#059669" },
           { x: 532, y: 248, text: "pc_en=1", bg: "#059669" }
         ]
@@ -1876,14 +1899,14 @@ const TYPES = [
       6: {
         cpuState: "MEM", nextCpu: "WB", apbState: "ACCESS",
         latchTag: "q_PRDATA<=0x00000005, c_cycle<=WB, c_state<=IDLE",
-        wires: ["w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_mux_sel","w_apb_done","w_apb_psel0","w_apb_penable","w_apb_paddr","w_ram_daddr","w_ram_prdata0","w_apb_prdata_to_cpu","w_ram_pready0","w_apb_pready_to_ctrl","w_apb_pready_to_cpu"],
+        wires: ["w_cpu_mem_ctrl","w_apb_addr_dec","w_apb_pselx_fb","w_apb_mux_sel","w_apb_done","w_apb_psel0","w_apb_penable","w_apb_paddr","w_apb_psel_to_rdy","w_apb_pen_to_rdy","w_ram_daddr","w_ram_prdata0","w_apb_prdata_to_cpu","w_ram_pready0","w_apb_pready_to_ctrl","w_apb_pready_to_cpu"],
         blocks: ["blk-cu","blk-apb-ctrl","blk-apb-ff","blk-apb-dec","blk-apb-mux","blk-apb-rdy","blk-apb-comp","blk-ram"],
         latchBlocks: ["blk-qprdata"],
         badges: [
-          { x: 1812, y: 374, text: "PEN=1", bg: "#0284c7" },
-          { x: 1812, y: 760, text: "0x00000005", bg: "#7c3aed" },
+          { x: 1824, y: 372, text: "PEN=1", bg: "#0284c7" },
+          { x: 1812, y: 716, text: "0x00000005", bg: "#7c3aed" },
           { x: 1392, y: 200, text: "PREADY=1", bg: "#059669" },
-          { x: 1690, y: 630, text: "done=1", bg: "#059669" }
+          { x: 1612, y: 632, text: "done=1", bg: "#059669" }
         ]
       },
       7: {
@@ -2450,7 +2473,11 @@ const JUNCTIONS = [
   [796, 445], [786, 585], [668, 962],
   [1100, 420], [1202, 420],
   [575, 1121], [625, 1121], [780, 1065], [855, 1175],
-  [1392, 512], [1806, 356]
+  [1392, 512],
+  [1798, 356], [1798, 968],
+  [1810, 386], [1810, 1022],
+  [1820, 416], [1830, 446], [1840, 476],
+  [1774, 758], [1774, 786], [1774, 814], [1774, 842]
 ];
 JUNCTIONS.forEach(([cx, cy]) => {
   const c = document.createElementNS(SVG_NS, "circle");
@@ -2459,11 +2486,11 @@ JUNCTIONS.forEach(([cx, cy]) => {
   layerWires.appendChild(c);
 });
 
-// App State (Start on S-type APB Store so APB + Waveform immediately shine!)
-let currentType = TYPES[1]; // S-type (6cy)
-let currentStage = 1;       // 0 = all, 1..cpi = cycle
+// App State (Start on System Overview with Waveform hidden so full standard block diagram is visible!)
+let currentType = TYPES[0]; // System Overview (ALL)
+let currentStage = 0;       // 0 = all, 1..cpi = cycle
 let waveFilter = "all";     // all | cpu | apb
-let isPlaying = true;
+let isPlaying = false;
 let isTouring = false;
 let animTimer = null;
 let speed = 1.0;
@@ -2505,8 +2532,21 @@ const btnPrev = document.getElementById("btn-prev");
 const btnNext = document.getElementById("btn-next");
 const btnAllStages = document.getElementById("btn-all-stages");
 const btnTour = document.getElementById("btn-tour");
+const btnToggleWave = document.getElementById("btn-toggle-wave");
+const btnCloseWave = document.getElementById("btn-close-wave");
 const btnWideWave = document.getElementById("btn-wide-wave");
 const speedSelect = document.getElementById("speed-select");
+
+function setWaveOpen(open) {
+  document.body.classList.toggle("wave-open", open);
+  btnToggleWave.classList.toggle("active", open);
+  if (!open) {
+    document.body.classList.remove("wide-wave");
+    btnWideWave.classList.remove("active");
+  } else {
+    renderWaveform();
+  }
+}
 
 btnPlay.addEventListener("click", () => { if (isPlaying) pauseAnim(); else startAnim(); });
 btnPrev.addEventListener("click", () => {
@@ -2533,7 +2573,18 @@ btnTour.addEventListener("click", () => {
     startAnim();
   }
 });
+btnToggleWave.addEventListener("click", () => {
+  setWaveOpen(!document.body.classList.contains("wave-open"));
+});
+btnCloseWave.addEventListener("click", () => setWaveOpen(false));
 btnWideWave.addEventListener("click", () => {
+  if (!document.body.classList.contains("wave-open")) {
+    setWaveOpen(true);
+    document.body.classList.add("wide-wave");
+    btnWideWave.classList.add("active");
+    renderWaveform();
+    return;
+  }
   document.body.classList.toggle("wide-wave");
   btnWideWave.classList.toggle("active", document.body.classList.contains("wide-wave"));
   renderWaveform();
@@ -3008,25 +3059,31 @@ function renderState() {
 
   // 6. Style blocks
   document.querySelectorAll(".hw-block").forEach(blk => {
-    const shape = blk.querySelector(".block-shape, .ff-shape");
+    const shapes = blk.querySelectorAll(".block-shape, .ff-shape");
     blk.classList.remove("block-dimmed", "block-trail");
-    shape.classList.remove("block-active", "block-latching");
-    shape.style.stroke = "";
-    shape.style.fill = "";
+    shapes.forEach(shape => {
+      shape.classList.remove("block-active", "block-latching");
+      shape.style.stroke = "";
+      shape.style.fill = "";
+    });
     if (isOverview) return;
 
     if (latchBlocks.has(blk.id)) {
-      shape.classList.add("block-latching");
+      shapes.forEach(shape => shape.classList.add("block-latching"));
     } else if (currentBlocks.has(blk.id)) {
       const isApbBlk = blk.id.startsWith("blk-apb") || blk.id === "blk-ram";
       const col = isApbBlk ? "#0284c7" : currentType.color;
-      shape.classList.add("block-active");
-      shape.style.stroke = col;
-      shape.style.fill = hexToRgba(col, 0.08);
+      shapes.forEach(shape => {
+        shape.classList.add("block-active");
+        shape.style.stroke = col;
+        shape.style.fill = hexToRgba(col, 0.08);
+      });
     } else if (trailBlocks.has(blk.id)) {
       blk.classList.add("block-trail");
-      shape.style.stroke = currentType.color;
-      shape.style.fill = hexToRgba(currentType.color, 0.04);
+      shapes.forEach(shape => {
+        shape.style.stroke = currentType.color;
+        shape.style.fill = hexToRgba(currentType.color, 0.04);
+      });
     } else {
       blk.classList.add("block-dimmed");
     }
@@ -3062,10 +3119,10 @@ function renderState() {
         "blk-qpaddr":   { x: 1271, y: 386 },
         "blk-qwdata":   { x: 1271, y: 594 },
         "blk-qprdata":  { x: 1271, y: 696 },
-        "blk-apb-ff":   { x: 1602, y: 344 },
+        "blk-apb-ff":   { x: 1598, y: 344 },
         "blk-pc":       { x: 490, y: 1164 },
         "blk-rf":       { x: 585, y: 512 },
-        "blk-ram":      { x: 1993, y: 537 },
+        "blk-ram":      { x: 2006, y: 545 },
       };
       latchBlocks.forEach(bid => {
         const pos = LATCH_POS[bid];
@@ -3200,8 +3257,8 @@ window.addEventListener("keydown", e => {
   else if (e.code === "ArrowLeft") btnPrev.click();
 });
 
-// Initialize
-startAnim();
+// Initialize (Show full block diagram by default; waveform hidden until toggled)
+renderState();
 </script>
 </body>
 </html>
